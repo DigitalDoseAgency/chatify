@@ -1,0 +1,303 @@
+"use client";
+
+import React, { useState, useTransition } from "react";
+import { useSearchParams } from "next/navigation";
+import { type SessionUser } from "@/lib/auth";
+import { type BusinessCredential } from "@/lib/db/schema";
+import {
+  connectWhatsAppWithFacebookAction,
+  disconnectWhatsAppAction,
+} from "@/lib/meta/actions";
+import Sidebar from "@/components/Sidebar";
+import Navbar from "@/components/Navbar";
+import { useAuthStore } from "@/lib/store";
+
+export interface DashboardLayoutProps {
+  user: SessionUser;
+  credential?: BusinessCredential | null;
+  title?: string;
+  subtitle?: string;
+  noPadding?: boolean;
+  allowDisconnected?: boolean;
+  children: React.ReactNode;
+}
+
+export default function DashboardLayout({
+  user,
+  credential,
+  title,
+  subtitle,
+  noPadding = false,
+  allowDisconnected = false,
+  children,
+}: DashboardLayoutProps) {
+  const searchParams = useSearchParams();
+  const statusParam = searchParams?.get("status");
+  const errorParam = searchParams?.get("error");
+
+  const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+  const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
+  const [isConnecting, startConnectTransition] = useTransition();
+  const [isDisconnecting, startDisconnectTransition] = useTransition();
+  const [dismissBanner, setDismissBanner] = useState(false);
+
+  // Synchronize authenticated user to persistent Zustand store
+  const { setUser: setAuthUser } = useAuthStore();
+  React.useEffect(() => {
+    if (user) {
+      setAuthUser(user);
+    }
+  }, [user, setAuthUser]);
+
+  React.useEffect(() => {
+    try {
+      const saved = localStorage.getItem("whatsapp_portal_sidebar_collapsed");
+      if (saved !== null) {
+        setIsSidebarCollapsed(saved === "true");
+      }
+    } catch {}
+  }, []);
+
+  const handleToggleSidebarCollapse = React.useCallback(() => {
+    setIsSidebarCollapsed((prev) => {
+      const next = !prev;
+      try {
+        localStorage.setItem("whatsapp_portal_sidebar_collapsed", String(next));
+      } catch {}
+      return next;
+    });
+  }, []);
+
+  const isConnected = Boolean(
+    credential &&
+      credential.wabaId &&
+      credential.phoneNumberId &&
+      credential.accessToken
+  );
+
+  const handleConnect = () => {
+    startConnectTransition(async () => {
+      await connectWhatsAppWithFacebookAction();
+    });
+  };
+
+  const handleDisconnect = () => {
+    if (
+      window.confirm(
+        "Are you sure you want to disconnect your WhatsApp Business account?"
+      )
+    ) {
+      startDisconnectTransition(async () => {
+        await disconnectWhatsAppAction();
+      });
+    }
+  };
+
+  // 1. Disconnected Onboarding Screen (bypassed if allowDisconnected is true)
+  if (!isConnected && !allowDisconnected) {
+    return (
+      <div className="min-h-screen flex flex-col bg-slate-50 text-slate-900 selection:bg-emerald-500 selection:text-white">
+        {/* Top Navigation Bar */}
+        <Navbar variant="header" user={user} isConnected={isConnected} />
+
+        {/* Error Alert Banner */}
+        {!dismissBanner && errorParam && (
+          <div className="max-w-4xl mx-auto w-full px-4 sm:px-6 pt-6">
+            <div className="flex items-center justify-between p-4 rounded-2xl bg-red-50 border border-red-200 text-red-900 shadow-sm animate-in fade-in slide-in-from-top-2">
+              <div className="flex items-center gap-3">
+                <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-red-500 text-white shrink-0">
+                  <svg
+                    xmlns="http://www.w3.org/2000/svg"
+                    viewBox="0 0 20 20"
+                    fill="currentColor"
+                    className="w-5 h-5"
+                  >
+                    <path
+                      fillRule="evenodd"
+                      d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-8-5a.75.75 0 01.75.75v4.5a.75.75 0 01-1.5 0v-4.5A.75.75 0 0110 5zm0 10a1 1 0 100-2 1 1 0 000 2z"
+                      clipRule="evenodd"
+                    />
+                  </svg>
+                </div>
+                <div>
+                  <p className="font-semibold text-sm">Connection Failed</p>
+                  <p className="text-xs text-red-700">{errorParam}</p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setDismissBanner(true)}
+                className="text-red-700 hover:text-red-900 text-xs font-semibold px-2 py-1 cursor-pointer"
+              >
+                ✕
+              </button>
+            </div>
+          </div>
+        )}
+
+        {/* Main Connect Card */}
+        <main className="flex-1 flex items-center justify-center p-4 sm:p-6">
+          <div className="relative w-full max-w-lg">
+            <div className="rounded-3xl bg-white border border-slate-200/90 shadow-sm p-8 sm:p-12 text-center">
+              <div className="relative mx-auto mb-6 flex h-20 w-20 items-center justify-center">
+                <div className="relative flex h-20 w-20 items-center justify-center rounded-2xl bg-[#25D366] text-white shadow-md shadow-[#25D366]/20">
+                  <svg
+                    xmlns="http://www.w3.org/2000/svg"
+                    viewBox="0 0 24 24"
+                    fill="currentColor"
+                    className="w-10 h-10"
+                  >
+                    <path d="M.057 24l1.687-6.163c-1.041-1.804-1.588-3.849-1.587-5.946.003-6.556 5.338-11.891 11.893-11.891 3.181.001 6.167 1.24 8.413 3.488 2.245 2.248 3.481 5.236 3.48 8.414-.003 6.557-5.338 11.892-11.893 11.892-1.99-.001-3.951-.5-5.688-1.448l-6.305 1.654zm6.597-3.807c1.676.995 3.276 1.591 5.392 1.592 5.448 0 9.886-4.434 9.889-9.885.002-5.462-4.415-9.89-9.881-9.892-5.452 0-9.887 4.434-9.889 9.884-.001 2.225.651 3.891 1.746 5.634l-.999 3.648 3.742-.981z" />
+                  </svg>
+                </div>
+              </div>
+
+              <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full text-xs 2xl:text-sm font-semibold mb-4 border transition-colors bg-amber-50 border-amber-200 text-amber-800">
+                <span className="h-2 w-2 rounded-full bg-amber-400" />
+                <span>Not Connected</span>
+              </div>
+
+              <h1 className="text-2xl sm:text-3xl 2xl:text-4xl font-bold tracking-tight text-slate-900">
+                Connect with WhatsApp
+              </h1>
+              <p className="mt-2 text-sm 2xl:text-base text-slate-500 max-w-sm mx-auto">
+                Connect your WhatsApp Business Account via Facebook to unlock
+                messaging, campaigns, and audience features.
+              </p>
+
+              <div className="mt-8">
+                <button
+                  type="button"
+                  onClick={handleConnect}
+                  disabled={isConnecting}
+                  className="group w-full flex items-center justify-center gap-3 rounded-2xl bg-[#25D366] hover:bg-[#20bd5a] text-white font-bold py-4 text-base 2xl:text-lg shadow-lg shadow-[#25D366]/25 transition-all duration-200 active:scale-[0.99] cursor-pointer disabled:opacity-75"
+                >
+                  {isConnecting ? (
+                    <>
+                      <svg
+                        className="h-5 w-5 animate-spin text-white"
+                        xmlns="http://www.w3.org/2000/svg"
+                        fill="none"
+                        viewBox="0 0 24 24"
+                      >
+                        <circle
+                          className="opacity-25"
+                          cx="12"
+                          cy="12"
+                          r="10"
+                          stroke="currentColor"
+                          strokeWidth="4"
+                        />
+                        <path
+                          className="opacity-75"
+                          fill="currentColor"
+                          d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
+                        />
+                      </svg>
+                      <span>Redirecting to Facebook...</span>
+                    </>
+                  ) : (
+                    <>
+                      <svg
+                        xmlns="http://www.w3.org/2000/svg"
+                        viewBox="0 0 24 24"
+                        fill="currentColor"
+                        className="w-5 h-5"
+                      >
+                        <path d="M.057 24l1.687-6.163c-1.041-1.804-1.588-3.849-1.587-5.946.003-6.556 5.338-11.891 11.893-11.891 3.181.001 6.167 1.24 8.413 3.488 2.245 2.248 3.481 5.236 3.48 8.414-.003 6.557-5.338 11.892-11.893 11.892-1.99-.001-3.951-.5-5.688-1.448l-6.305 1.654zm6.597-3.807c1.676.995 3.276 1.591 5.392 1.592 5.448 0 9.886-4.434 9.889-9.885.002-5.462-4.415-9.89-9.881-9.892-5.452 0-9.887 4.434-9.889 9.884-.001 2.225.651 3.891 1.746 5.634l-.999 3.648 3.742-.981z" />
+                      </svg>
+                      <span>Connect with WhatsApp</span>
+                      <svg
+                        xmlns="http://www.w3.org/2000/svg"
+                        viewBox="0 0 20 20"
+                        fill="currentColor"
+                        className="w-5 h-5 transition-transform group-hover:translate-x-1"
+                      >
+                        <path
+                          fillRule="evenodd"
+                          d="M3 10a.75.75 0 01.75-.75h10.638L10.23 5.29a.75.75 0 111.04-1.08l5.5 5.25a.75.75 0 010 1.08l-5.5 5.25a.75.75 0 11-1.04-1.08l4.158-3.96H3.75A.75.75 0 013 10z"
+                          clipRule="evenodd"
+                        />
+                      </svg>
+                    </>
+                  )}
+                </button>
+              </div>
+            </div>
+          </div>
+        </main>
+      </div>
+    );
+  }
+
+  // 2. Connected Portal Layout
+  return (
+    <div
+      className={`min-h-screen flex bg-slate-50 text-slate-900 selection:bg-emerald-500 selection:text-white ${
+        noPadding ? "h-screen max-h-screen overflow-hidden" : ""
+      }`}
+    >
+      {/* Sidebar Component */}
+      <Sidebar
+        user={user}
+        credential={credential}
+        isOpen={isMobileMenuOpen}
+        onClose={() => setIsMobileMenuOpen(false)}
+        isCollapsed={isSidebarCollapsed}
+        onToggleCollapse={handleToggleSidebarCollapse}
+        onDisconnect={handleDisconnect}
+        isDisconnecting={isDisconnecting}
+      />
+
+      {/* Main Content Area */}
+      <div className="flex-1 flex flex-col min-w-0 h-full overflow-hidden">
+        {/* Top Navbar */}
+        <Navbar
+          variant="dashboard"
+          user={user}
+          title={title}
+          subtitle={subtitle}
+          onMenuClick={() => setIsMobileMenuOpen(true)}
+          isConnecting={isConnecting}
+          isDisconnecting={isDisconnecting}
+          isSidebarCollapsed={isSidebarCollapsed}
+          onToggleCollapse={handleToggleSidebarCollapse}
+          onDisconnect={handleDisconnect}
+          isConnected={isConnected}
+        />
+
+        {/* Feedback Banner */}
+        {!dismissBanner && statusParam === "connected" && (
+          <div className="p-4 sm:px-6">
+            <div className="flex items-center justify-between p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-900 shadow-xs">
+              <div className="flex items-center gap-2.5">
+                <span className="h-2 w-2 rounded-full bg-emerald-500"></span>
+                <p className="font-semibold text-xs 2xl:text-sm">
+                  WhatsApp Business Account successfully linked!
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setDismissBanner(true)}
+                className="text-emerald-700 hover:text-emerald-900 text-xs font-semibold px-2 py-0.5 cursor-pointer"
+              >
+                ✕
+              </button>
+            </div>
+          </div>
+        )}
+
+        {/* Page Body Content */}
+        <main
+          className={`flex-1 overflow-hidden ${
+            noPadding
+              ? "p-0 h-[calc(100vh-4rem)] min-h-0 flex flex-col"
+              : "p-4 sm:p-6 lg:p-8 space-y-6 overflow-y-auto"
+          }`}
+        >
+          {children}
+        </main>
+      </div>
+    </div>
+  );
+}

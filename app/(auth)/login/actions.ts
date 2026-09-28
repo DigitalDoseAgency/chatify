@@ -1,0 +1,195 @@
+"use server";
+
+import {
+  getUserByUsernameOrEmail,
+  updateUser,
+  db,
+  users,
+} from "@/lib/db";
+import { sql, or, eq } from "drizzle-orm";
+import { headers } from "next/headers";
+import bcrypt from "bcryptjs";
+import { setSessionCookie } from "@/lib/session";
+import { checkLoginRateLimit, resetLoginRateLimit } from "@/lib/rate-limit";
+
+export interface LoginResult {
+  success: boolean;
+  error?: string;
+  user?: {
+    id: string;
+    username: string;
+    email: string;
+    role: string;
+  };
+}
+
+export async function loginUser(formData: FormData): Promise<LoginResult> {
+  const usernameInput = formData.get("username")?.toString().trim();
+  const password = formData.get("password")?.toString();
+
+  if (!usernameInput || !password) {
+    return { success: false, error: "Please enter both username and password." };
+  }
+
+  // 1. Protection against Bcrypt DoS (Bcrypt algorithm only processes up to 72 bytes)
+  if (password.length > 72) {
+    return {
+      success: false,
+      error: "Password exceeds maximum allowable length (72 characters).",
+    };
+  }
+
+  // 2. Extract Client IP for brute-force rate limiting
+  let clientIp = "127.0.0.1";
+  try {
+    const headerList = await headers();
+    const forwarded = headerList.get("x-forwarded-for");
+    clientIp = forwarded
+      ? forwarded.split(",")[0].trim()
+      : headerList.get("x-real-ip") || "127.0.0.1";
+  } catch {
+    // In testing or environments without request scope
+  }
+
+  // 3. Check brute-force rate limit by IP and username
+  const ipRateLimit = checkLoginRateLimit(`ip:${clientIp}`);
+  if (!ipRateLimit.allowed) {
+    const waitMins = Math.max(1, Math.ceil(ipRateLimit.resetMs / 60000));
+    return {
+      success: false,
+      error: `Too many login attempts from this network. Please try again in ${waitMins} minute${waitMins > 1 ? "s" : ""}.`,
+    };
+  }
+
+  const userRateLimit = checkLoginRateLimit(`user:${usernameInput.toLowerCase()}`);
+  if (!userRateLimit.allowed) {
+    const waitMins = Math.max(1, Math.ceil(userRateLimit.resetMs / 60000));
+    return {
+      success: false,
+      error: `Too many failed attempts for this account. Please wait ${waitMins} minute${waitMins > 1 ? "s" : ""} before trying again.`,
+    };
+  }
+
+  try {
+    // 4. Search in users table by username or email in a single query
+    let user: typeof users.$inferSelect | undefined = await getUserByUsernameOrEmail(usernameInput);
+
+    // 5. If not found in users table, check if this is an Agent in a single query
+    if (!user) {
+      const { agents } = await import("@/lib/db/schema/agents");
+      const lowerInput = usernameInput.toLowerCase();
+      const [agent] = await db
+        .select()
+        .from(agents)
+        .where(
+          or(
+            eq(agents.email, lowerInput),
+            sql`lower(${agents.name}) = ${lowerInput}`
+          )
+        )
+        .limit(1);
+
+      if (agent) {
+        if (agent.status === "inactive") {
+          return {
+            success: false,
+            error: "This agent account has been deactivated. Please contact your business administrator.",
+          };
+        }
+
+        const isAgentPasswordValid = await bcrypt.compare(password, agent.password);
+        if (!isAgentPasswordValid) {
+          return {
+            success: false,
+            error: "Incorrect password. Please verify your password and try again.",
+          };
+        }
+
+        resetLoginRateLimit(`ip:${clientIp}`);
+        resetLoginRateLimit(`user:${usernameInput.toLowerCase()}`);
+
+        const sessionUserData = {
+          id: agent.id,
+          username: agent.name,
+          email: agent.email,
+          role: "agent",
+          tenantUserId: agent.userId,
+        };
+
+        try {
+          await setSessionCookie(sessionUserData);
+        } catch (cookieErr) {
+          console.warn("[loginUser] Agent cookie set skipped:", cookieErr);
+        }
+
+        return {
+          success: true,
+          user: sessionUserData,
+        };
+      }
+
+      return {
+        success: false,
+        error: "Account not found. Please check your username or email.",
+      };
+    }
+
+    // 7. Enforce active account status
+    if (user.status === "inactive") {
+      return {
+        success: false,
+        error: "This account has been deactivated. Please contact your administrator.",
+      };
+    }
+
+    // 8. Verify password with bcrypt
+    let isPasswordValid = await bcrypt.compare(password, user.password);
+
+    // Fallback: If legacy plaintext password matches, upgrade it to bcrypt hash
+    if (!isPasswordValid && user.password === password) {
+      isPasswordValid = true;
+      try {
+        const upgradedHash = await bcrypt.hash(password, 10);
+        await updateUser(user.id, { password: upgradedHash });
+      } catch (migrateErr) {
+        console.error("Password hash upgrade failed:", migrateErr);
+      }
+    }
+
+    if (!isPasswordValid) {
+      return {
+        success: false,
+        error: "Incorrect password. Please verify your password and try again.",
+      };
+    }
+
+    // 9. Login success: Reset rate limit counters
+    resetLoginRateLimit(`ip:${clientIp}`);
+    resetLoginRateLimit(`user:${usernameInput.toLowerCase()}`);
+
+    // 10. Set cryptographically signed HTTP-only session cookie
+    const sessionUserData = {
+      id: user.id,
+      username: user.username,
+      email: user.email,
+      role: user.role,
+    };
+
+    try {
+      await setSessionCookie(sessionUserData);
+    } catch (cookieErr) {
+      console.warn("[loginUser] Cookie set skipped (outside request scope):", cookieErr);
+    }
+
+    return {
+      success: true,
+      user: sessionUserData,
+    };
+  } catch (err) {
+    console.error("Login error:", err);
+    return {
+      success: false,
+      error: "An unexpected error occurred. Please try again.",
+    };
+  }
+}

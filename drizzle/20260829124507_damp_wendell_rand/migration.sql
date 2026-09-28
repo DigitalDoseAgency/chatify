@@ -1,0 +1,3 @@
+ALTER TABLE "business_credentials" ALTER COLUMN "waba_id" SET DATA TYPE varchar(255) USING "waba_id"::varchar(255);--> statement-breakpoint
+ALTER TABLE "business_credentials" ALTER COLUMN "phone_number_id" SET DATA TYPE varchar(255) USING "phone_number_id"::varchar(255);--> statement-breakpoint
+ALTER TABLE "business_credentials" ALTER COLUMN "message_limit_by_meta" SET DATA TYPE varchar(50) USING "message_limit_by_meta"::varchar(50);

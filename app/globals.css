@@ -1,0 +1,152 @@
+@import url("https://fonts.googleapis.com/css2?family=Noto+Sans:wght@300;400;500;600;700;800&family=Open+Sans:wght@300;400;500;600;700;800&display=swap");
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Open Sans", "Noto Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-open: "Open Sans", sans-serif;
+  --font-noto: "Noto Sans", sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+
+  /* Official WhatsApp & Enterprise Green Palette */
+  --color-whatsapp-primary: #25d366;
+  --color-whatsapp-dark: #075e54;
+  --color-whatsapp-teal: #128c7e;
+  --color-whatsapp-mint: #dcf8c6;
+  --color-whatsapp-light: #f0fdf4;
+  --color-whatsapp-hover: #20bd5a;
+  --color-whatsapp-darkhover: #064e46;
+
+  /* Semantic Brand Green Tones */
+  --color-brand-50: #f0fdf4;
+  --color-brand-100: #dcfce7;
+  --color-brand-200: #bbf7d0;
+  --color-brand-300: #86efac;
+  --color-brand-400: #4ade80;
+  --color-brand-500: #22c55e;
+  --color-brand-600: #16a34a;
+  --color-brand-700: #15803d;
+  --color-brand-800: #166534;
+  --color-brand-900: #14532d;
+  --color-brand-950: #052e16;
+}
+
+:root {
+  --font-sans: "Open Sans", "Noto Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-open: "Open Sans", sans-serif;
+  --font-noto: "Noto Sans", sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+
+  /* WhatsApp Brand Theme Tokens */
+  --theme-primary: #075e54;
+  --theme-primary-hover: #064e46;
+  --theme-whatsapp: #25d366;
+  --theme-whatsapp-hover: #20bd5a;
+  --theme-teal: #128c7e;
+  --theme-mint: #dcf8c6;
+  --theme-surface-soft: #f0fdf4;
+
+  /* Clean Enterprise Surfaces */
+  --theme-bg: #f8fafc;
+  --theme-card: #ffffff;
+  --theme-border: #e2e8f0;
+  --theme-border-subtle: #f1f5f9;
+
+  /* High Readability Typography */
+  --theme-text-main: #0f172a;
+  --theme-text-muted: #475569;
+  --theme-text-light: #94a3b8;
+}
+
+/* Global Standard Typography - Crisp 16px baseline for professional enterprise SaaS */
+html {
+  font-size: 16px;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+}
+
+body {
+  font-family: var(--font-sans);
+  color: #0f172a;
+  background-color: #f8fafc;
+  letter-spacing: -0.011em;
+}
+
+/* WhatsApp Enterprise Utility Classes */
+.btn-whatsapp-dark {
+  background-color: #075e54;
+  color: #ffffff;
+  font-weight: 600;
+  transition: all 150ms ease-in-out;
+}
+.btn-whatsapp-dark:hover {
+  background-color: #064e46;
+}
+.btn-whatsapp-dark:active {
+  transform: scale(0.98);
+}
+
+.btn-whatsapp-bright {
+  background-color: #25d366;
+  color: #ffffff;
+  font-weight: 700;
+  transition: all 150ms ease-in-out;
+}
+.btn-whatsapp-bright:hover {
+  background-color: #20bd5a;
+}
+.btn-whatsapp-bright:active {
+  transform: scale(0.98);
+}
+
+.btn-whatsapp-soft {
+  background-color: #f0fdf4;
+  color: #166534;
+  border: 1px solid #bbf7d0;
+  font-weight: 600;
+  transition: all 150ms ease-in-out;
+}
+.btn-whatsapp-soft:hover {
+  background-color: #dcfce7;
+  color: #14532d;
+}
+
+/* Navigation Active State */
+.nav-item-active {
+  background-color: #075e54;
+  color: #ffffff;
+  font-weight: 600;
+  box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
+}
+.nav-item-active:hover {
+  background-color: #064e46;
+}
+
+.nav-item-idle {
+  color: #475569;
+  font-weight: 500;
+  transition: all 150ms ease-in-out;
+}
+.nav-item-idle:hover {
+  background-color: #f0fdf4;
+  color: #064e46;
+}
+
+/* Custom sleek scrollbars */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #cbd5e1;
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #94a3b8;
+}

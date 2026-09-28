@@ -1,0 +1,328 @@
+import { NextRequest, NextResponse } from "next/server";
+import { getCurrentUser, getEffectiveUserId } from "@/lib/auth";
+import {
+  getConversationById,
+  getBusinessCredentialsByUserId,
+  createMessage,
+  updateConversationLastMessage,
+  getLastInboundMessage,
+} from "@/lib/db/queries";
+import {
+  sendWhatsAppTextMessage,
+  sendWhatsAppTemplateMessage,
+  sendWhatsAppMediaMessage,
+  sendWhatsAppInteractiveMessage,
+  uploadMediaToMeta,
+  isCustomerServiceWindowActive,
+} from "@/lib/meta/whatsapp-messaging";
+import { readMediaFile, saveMediaFile } from "@/lib/media-storage";
+import { convertToWhatsAppVoiceNote, WHATSAPP_VOICE_SPEC } from "@/lib/audio/voice-converter";
+import { emitNewMessage, emitConversationUpdated } from "@/lib/socket/server";
+
+export const dynamic = "force-dynamic";
+
+export async function POST(req: NextRequest) {
+  try {
+    const user = await getCurrentUser();
+    if (!user) {
+      return NextResponse.json(
+        { success: false, error: { code: "UNAUTHORIZED", message: "Unauthorized" } },
+        { status: 401 }
+      );
+    }
+
+    const body = await req.json();
+    let {
+      conversationId,
+      message,
+      templateData,
+      mediaUrl,
+      mediaType,
+      mediaMimeType,
+      filename,
+      duration,
+      interactiveData,
+      replyToMessageId,
+    } = body;
+
+    const convId = parseInt(conversationId, 10);
+    if (isNaN(convId)) {
+      return NextResponse.json(
+        { success: false, error: { code: "INVALID_CONVERSATION", message: "Invalid conversation ID" } },
+        { status: 400 }
+      );
+    }
+
+    if (
+      (!message || !message.trim()) &&
+      !templateData?.templateName &&
+      !mediaUrl &&
+      !interactiveData
+    ) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: {
+            code: "EMPTY_MESSAGE",
+            message: "Message content, template, media attachment, or interactive data is required.",
+          },
+        },
+        { status: 400 }
+      );
+    }
+
+    const businessUserId = getEffectiveUserId(user);
+
+    // 1. Verify conversation ownership
+    const conversation = await getConversationById(convId, businessUserId);
+    if (!conversation) {
+      return NextResponse.json(
+        { success: false, error: { code: "NOT_FOUND", message: "Conversation not found or unauthorized." } },
+        { status: 404 }
+      );
+    }
+
+    // 2. Fetch business credentials
+    const credential = await getBusinessCredentialsByUserId(businessUserId);
+    if (!credential || !credential.phoneNumberId || !credential.accessToken) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: {
+            code: "NO_CREDENTIALS",
+            message: "WhatsApp Business Account is not connected. Please connect credentials in settings.",
+          },
+        },
+        { status: 400 }
+      );
+    }
+
+    const isTemplate = Boolean(templateData?.templateName);
+
+    // 3. Customer Service Window Enforcement for Non-Template Messages
+    if (!isTemplate) {
+      // Check if 72-hour Click to WhatsApp (CTWA) ad free conversation window is active
+      const isFreeWindowValid = Boolean(
+        conversation.isFreeWindowActive &&
+          conversation.freeWindowExpiresAt &&
+          new Date(conversation.freeWindowExpiresAt).getTime() > Date.now()
+      );
+
+      if (!isFreeWindowValid) {
+        const lastInbound = await getLastInboundMessage(convId);
+        const windowStatus = isCustomerServiceWindowActive(lastInbound?.createdAt);
+
+        if (!windowStatus.isActive) {
+          return NextResponse.json(
+            {
+              success: false,
+              error: {
+                code: "WINDOW_EXPIRED",
+                message:
+                  "The 24-hour customer service window has expired. WhatsApp requires an approved Message Template to contact this customer.",
+                customerServiceWindow: windowStatus,
+              },
+            },
+            { status: 400 }
+          );
+        }
+      }
+    }
+
+    const cleanPhone = conversation.customerPhoneNumber.replace(/\D/g, "");
+    if (!cleanPhone || cleanPhone.length < 7) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: {
+            code: "INVALID_PHONE",
+            message: `Invalid customer phone number: "${conversation.customerPhoneNumber}".`,
+          },
+        },
+        { status: 400 }
+      );
+    }
+
+    // 4. Dispatch through Meta Cloud API
+    let metaResult;
+    let messageContent = "";
+    let messageType = "text";
+    let metaMediaId: string | undefined = undefined;
+
+    if (isTemplate) {
+      messageType = "template";
+      messageContent =
+        templateData.resolvedText?.trim() ||
+        `[Template: ${templateData.templateName}]`;
+      metaResult = await sendWhatsAppTemplateMessage({
+        phoneNumberId: credential.phoneNumberId,
+        accessToken: credential.accessToken,
+        to: cleanPhone,
+        templateName: templateData.templateName,
+        languageCode: templateData.languageCode || "en_US",
+        components: templateData.components,
+      });
+    } else if (mediaUrl) {
+      const resolvedMediaType = (mediaType || "image") as "image" | "video" | "audio" | "document";
+      messageType = resolvedMediaType;
+      const isVoiceNote = resolvedMediaType === "audio";
+      messageContent = message?.trim() || (isVoiceNote ? "Voice Note" : `[${resolvedMediaType.toUpperCase()}]`);
+
+      // For audio/voice notes and local media, process and upload directly to Meta Media API
+      if (mediaUrl.startsWith("/api/medias/")) {
+        const localFilename = mediaUrl.replace("/api/medias/", "").split("?")[0];
+        const fileData = await readMediaFile(localFilename);
+        if (fileData) {
+          let uploadBuffer = fileData.data;
+          let uploadMimeType = mediaMimeType || (isVoiceNote ? WHATSAPP_VOICE_SPEC.MIME_TYPE : "application/octet-stream");
+          let uploadFilename = filename || localFilename;
+
+          // If it's a voice message, transcode into WhatsApp-compliant Ogg Opus mono audio
+          if (isVoiceNote) {
+            try {
+              const converted = await convertToWhatsAppVoiceNote(fileData.data, uploadFilename);
+              await saveMediaFile(converted.buffer, converted.filename);
+
+              uploadBuffer = converted.buffer;
+              uploadMimeType = WHATSAPP_VOICE_SPEC.MIME_TYPE;
+              uploadFilename = converted.filename;
+              mediaUrl = `/api/medias/${converted.filename}`;
+              mediaMimeType = WHATSAPP_VOICE_SPEC.MIME_TYPE;
+            } catch (convErr) {
+              console.error("[POST /api/messages/send] Voice conversion error:", convErr);
+            }
+          }
+
+          const uploadRes = await uploadMediaToMeta({
+            phoneNumberId: credential.phoneNumberId,
+            accessToken: credential.accessToken,
+            fileBuffer: uploadBuffer,
+            mimeType: uploadMimeType,
+            filename: uploadFilename,
+          });
+
+          if (uploadRes.success && uploadRes.mediaId) {
+            metaMediaId = uploadRes.mediaId;
+          } else {
+            console.warn(`[POST /api/messages/send] Meta media upload failed: ${uploadRes.error}. Using URL fallback.`);
+          }
+        }
+      }
+
+      metaResult = await sendWhatsAppMediaMessage({
+        phoneNumberId: credential.phoneNumberId,
+        accessToken: credential.accessToken,
+        to: cleanPhone,
+        type: resolvedMediaType,
+        mediaUrl: metaMediaId ? undefined : mediaUrl,
+        mediaId: metaMediaId,
+        voice: isVoiceNote,
+        caption: message?.trim() || undefined,
+        filename,
+        replyToMessageId,
+      });
+    } else if (interactiveData) {
+      messageType = "interactive";
+      messageContent = message?.trim() || "[Interactive Message]";
+      metaResult = await sendWhatsAppInteractiveMessage({
+        phoneNumberId: credential.phoneNumberId,
+        accessToken: credential.accessToken,
+        to: cleanPhone,
+        interactive: interactiveData,
+        replyToMessageId,
+      });
+    } else {
+      messageType = "text";
+      messageContent = message.trim();
+      metaResult = await sendWhatsAppTextMessage({
+        phoneNumberId: credential.phoneNumberId,
+        accessToken: credential.accessToken,
+        to: cleanPhone,
+        text: messageContent,
+        replyToMessageId,
+      });
+    }
+
+    const messageStatus = metaResult.success ? "sent" : "failed";
+
+    if (!metaResult.success) {
+      console.error(`[POST /api/messages/send] Meta Cloud API Failed: Code ${metaResult.errorCode} - ${metaResult.error}`);
+    }
+
+    // 5. Save message in database
+    const audioDurationVal = duration ? parseInt(String(duration), 10) : null;
+    const savedMessage = await createMessage({
+      conversationId: convId,
+      contactId: null,
+      businessId: businessUserId,
+      direction: "outbound",
+      messageType,
+      content: messageContent,
+      mediaUrl: mediaUrl || null,
+      mediaMimeType: mediaMimeType || null,
+      metaMessageId: metaResult.metaMessageId || null,
+      metaMediaId: metaMediaId || null,
+      duration: isNaN(Number(audioDurationVal)) ? null : audioDurationVal,
+      status: messageStatus,
+      errorCode: metaResult.errorCode ? String(metaResult.errorCode) : null,
+      errorMessage: metaResult.error || null,
+      metadata: isTemplate
+        ? { template: templateData }
+        : interactiveData
+        ? { interactive: interactiveData }
+        : replyToMessageId
+        ? { context: { repliedToMetaId: replyToMessageId } }
+        : messageType === "audio"
+        ? { duration: audioDurationVal, voice: true }
+        : undefined,
+    });
+
+    // 6. Update conversation last message timestamp & snippet
+    const updatedConv = await updateConversationLastMessage(
+      convId,
+      messageContent,
+      false,
+      messageType,
+      metaResult.metaMessageId
+    );
+
+    // 7. Emit real-time Socket.IO & Redis Pub/Sub events
+    emitNewMessage(businessUserId, convId, savedMessage);
+    if (updatedConv) {
+      emitConversationUpdated(businessUserId, {
+        ...updatedConv,
+        contactName: conversation.contactName,
+      });
+    }
+
+    // 8. Handle dispatch result response
+    if (!metaResult.success) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: {
+            code: metaResult.errorCode ? String(metaResult.errorCode) : "SEND_FAILED",
+            message: metaResult.error || "Failed to deliver WhatsApp message.",
+          },
+          data: savedMessage,
+        },
+        { status: 400 }
+      );
+    }
+
+    return NextResponse.json({
+      success: true,
+      data: savedMessage,
+    });
+  } catch (err: unknown) {
+    const errorMsg = err instanceof Error ? err.message : "Internal error sending message.";
+    console.error("[POST /api/messages/send] Fatal error:", err);
+    return NextResponse.json(
+      {
+        success: false,
+        error: { code: "INTERNAL_ERROR", message: errorMsg },
+      },
+      { status: 500 }
+    );
+  }
+}

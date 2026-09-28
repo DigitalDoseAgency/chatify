@@ -1,0 +1,209 @@
+import { cookies } from "next/headers";
+import { redirect } from "next/navigation";
+import { verifySessionToken, clearSessionCookie } from "./session";
+import { getUserById } from "./db/queries/users";
+
+export interface SessionUser {
+  id: string;
+  username: string;
+  email: string;
+  role: string;
+  tenantUserId?: string;
+}
+
+/**
+ * Retrieve and verify the current session user from the signed HTTP cookie.
+ * Cryptographically verifies the HMAC-SHA256 signature to guarantee integrity.
+ */
+export async function getCurrentUser(): Promise<SessionUser | null> {
+  const cookieStore = await cookies();
+  const sessionCookie = cookieStore.get("portal_session");
+  if (!sessionCookie?.value) return null;
+
+  // Cryptographically verify session signature and expiration
+  const verifiedUser = verifySessionToken(sessionCookie.value);
+  if (!verifiedUser) {
+    return null;
+  }
+
+  // If user is an agent and tenantUserId is missing from token payload, resolve from database
+  if (verifiedUser.role === "agent" && !verifiedUser.tenantUserId) {
+    try {
+      const { getAgentById } = await import("./db/queries/agents");
+      const dbAgent = await getAgentById(verifiedUser.id);
+      if (dbAgent) {
+        verifiedUser.tenantUserId = dbAgent.userId;
+      }
+    } catch (e) {
+      console.warn("[getCurrentUser] Failed to resolve agent tenantUserId:", e);
+    }
+  }
+
+  return verifiedUser;
+}
+
+/**
+ * Guard for authenticated routes.
+ * 1. Cryptographically verifies session token.
+ * 2. Verifies account actively exists in PostgreSQL with 'active' status.
+ *    - For business/admin users: checks users table.
+ *    - For agents: checks agents table.
+ * 3. Immediately terminates session and redirects to /login if deactivated or deleted.
+ */
+export async function requireAuth(): Promise<SessionUser> {
+  const user = await getCurrentUser();
+  if (!user) {
+    redirect("/login");
+  }
+
+  // If user is an agent, verify active status in agents table
+  if (user.role === "agent") {
+    try {
+      const { getAgentById } = await import("./db/queries/agents");
+      const dbAgent = await getAgentById(user.id);
+      if (!dbAgent || dbAgent.status !== "active") {
+        await clearSessionCookie();
+        redirect("/login");
+      }
+      return {
+        id: dbAgent.id,
+        username: dbAgent.name,
+        email: dbAgent.email,
+        role: "agent",
+        tenantUserId: dbAgent.userId,
+      };
+    } catch (err: any) {
+      if (err?.message === "NEXT_REDIRECT") throw err;
+      console.warn("[requireAuth] Transient DB error verifying agent, falling back to verified JWT session:", err?.message);
+      return user;
+    }
+  }
+
+  // Database active status verification for business and admin users
+  let dbUser;
+  try {
+    dbUser = await getUserById(user.id);
+  } catch (err: any) {
+    console.warn("[requireAuth] Transient DB error verifying user, falling back to verified JWT session:", err?.message);
+    return {
+      id: user.id,
+      username: user.username,
+      email: user.email,
+      role: user.role,
+      tenantUserId: user.tenantUserId,
+    };
+  }
+
+  if (!dbUser || dbUser.status !== "active") {
+    await clearSessionCookie();
+    redirect("/login");
+  }
+
+  return {
+    id: dbUser.id,
+    username: dbUser.username,
+    email: dbUser.email,
+    role: dbUser.role,
+  };
+}
+
+/**
+ * Guard for Super Admin routes (/admin and /api/admin/*)
+ * Enforces admin role and active status against PostgreSQL.
+ */
+export async function requireAdmin(): Promise<SessionUser> {
+  const user = await requireAuth();
+  if (user.role !== "admin") {
+    if (user.role === "agent") {
+      redirect("/agent");
+    } else {
+      redirect("/dashboard");
+    }
+  }
+  return user;
+}
+
+/**
+ * Guard for Business tenant routes (/agents, /broadcast, /settings, etc.)
+ * Restricts agents from accessing business management pages.
+ */
+export async function requireBusiness(): Promise<SessionUser> {
+  const user = await requireAuth();
+  if (user.role === "agent") {
+    redirect("/agent");
+  }
+  return user;
+}
+
+export type PortalPermission =
+  | "live_chats"
+  | "contacts"
+  | "campaigns"
+  | "templates"
+  | "medias"
+  | "flows";
+
+/**
+ * Guard for Agent dashboard and agent-specific endpoints (/agent)
+ */
+export async function requireAgent() {
+  const user = await requireAuth();
+  if (user.role !== "agent") {
+    if (user.role === "admin") {
+      redirect("/admin");
+    } else {
+      redirect("/dashboard");
+    }
+  }
+
+  const { getAgentWithTenantDetails } = await import("./db/queries/agents");
+  const agentDetails = await getAgentWithTenantDetails(user.id);
+  if (!agentDetails || agentDetails.agent.status !== "active") {
+    await clearSessionCookie();
+    redirect("/login");
+  }
+
+  return {
+    user,
+    agent: agentDetails.agent,
+    tenant: agentDetails.tenant,
+  };
+}
+
+/**
+ * Require permission for a specific feature.
+ * Authenticated business users have full access to their tenant resources.
+ * Agents have access only if their permissions array includes the module.
+ */
+export async function requirePermission(
+  permission: PortalPermission
+): Promise<{ user: SessionUser; tenantUserId: string }> {
+  const user = await requireAuth();
+
+  if (user.role === "agent") {
+    const { getAgentById } = await import("./db/queries/agents");
+    const dbAgent = await getAgentById(user.id);
+    if (!dbAgent) {
+      redirect("/login");
+    }
+    const permissions = Array.isArray(dbAgent.permissions)
+      ? (dbAgent.permissions as string[])
+      : [];
+    if (!permissions.includes(permission)) {
+      redirect("/agent");
+    }
+    return { user, tenantUserId: dbAgent.userId };
+  }
+
+  return { user, tenantUserId: user.id };
+}
+
+/**
+ * Resolve the effective tenant user ID for database querying.
+ * For agents, returns the parent business user's ID (tenantUserId).
+ * For business/admin users, returns their own user ID.
+ */
+export function getEffectiveUserId(user: SessionUser): string {
+  return user.role === "agent" && user.tenantUserId ? user.tenantUserId : user.id;
+}
+

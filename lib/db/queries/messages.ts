@@ -1,0 +1,210 @@
+import { and, eq, desc, asc, lt, gt, lte, or } from "drizzle-orm";
+import { db } from "../index";
+import {
+  messages,
+  conversations,
+  type Message,
+  type NewMessage,
+} from "../schema";
+
+export interface GetMessagesOptions {
+  limit?: number;
+  beforeCreatedAt?: Date;
+  afterCreatedAt?: Date;
+}
+
+/**
+ * Fetch messages for a conversation with cursor pagination and multi-tenant authorization
+ */
+export async function getMessagesByConversationId(
+  conversationId: number,
+  userId: string,
+  options: GetMessagesOptions = {}
+): Promise<Message[]> {
+  const { limit = 50, beforeCreatedAt, afterCreatedAt } = options;
+
+  // 1. Verify that the conversation belongs to the authenticated user
+  const [conv] = await db
+    .select({ id: conversations.id })
+    .from(conversations)
+    .where(and(eq(conversations.id, conversationId), eq(conversations.userId, userId)))
+    .limit(1);
+
+  if (!conv) {
+    return [];
+  }
+
+  // 2. Build query conditions
+  const conditions = [eq(messages.conversationId, conversationId)];
+
+  if (beforeCreatedAt) {
+    conditions.push(lt(messages.createdAt, beforeCreatedAt));
+  } else if (afterCreatedAt) {
+    conditions.push(gt(messages.createdAt, afterCreatedAt));
+  }
+
+  // Fetch the latest N messages (descending), then reverse them for chronological rendering
+  const rows = await db
+    .select()
+    .from(messages)
+    .where(and(...conditions))
+    .orderBy(desc(messages.createdAt))
+    .limit(limit);
+
+  return rows.reverse();
+}
+
+/**
+ * Find a message by Meta WhatsApp Message ID (wamid...) for idempotency and status receipt matching
+ */
+export async function getMessageByMetaId(
+  metaMessageId: string
+): Promise<Message | undefined> {
+  if (!metaMessageId) return undefined;
+
+  const [msg] = await db
+    .select()
+    .from(messages)
+    .where(
+      or(
+        eq(messages.metaMessageId, metaMessageId),
+        eq(messages.whatsappMessageId, metaMessageId)
+      )
+    )
+    .limit(1);
+
+  return msg;
+}
+
+/**
+ * Insert a new message (inbound or outbound)
+ */
+export async function createMessage(data: NewMessage): Promise<Message> {
+  // Ensure both metaMessageId and whatsappMessageId are populated for backwards compatibility
+  const metaId = data.metaMessageId || data.whatsappMessageId || null;
+  const payload: NewMessage = {
+    ...data,
+    metaMessageId: metaId,
+    whatsappMessageId: metaId,
+  };
+
+  const [inserted] = await db.insert(messages).values(payload).returning();
+  return inserted;
+}
+
+const STATUS_RANKS: Record<string, number> = {
+  pending: 0,
+  sent: 1,
+  delivered: 2,
+  read: 3,
+  deleted: 4,
+};
+
+/**
+ * Update message delivery status via Meta webhook receipt (sent, delivered, read, failed, deleted)
+ * Enforces monotonic status progression (pending < sent < delivered < read) to prevent
+ * out-of-order webhook delivery from regressing message states.
+ */
+export async function updateMessageStatus(
+  metaMessageId: string,
+  status: "pending" | "sent" | "delivered" | "read" | "failed" | "deleted" | string,
+  errorCode?: string,
+  errorMessage?: string,
+  statusMetadata?: Record<string, unknown>
+): Promise<Message | undefined> {
+  if (!metaMessageId) return undefined;
+
+  // 1. Fetch current message state
+  const existing = await getMessageByMetaId(metaMessageId);
+  if (!existing) return undefined;
+
+  const currentStatus = existing.status;
+  const currentRank = STATUS_RANKS[currentStatus] ?? 0;
+  const newRank = STATUS_RANKS[status] ?? 0;
+
+  // 2. Prevent status regressions:
+  // If current status is 'read', ignore 'delivered' or 'sent'
+  if (currentRank >= 3 && newRank < 3 && newRank > 0) {
+    return existing;
+  }
+
+  // If current status is 'delivered', ignore late 'sent'
+  if (currentRank >= 2 && newRank === 1) {
+    return existing;
+  }
+
+  // 3. Companion device failure handling:
+  // If message was already delivered/read, do not downgrade to 'failed'; record companion error in metadata
+  let effectiveStatus = status;
+  if ((currentRank === 2 || currentRank === 3) && status === "failed") {
+    effectiveStatus = currentStatus;
+  }
+
+  const existingMetadata = (existing.metadata as Record<string, unknown>) || {};
+  const mergedMetadata = {
+    ...existingMetadata,
+    ...(statusMetadata || {}),
+    ...(effectiveStatus !== status && (errorCode || errorMessage)
+      ? { companionError: { errorCode, errorMessage } }
+      : {}),
+  };
+
+  const [updated] = await db
+    .update(messages)
+    .set({
+      status: effectiveStatus,
+      ...(effectiveStatus === "failed" && errorCode ? { errorCode } : {}),
+      ...(effectiveStatus === "failed" && errorMessage ? { errorMessage } : {}),
+      metadata: mergedMetadata,
+      updatedAt: new Date(),
+    })
+    .where(
+      or(
+        eq(messages.metaMessageId, metaMessageId),
+        eq(messages.whatsappMessageId, metaMessageId)
+      )
+    )
+    .returning();
+
+  // 4. Cascade 'read' status to preceding outbound messages in this conversation
+  if (effectiveStatus === "read" && existing.conversationId && existing.direction === "outbound") {
+    try {
+      await db
+        .update(messages)
+        .set({ status: "read", updatedAt: new Date() })
+        .where(
+          and(
+            eq(messages.conversationId, existing.conversationId),
+            eq(messages.direction, "outbound"),
+            or(eq(messages.status, "sent"), eq(messages.status, "delivered"), eq(messages.status, "pending")),
+            lte(messages.createdAt, existing.createdAt)
+          )
+        );
+    } catch (readErr) {
+      console.warn("[updateMessageStatus]: Cascade read warning:", readErr);
+    }
+  }
+
+  return updated;
+}
+
+/**
+ * Get the latest inbound message for a conversation (for 24-hour service window check)
+ */
+export async function getLastInboundMessage(
+  conversationId: number
+): Promise<Message | undefined> {
+  const [msg] = await db
+    .select()
+    .from(messages)
+    .where(
+      and(
+        eq(messages.conversationId, conversationId),
+        eq(messages.direction, "inbound")
+      )
+    )
+    .orderBy(desc(messages.createdAt))
+    .limit(1);
+
+  return msg;
+}
