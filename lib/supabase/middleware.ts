@@ -30,8 +30,12 @@ export async function updateSession(request: NextRequest) {
     }
   );
 
-  // Refresh auth session
-  await supabase.auth.getUser();
+  // Refresh auth session safely without breaking requests if Supabase Auth is unreachable
+  try {
+    await supabase.auth.getUser();
+  } catch (err) {
+    // Non-fatal: Supabase Auth is secondary to portal_session
+  }
 
   return supabaseResponse;
 }

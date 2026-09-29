@@ -40,6 +40,11 @@ export async function GET(request: NextRequest) {
       format === "json" ||
       request.headers.get("accept")?.includes("application/json");
 
+    const isSecure =
+      process.env.NODE_ENV === "production" &&
+      request.nextUrl.protocol === "https:" &&
+      request.headers.get("x-forwarded-proto") !== "http";
+
     // 3. Return JSON if requested by client-side fetchers
     if (isJsonRequested) {
       const response = NextResponse.json({
@@ -51,7 +56,7 @@ export async function GET(request: NextRequest) {
       // Store state in httpOnly cookie for validation on callback
       response.cookies.set("fb_oauth_state", stateToken, {
         httpOnly: true,
-        secure: process.env.NODE_ENV === "production",
+        secure: isSecure,
         sameSite: "lax",
         maxAge: 15 * 60, // 15 minutes
         path: "/",
@@ -66,7 +71,7 @@ export async function GET(request: NextRequest) {
     // Store state in httpOnly cookie for validation on callback
     response.cookies.set("fb_oauth_state", stateToken, {
       httpOnly: true,
-      secure: process.env.NODE_ENV === "production",
+      secure: isSecure,
       sameSite: "lax",
       maxAge: 15 * 60, // 15 minutes
       path: "/",

@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { cookies } from "next/headers";
 import { revalidatePath } from "next/cache";
 import { requireAuth } from "@/lib/auth";
+import { isSecureConnection } from "@/lib/session";
 import { generateFacebookAuthUrl } from "./oauth";
 import {
   getBusinessCredentialsByUserId,
@@ -21,10 +22,11 @@ export async function connectWhatsAppWithFacebookAction() {
     userId: user.id,
   });
 
+  const secure = await isSecureConnection();
   const cookieStore = await cookies();
   cookieStore.set("fb_oauth_state", stateToken, {
     httpOnly: true,
-    secure: process.env.NODE_ENV === "production",
+    secure,
     sameSite: "lax",
     maxAge: 15 * 60, // 15 minutes
     path: "/",
@@ -59,10 +61,11 @@ export async function getFacebookAuthUrlAction() {
     userId: user.id,
   });
 
+  const secure = await isSecureConnection();
   const cookieStore = await cookies();
   cookieStore.set("fb_oauth_state", stateToken, {
     httpOnly: true,
-    secure: process.env.NODE_ENV === "production",
+    secure,
     sameSite: "lax",
     maxAge: 15 * 60,
     path: "/",

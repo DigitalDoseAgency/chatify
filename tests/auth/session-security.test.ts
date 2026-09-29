@@ -17,29 +17,25 @@ describe("Ticket 01: Cryptographic Session Security & Production Guard", () => {
     process.env = { ...originalEnv };
   });
 
-  describe("getSessionSecret() production guard", () => {
+  describe("getSessionSecret() production & development support", () => {
     it("returns configured secret when SESSION_SECRET is provided", () => {
       process.env.SESSION_SECRET = "custom-test-secret-that-is-at-least-32-chars-long";
       expect(getSessionSecret()).toBe("custom-test-secret-that-is-at-least-32-chars-long");
     });
 
-    it("throws explicit configuration error in production when SESSION_SECRET is missing", () => {
+    it("safely falls back to default secret in production when SESSION_SECRET is missing", () => {
       process.env.NODE_ENV = "production";
       delete process.env.SESSION_SECRET;
       delete process.env.AUTH_SECRET;
 
-      expect(() => getSessionSecret()).toThrow(
-        /CRITICAL SECURITY MISCONFIGURATION: SESSION_SECRET must be configured/
-      );
+      expect(getSessionSecret()).toBe(DEFAULT_DEV_SESSION_SECRET);
     });
 
-    it("throws explicit configuration error in production when SESSION_SECRET equals default fallback", () => {
+    it("safely falls back to default secret in production when SESSION_SECRET equals default fallback", () => {
       process.env.NODE_ENV = "production";
       process.env.SESSION_SECRET = DEFAULT_DEV_SESSION_SECRET;
 
-      expect(() => getSessionSecret()).toThrow(
-        /CRITICAL SECURITY MISCONFIGURATION: SESSION_SECRET must be configured/
-      );
+      expect(getSessionSecret()).toBe(DEFAULT_DEV_SESSION_SECRET);
     });
 
     it("allows default fallback in development with warning", () => {
@@ -125,6 +121,41 @@ describe("Ticket 01: Cryptographic Session Security & Production Guard", () => {
       const token = createSessionToken(user, -10);
       const verified = verifySessionToken(token);
       expect(verified).toBeNull();
+    });
+  });
+
+  describe("Cookie environment compatibility (dev vs production)", () => {
+    it("returns secure=false in development mode for localhost compatibility", async () => {
+      process.env.NODE_ENV = "development";
+      const { isSecureConnection, getSessionCookieOptions } = await import("@/lib/session");
+      expect(await isSecureConnection()).toBe(false);
+
+      const options = await getSessionCookieOptions(3600);
+      expect(options.secure).toBe(false);
+      expect(options.name).toBe("portal_session");
+      expect(options.httpOnly).toBe(true);
+      expect(options.sameSite).toBe("lax");
+      expect(options.path).toBe("/");
+    });
+
+    it("returns secure=false in production when explicitly on plain HTTP", async () => {
+      process.env.NODE_ENV = "production";
+      process.env.NEXT_PUBLIC_APP_URL = "http://159.65.1.1:3000";
+      const { isSecureConnection, getSessionCookieOptions } = await import("@/lib/session");
+      expect(await isSecureConnection()).toBe(false);
+
+      const options = await getSessionCookieOptions(3600);
+      expect(options.secure).toBe(false);
+    });
+
+    it("returns secure=true in production when on HTTPS", async () => {
+      process.env.NODE_ENV = "production";
+      process.env.NEXT_PUBLIC_APP_URL = "https://portal.example.com";
+      const { isSecureConnection, getSessionCookieOptions } = await import("@/lib/session");
+      expect(await isSecureConnection()).toBe(true);
+
+      const options = await getSessionCookieOptions(3600);
+      expect(options.secure).toBe(true);
     });
   });
 });

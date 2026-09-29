@@ -119,7 +119,11 @@ export async function loginUser(formData: FormData): Promise<LoginResult> {
         try {
           await setSessionCookie(sessionUserData);
         } catch (cookieErr) {
-          console.warn("[loginUser] Agent cookie set skipped:", cookieErr);
+          console.error("[loginUser] Failed to set agent session cookie:", cookieErr);
+          return {
+            success: false,
+            error: "Unable to create secure session. Please check your browser cookie settings.",
+          };
         }
 
         return {
@@ -178,7 +182,11 @@ export async function loginUser(formData: FormData): Promise<LoginResult> {
     try {
       await setSessionCookie(sessionUserData);
     } catch (cookieErr) {
-      console.warn("[loginUser] Cookie set skipped (outside request scope):", cookieErr);
+      console.error("[loginUser] Failed to set user session cookie:", cookieErr);
+      return {
+        success: false,
+        error: "Unable to create secure session. Please check your browser cookie settings.",
+      };
     }
 
     return {
