@@ -18,6 +18,7 @@ export default async function AdsPage() {
       credential={credential}
       title="Meta WhatsApp Ads"
       subtitle="Create and manage Click to WhatsApp ad campaigns with automated 72-hour zero-fee messaging"
+      allowDisconnected={true}
     >
       <AdsDashboardClient
         initialAds={ads}

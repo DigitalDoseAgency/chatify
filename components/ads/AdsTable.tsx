@@ -11,7 +11,8 @@ import {
   TrendingUp,
   DollarSign,
   Image as ImageIcon,
-  Sparkles,
+  Megaphone,
+  Plus,
   CheckCircle2,
   AlertCircle,
 } from "./icons";
@@ -88,22 +89,23 @@ export function AdsTable({ ads, adAccountId, onAdUpdated, onCreateNew }: AdsTabl
 
   if (ads.length === 0) {
     return (
-      <div className="bg-white border border-slate-200 rounded-2xl p-12 text-center shadow-xs">
-        <div className="w-16 h-16 rounded-2xl bg-emerald-50 text-emerald-600 mx-auto flex items-center justify-center mb-4 border border-emerald-100">
-          <Sparkles className="w-8 h-8" />
+      <div className="bg-white border border-slate-200 rounded-2xl p-10 text-center shadow-xs">
+        <div className="w-14 h-14 rounded-2xl bg-emerald-50 text-emerald-600 mx-auto flex items-center justify-center mb-3.5 border border-emerald-100">
+          <Megaphone className="w-6 h-6" />
         </div>
         <h3 className="text-base font-bold text-slate-900">
-          No Click to WhatsApp Ads Yet
+          No Click to WhatsApp Campaigns Yet
         </h3>
-        <p className="text-xs text-slate-500 max-w-md mx-auto mt-1 mb-6">
-          Drive inbound prospects straight into automated or human-assisted WhatsApp conversations. Create your first campaign in 4 easy steps without touching Ads Manager.
+        <p className="text-xs text-slate-500 max-w-md mx-auto mt-1 mb-5 leading-relaxed">
+          Reach prospective customers on Facebook and Instagram and guide them straight into WhatsApp conversations.
+          All conversations initiated from your ads include Meta’s official 72-hour zero-fee messaging window.
         </p>
         <button
           type="button"
           onClick={onCreateNew}
           className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold shadow-md shadow-emerald-600/20 cursor-pointer transition-all active:scale-[0.98]"
         >
-          <Sparkles className="w-4 h-4" /> Create First WhatsApp Ad
+          <Plus className="w-4 h-4" /> Create First WhatsApp Campaign
         </button>
       </div>
     );

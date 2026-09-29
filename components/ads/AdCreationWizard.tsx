@@ -2,7 +2,10 @@
 
 import React, { useState, useEffect, useRef } from "react";
 import {
-  Sparkles,
+  Megaphone,
+  Users,
+  Rocket,
+  LayoutGrid,
   Target,
   DollarSign,
   Image as ImageIcon,
@@ -576,11 +579,11 @@ export function AdCreationWizard({
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
           <div>
             <h2 className="text-xl font-bold text-slate-900 flex items-center gap-2">
-              <Sparkles className="w-5 h-5 text-emerald-600" />
-              Create Click to WhatsApp Ad
+              <Megaphone className="w-5 h-5 text-emerald-600" />
+              Create Click to WhatsApp Campaign
             </h2>
             <p className="text-xs text-slate-500 mt-1">
-              Launch targeted campaigns that drive high-intent prospects straight into WhatsApp.
+              Launch targeted campaigns that guide high-intent prospects straight into WhatsApp.
             </p>
           </div>
           <button
@@ -598,7 +601,7 @@ export function AdCreationWizard({
             { num: 1, label: "Objective", icon: Target },
             { num: 2, label: "Budget & Audience", icon: DollarSign },
             { num: 3, label: "Creative & Copy", icon: ImageIcon },
-            { num: 4, label: "WhatsApp Flow", icon: MessageSquare },
+            { num: 4, label: "WhatsApp Welcome", icon: MessageSquare },
           ].map((s) => {
             const Icon = s.icon;
             const isActive = currentStep === s.num;
@@ -1013,7 +1016,7 @@ export function AdCreationWizard({
                 >
                   <div className="flex items-center justify-between mb-1">
                     <span className="text-xs font-bold text-slate-900 flex items-center gap-1.5">
-                      <Sparkles className="w-3.5 h-3.5 text-emerald-600" />
+                      <Users className="w-3.5 h-3.5 text-emerald-600" />
                       Advantage+ Audience
                     </span>
                     <span
@@ -1029,7 +1032,7 @@ export function AdCreationWizard({
                     </span>
                   </div>
                   <p className="text-[11px] text-slate-500 leading-relaxed">
-                    Uses Meta AI to find likely responders across all age groups (Meta requirement: 18 - 65+).
+                    Meta automatically expands audience delivery to reach people most likely to start a conversation, using your targeting suggestions as a guide.
                   </p>
                 </div>
 
@@ -1126,7 +1129,7 @@ export function AdCreationWizard({
                 >
                   <div className="flex items-center justify-between mb-1">
                     <span className="text-xs font-bold text-slate-900 flex items-center gap-1.5">
-                      <Sparkles className="w-3.5 h-3.5 text-emerald-600" />
+                      <LayoutGrid className="w-3.5 h-3.5 text-emerald-600" />
                       Advantage+ Placements
                     </span>
                     <span
@@ -1142,7 +1145,7 @@ export function AdCreationWizard({
                     </span>
                   </div>
                   <p className="text-[11px] text-slate-500 leading-relaxed">
-                    Recommended. Meta distributes budget dynamically across feeds, stories, and reels for highest conversion.
+                    Recommended. Automatically maximizes your budget across Facebook, Instagram, and Messenger feeds, stories, and reels for highest conversion.
                   </p>
                 </div>
 
@@ -1795,7 +1798,7 @@ export function AdCreationWizard({
               </>
             ) : (
               <>
-                <Sparkles className="w-4 h-4" />
+                <Rocket className="w-4 h-4" />
                 Launch Campaign on Meta
               </>
             )}

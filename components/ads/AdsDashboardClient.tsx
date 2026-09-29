@@ -3,7 +3,7 @@
 import React, { useState, useEffect } from "react";
 import { useSearchParams } from "next/navigation";
 import {
-  Sparkles,
+  Megaphone,
   DollarSign,
   MessageCircle,
   TrendingUp,
@@ -144,7 +144,7 @@ export function AdsDashboardClient({
             <button
               type="button"
               onClick={() => setErrorToast(null)}
-              className="text-red-400 hover:text-red-600 font-bold ml-2"
+              className="text-red-400 hover:text-red-600 font-bold ml-2 cursor-pointer"
             >
               ✕
             </button>
@@ -179,7 +179,7 @@ export function AdsDashboardClient({
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="flex items-center gap-3">
             <div className="w-10 h-10 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0 border border-emerald-100">
-              <Sparkles className="w-5 h-5" />
+              <Megaphone className="w-5 h-5" />
             </div>
             <div>
               <div className="flex items-center gap-2">
@@ -187,12 +187,12 @@ export function AdsDashboardClient({
                   Meta Click to WhatsApp Ads
                 </h2>
                 <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
-                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
                   {currentAdAccountId}
                 </span>
               </div>
               <p className="text-xs text-slate-500 mt-0.5">
-                Drive high-converting conversations with automated 72-hour zero-fee messaging.
+                Manage Click to WhatsApp ad campaigns with automated 72-hour zero-fee messaging.
               </p>
             </div>
           </div>
