@@ -1,5 +1,7 @@
 import { metaAdsFetch } from "./ads-logger";
 import { META_API_VERSION } from "./constants";
+import { type MetaAd, type NewMetaAd } from "@/lib/db/schema/meta-ads";
+import { bulkUpsertMetaAds } from "@/lib/db/queries/meta-ads";
 
 const GRAPH_BASE_URL = `https://graph.facebook.com/${META_API_VERSION}`;
 
@@ -982,3 +984,262 @@ export async function createFullClickToWhatsAppAd(
   const { createMetaAd } = await import("@/lib/db/queries/meta-ads");
   return await createMetaAd(recordPayload);
 }
+
+/**
+ * Safely parses raw Meta Graph API insights payload into normalized structure
+ */
+export function extractInsightsData(
+  insightsData?: {
+    impressions?: string | number;
+    reach?: string | number;
+    spend?: string | number;
+    cpc?: string | number;
+    cpm?: string | number;
+    ctr?: string | number;
+    actions?: Array<{ action_type: string; value: string | number }>;
+    cost_per_action_type?: Array<{ action_type: string; value: string | number }>;
+  } | Array<any>
+): NonNullable<MetaAd["cachedInsights"]> {
+  const row = Array.isArray(insightsData) ? insightsData[0] : insightsData;
+  if (!row) {
+    return {
+      impressions: 0,
+      reach: 0,
+      spend: 0,
+      cpc: 0,
+      cpm: 0,
+      ctr: 0,
+      conversationsStarted: 0,
+      costPerConversation: 0,
+      lastSyncedAt: new Date().toISOString(),
+    };
+  }
+
+  const convStartedAction = row.actions?.find(
+    (a: any) =>
+      a.action_type === "onsite_conversion.messaging_conversation_started_7d" ||
+      a.action_type === "onsite_conversion.messaging_first_reply" ||
+      a.action_type === "contact"
+  );
+
+  const costPerConvAction = row.cost_per_action_type?.find(
+    (a: any) =>
+      a.action_type === "onsite_conversion.messaging_conversation_started_7d" ||
+      a.action_type === "onsite_conversion.messaging_first_reply"
+  );
+
+  return {
+    impressions: Number(row.impressions || 0),
+    reach: Number(row.reach || 0),
+    spend: parseFloat(String(row.spend || "0")),
+    cpc: parseFloat(String(row.cpc || "0")),
+    cpm: parseFloat(String(row.cpm || "0")),
+    ctr: parseFloat(String(row.ctr || "0")),
+    conversationsStarted: convStartedAction ? parseInt(String(convStartedAction.value), 10) : 0,
+    costPerConversation: costPerConvAction ? parseFloat(String(costPerConvAction.value)) : 0,
+    lastSyncedAt: new Date().toISOString(),
+  };
+}
+
+/**
+ * Transforms raw Meta Graph API ad object into a NewMetaAd entity
+ */
+export function parseMetaAdToRecord(
+  userId: string,
+  rawAd: any,
+  defaultCurrency = "USD"
+): NewMetaAd {
+  const creative = rawAd.creative || {};
+  const adset = rawAd.adset || {};
+  const campaign = rawAd.campaign || {};
+
+  // Extract headline, primaryText, mediaUrl with fallbacks to object_story_spec.link_data
+  const linkData = creative.object_story_spec?.link_data;
+  const headline = creative.title || linkData?.name || creative.name || null;
+  const primaryText = creative.body || linkData?.message || null;
+  const mediaUrl =
+    creative.image_url ||
+    creative.thumbnail_url ||
+    linkData?.picture ||
+    linkData?.image_crops?.original ||
+    null;
+  const imageHash = creative.image_hash || null;
+
+  // Extract and parse welcome message
+  let welcomeMessageType: "autofill" | "ice_breakers" = "autofill";
+  let welcomeMessageData: Record<string, unknown> | undefined = undefined;
+
+  if (creative.page_welcome_message) {
+    try {
+      const parsed =
+        typeof creative.page_welcome_message === "string"
+          ? JSON.parse(creative.page_welcome_message)
+          : creative.page_welcome_message;
+      welcomeMessageData = parsed;
+      if (parsed?.text_format?.customer_action_type === "ice_breakers") {
+        welcomeMessageType = "ice_breakers";
+      } else {
+        welcomeMessageType = "autofill";
+      }
+    } catch {
+      welcomeMessageData = undefined;
+    }
+  }
+
+  // Parse telemetry insights
+  const rawInsights =
+    rawAd.insights?.data?.[0] || (Array.isArray(rawAd.insights) ? rawAd.insights[0] : rawAd.insights);
+  const cachedInsights = extractInsightsData(rawInsights);
+
+  const dailyBudget = adset.daily_budget ? Number(adset.daily_budget) : null;
+  const status = rawAd.status || rawAd.effective_status || "PAUSED";
+  const objective = campaign.objective || "OUTCOME_ENGAGEMENT";
+
+  return {
+    userId,
+    metaCampaignId: campaign.id || rawAd.campaign_id || "",
+    metaAdSetId: adset.id || rawAd.adset_id || "",
+    metaCreativeId: creative.id || "",
+    metaAdId: rawAd.id,
+    name: rawAd.name || headline || "Ad Campaign",
+    objective,
+    status,
+    dailyBudget,
+    currency: defaultCurrency,
+    headline,
+    primaryText,
+    mediaUrl,
+    mediaType: "image",
+    imageHash,
+    welcomeMessageType,
+    welcomeMessageData,
+    cachedInsights,
+  };
+}
+
+export interface FetchAccountAdsOptions {
+  adAccountId: string;
+  accessToken: string;
+  onlyWhatsApp?: boolean;
+  limit?: number;
+}
+
+/**
+ * Fetches all ads from the connected Meta Ad Account via Graph API v26.0
+ */
+export async function fetchAccountAdsFromMeta(
+  options: FetchAccountAdsOptions
+): Promise<Array<any>> {
+  const { adAccountId, accessToken, onlyWhatsApp = false, limit = 100 } = options;
+  const actId = normalizeAdAccountId(adAccountId);
+
+  const fields = [
+    "id",
+    "name",
+    "status",
+    "configured_status",
+    "effective_status",
+    "created_time",
+    "updated_time",
+    "campaign{id,name,objective,status}",
+    "adset{id,name,daily_budget,lifetime_budget,destination_type,optimization_goal,bid_strategy}",
+    "creative{id,name,title,body,image_url,thumbnail_url,image_hash,object_story_spec,page_welcome_message}",
+    "insights.date_preset(maximum){impressions,reach,spend,cpc,cpm,ctr,actions,cost_per_action_type}",
+  ].join(",");
+
+  const filtering = encodeURIComponent(
+    JSON.stringify([
+      {
+        field: "effective_status",
+        operator: "IN",
+        value: [
+          "ACTIVE",
+          "PAUSED",
+          "CAMPAIGN_PAUSED",
+          "ADSET_PAUSED",
+          "PENDING_REVIEW",
+          "DISAPPROVED",
+          "PREAPPROVED",
+          "WITH_ISSUES",
+        ],
+      },
+    ])
+  );
+
+  let currentUrl: string | null = `${GRAPH_BASE_URL}/${actId}/ads?fields=${fields}&filtering=${filtering}&limit=${limit}`;
+  const allAds: any[] = [];
+  let pageCount = 0;
+  const maxPages = 5; // Safety cap: up to 500 ads
+
+  while (currentUrl && pageCount < maxPages) {
+    pageCount++;
+    const response: {
+      ok: boolean;
+      data?: {
+        data?: Array<any>;
+        paging?: { next?: string; cursors?: { after?: string } };
+        error?: MetaApiErrorResponse;
+      };
+      error?: MetaApiErrorResponse;
+    } = await metaAdsFetch<{
+      data?: Array<any>;
+      paging?: { next?: string; cursors?: { after?: string } };
+      error?: MetaApiErrorResponse;
+    }>({
+      url: currentUrl,
+      method: "GET",
+      accessToken,
+      description: `Fetch Account Ads (${actId} - Page ${pageCount})`,
+    });
+
+    const data = response.data || {};
+    if (!response.ok || data.error) {
+      throw new Error(translateMetaApiError(data.error || (response.error as MetaApiErrorResponse)));
+    }
+
+    const pageAds = data.data || [];
+    allAds.push(...pageAds);
+
+    // If next cursor exists, continue; otherwise terminate pagination
+    currentUrl = data.paging?.next || null;
+  }
+
+  if (onlyWhatsApp) {
+    return allAds.filter((ad) => {
+      const destType = ad.adset?.destination_type;
+      const hasWelcome = Boolean(ad.creative?.page_welcome_message);
+      const ctaType = ad.creative?.object_story_spec?.link_data?.call_to_action?.type;
+      return (
+        destType === "WHATSAPP" ||
+        hasWelcome ||
+        ctaType === "WHATSAPP_MESSAGE" ||
+        ctaType === "MESSAGE_PAGE"
+      );
+    });
+  }
+
+  return allAds;
+}
+
+/**
+ * Ingests and synchronizes an array of raw Meta Ads into the local database
+ */
+export async function syncMetaAdsToDatabase(
+  userId: string,
+  rawAds: any[],
+  currency = "USD"
+): Promise<{ syncedCount: number; totalFound: number; ads: MetaAd[] }> {
+  if (!rawAds || rawAds.length === 0) {
+    return { syncedCount: 0, totalFound: 0, ads: [] };
+  }
+
+  const records = rawAds.map((ad) => parseMetaAdToRecord(userId, ad, currency));
+  const { inserted, updated, ads } = await bulkUpsertMetaAds(userId, records);
+
+  return {
+    syncedCount: inserted + updated,
+    totalFound: rawAds.length,
+    ads,
+  };
+}
+

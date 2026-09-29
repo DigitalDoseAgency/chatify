@@ -1,30 +1,83 @@
 import { NextRequest, NextResponse } from "next/server";
-import { requireBusiness } from "@/lib/auth";
+import { getCurrentUser } from "@/lib/auth";
 import {
   getBusinessCredentialsByUserId,
   getEffectiveMetaAdsToken,
 } from "@/lib/db/queries/business-credentials";
 import { getMetaAdsByUserId } from "@/lib/db/queries/meta-ads";
-import { createFullClickToWhatsAppAd } from "@/lib/meta/ads-orchestrator";
+import {
+  createFullClickToWhatsAppAd,
+  fetchAccountAdsFromMeta,
+  syncMetaAdsToDatabase,
+} from "@/lib/meta/ads-orchestrator";
 
 export const dynamic = "force-dynamic";
 
 /**
  * GET /api/whatsapp/ads
- * Returns all Meta Ads created by this business user
+ * Returns all Meta Ads for this business user.
+ * Optional ?sync=true query parameter performs on-the-fly reconciliation with Meta Ads Manager.
  */
-export async function GET() {
+export async function GET(req: NextRequest) {
   try {
-    const user = await requireBusiness();
+    const user = await getCurrentUser();
+    if (!user) {
+      return NextResponse.json(
+        { success: false, error: "Unauthorized. Please log in." },
+        { status: 401 }
+      );
+    }
+
+    if (user.role === "agent") {
+      return NextResponse.json(
+        { success: false, error: "Forbidden. Business access required." },
+        { status: 403 }
+      );
+    }
+
+    const { searchParams } = new URL(req.url);
+    const shouldSync = searchParams.get("sync") === "true";
+
+    if (shouldSync) {
+      try {
+        const credential = await getBusinessCredentialsByUserId(user.id);
+        if (credential) {
+          const token = getEffectiveMetaAdsToken(credential);
+          if (token && credential.adAccountId) {
+            const rawAds = await fetchAccountAdsFromMeta({
+              adAccountId: credential.adAccountId,
+              accessToken: token,
+              onlyWhatsApp: false,
+            });
+            await syncMetaAdsToDatabase(user.id, rawAds);
+            console.log(
+              `[GET /api/whatsapp/ads?sync=true] Auto-synced ${rawAds.length} ads for user ${user.id}`
+            );
+          }
+        }
+      } catch (syncErr: unknown) {
+        const syncErrMsg =
+          syncErr instanceof Error ? syncErr.message : "Sync error";
+        console.warn(
+          "[GET /api/whatsapp/ads?sync=true] Auto-sync background warning:",
+          syncErrMsg
+        );
+        // Non-blocking: continue to return local cached ads even if live sync encountered an error
+      }
+    }
+
     const ads = await getMetaAdsByUserId(user.id);
-    console.log(`[GET /api/whatsapp/ads] Loaded ${ads.length} ads for business user ${user.id}`);
+    console.log(
+      `[GET /api/whatsapp/ads] Loaded ${ads.length} ads for business user ${user.id}`
+    );
 
     return NextResponse.json({
       success: true,
       ads,
     });
   } catch (error: unknown) {
-    const message = error instanceof Error ? error.message : "Failed to load Meta ads.";
+    const message =
+      error instanceof Error ? error.message : "Failed to load Meta ads.";
     console.error("[GET /api/whatsapp/ads Error]:", error);
     return NextResponse.json(
       { success: false, error: message },
@@ -39,14 +92,29 @@ export async function GET() {
  */
 export async function POST(req: NextRequest) {
   try {
-    const user = await requireBusiness();
+    const user = await getCurrentUser();
+    if (!user) {
+      return NextResponse.json(
+        { success: false, error: "Unauthorized. Please log in." },
+        { status: 401 }
+      );
+    }
+
+    if (user.role === "agent") {
+      return NextResponse.json(
+        { success: false, error: "Forbidden. Business access required." },
+        { status: 403 }
+      );
+    }
+
     const credential = await getBusinessCredentialsByUserId(user.id);
 
     if (!credential) {
       return NextResponse.json(
         {
           success: false,
-          error: "Business credentials not found. Please connect your WhatsApp account in Settings.",
+          error:
+            "Business credentials not found. Please connect your WhatsApp account in Settings.",
         },
         { status: 400 }
       );
