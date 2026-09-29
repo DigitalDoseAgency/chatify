@@ -181,7 +181,7 @@ const DEFAULT_NAV_ITEMS: NavItem[] = [
   },
   {
     id: "catalog",
-    label: "Catalog",
+    label: "Catalogue",
     href: "/catalog",
     icon: (
       <svg
@@ -559,7 +559,9 @@ export default function Sidebar({
               : item.href
                 ? item.href === "/dashboard"
                   ? pathname === "/dashboard" || pathname === "/"
-                  : Boolean(pathname?.startsWith(item.href))
+                  : item.id === "catalog"
+                    ? Boolean(pathname?.startsWith("/catalog") || pathname?.startsWith("/catalogue"))
+                    : Boolean(pathname?.startsWith(item.href))
                 : false;
 
             const hasLiveChatBadge =
