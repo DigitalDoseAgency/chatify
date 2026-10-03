@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
-import { Megaphone, MessageCircle, DollarSign, Target, ShieldCheck, CheckCircle2 } from "./icons";
+import { Megaphone, MessageCircle, CreditCard, Target, ShieldCheck, CheckCircle2 } from "./icons";
 
 interface AdsOnboardingViewProps {
   onConnectClick?: () => void;
@@ -135,7 +135,7 @@ export default function AdsOnboardingView({
         {/* Card 3: Streamlined Ad Wizard */}
         <div className="rounded-2xl bg-white border border-slate-200/80 p-5 shadow-xs space-y-2 hover:border-slate-300 transition-all">
           <div className="w-10 h-10 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center border border-amber-100">
-            <DollarSign className="w-5 h-5" />
+            <CreditCard className="w-5 h-5" />
           </div>
           <h3 className="text-sm font-bold text-slate-900">
             Simple 4-Step Builder

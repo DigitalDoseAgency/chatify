@@ -9,7 +9,14 @@ import {
   createFullClickToWhatsAppAd,
   fetchAccountAdsFromMeta,
   syncMetaAdsToDatabase,
+  fetchAdAccountCurrency,
+  resolvePrimaryCurrency,
 } from "@/lib/meta/ads-orchestrator";
+import {
+  isValidCallToActionType,
+  validateCallToActionCompatibility,
+  VALID_META_CTA_TYPES,
+} from "@/lib/meta/ads-classification";
 
 export const dynamic = "force-dynamic";
 
@@ -49,9 +56,13 @@ export async function GET(req: NextRequest) {
               accessToken: token,
               onlyWhatsApp: false,
             });
-            await syncMetaAdsToDatabase(user.id, rawAds);
+            const accountCurrency = await fetchAdAccountCurrency(
+              credential.adAccountId,
+              token
+            );
+            await syncMetaAdsToDatabase(user.id, rawAds, accountCurrency);
             console.log(
-              `[GET /api/whatsapp/ads?sync=true] Auto-synced ${rawAds.length} ads for user ${user.id}`
+              `[GET /api/whatsapp/ads?sync=true] Auto-synced ${rawAds.length} ads for user ${user.id} (${accountCurrency})`
             );
           }
         }
@@ -67,13 +78,15 @@ export async function GET(req: NextRequest) {
     }
 
     const ads = await getMetaAdsByUserId(user.id);
+    const resolvedCurrency = resolvePrimaryCurrency(ads);
     console.log(
-      `[GET /api/whatsapp/ads] Loaded ${ads.length} ads for business user ${user.id}`
+      `[GET /api/whatsapp/ads] Loaded ${ads.length} ads for business user ${user.id} (${resolvedCurrency})`
     );
 
     return NextResponse.json({
       success: true,
       ads,
+      currency: resolvedCurrency,
     });
   } catch (error: unknown) {
     const message =
@@ -177,10 +190,16 @@ export async function POST(req: NextRequest) {
       imageUrl,
       imageHash,
       welcomeMessage,
+      conversionModality,
+      conversionType,
+      websiteUrl,
+      ctaType,
       status,
     } = body;
 
-    console.log(`[POST /api/whatsapp/ads] Received ad creation request for user ${user.id}, campaign "${campaignName}"`);
+    const resolvedModality = conversionModality || conversionType || "CLICK_TO_WHATSAPP";
+
+    console.log(`[POST /api/whatsapp/ads] Received ad creation request for user ${user.id}, campaign "${campaignName}", modality "${resolvedModality}"`);
 
     if (!campaignName || !campaignName.trim()) {
       return NextResponse.json(
@@ -203,11 +222,23 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    if (!welcomeMessage || !welcomeMessage.greetingText) {
-      return NextResponse.json(
-        { success: false, error: "Welcome message greeting text is required." },
-        { status: 400 }
-      );
+    if (resolvedModality === "WEBSITE_TO_WHATSAPP") {
+      if (!websiteUrl || !websiteUrl.trim() || !/^https?:\/\//i.test(websiteUrl.trim())) {
+        return NextResponse.json(
+          {
+            success: false,
+            error: "A valid website URL starting with http:// or https:// is required for Website to WhatsApp campaigns.",
+          },
+          { status: 400 }
+        );
+      }
+    } else {
+      if (!welcomeMessage || !welcomeMessage.greetingText) {
+        return NextResponse.json(
+          { success: false, error: "Welcome message greeting text is required." },
+          { status: 400 }
+        );
+      }
     }
 
     // Strictly reject ephemeral browser blob URLs
@@ -237,6 +268,55 @@ export async function POST(req: NextRequest) {
       ...(advantageAudience !== undefined ? { advantageAudience } : {}),
     };
 
+    const resolvedObjective =
+      resolvedModality === "WEBSITE_TO_WHATSAPP" && (!objective || objective === "OUTCOME_ENGAGEMENT")
+        ? "OUTCOME_TRAFFIC"
+        : objective || "OUTCOME_ENGAGEMENT";
+
+    if (ctaType) {
+      const trimmedCta = typeof ctaType === "string" ? ctaType.trim() : "";
+      if (!isValidCallToActionType(trimmedCta)) {
+        return NextResponse.json(
+          {
+            success: false,
+            error: `Invalid call to action type "${trimmedCta}". Supported types are: ${VALID_META_CTA_TYPES.join(", ")}`,
+          },
+          { status: 400 }
+        );
+      }
+
+      const compatibility = validateCallToActionCompatibility(
+        trimmedCta,
+        resolvedObjective,
+        resolvedModality
+      );
+      if (!compatibility.valid) {
+        return NextResponse.json(
+          {
+            success: false,
+            error: compatibility.reason,
+          },
+          { status: 400 }
+        );
+      }
+    }
+
+    let resolvedCurrency =
+      typeof currency === "string" && currency.trim()
+        ? currency.trim().toUpperCase()
+        : null;
+
+    if (!resolvedCurrency && credential.adAccountId && token) {
+      try {
+        resolvedCurrency = await fetchAdAccountCurrency(
+          credential.adAccountId,
+          token
+        );
+      } catch {
+        resolvedCurrency = "USD";
+      }
+    }
+
     const createdAd = await createFullClickToWhatsAppAd({
       userId: user.id,
       adAccountId: credential.adAccountId,
@@ -244,9 +324,12 @@ export async function POST(req: NextRequest) {
       pageId: credential.facebookPageId,
       whatsappPhoneNumber: typeof whatsappPhoneNumber === "string" ? whatsappPhoneNumber.trim() : undefined,
       campaignName: campaignName.trim(),
-      objective: objective || "OUTCOME_ENGAGEMENT",
+      objective: resolvedObjective,
+      conversionModality: resolvedModality,
+      websiteUrl: websiteUrl ? websiteUrl.trim() : undefined,
+      ctaType: ctaType ? ctaType.trim() : undefined,
       dailyBudget: Number(dailyBudget) || 2000,
-      currency: currency || "USD",
+      currency: resolvedCurrency || "USD",
       targeting: mergedTargeting,
       optimizationGoal: optimizationGoal?.trim() || undefined,
       bidStrategy: bidStrategy?.trim() || undefined,
@@ -256,7 +339,7 @@ export async function POST(req: NextRequest) {
       description: description?.trim(),
       imageUrl: sanitizedImageUrl,
       imageHash: imageHash?.trim() || undefined,
-      welcomeMessage,
+      welcomeMessage: welcomeMessage || undefined,
       status: status || "PAUSED",
     });
 

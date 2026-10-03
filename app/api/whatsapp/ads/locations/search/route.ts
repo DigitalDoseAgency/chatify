@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { requireBusiness } from "@/lib/auth";
+import { getCurrentUser } from "@/lib/auth";
 import {
   getBusinessCredentialsByUserId,
   getEffectiveMetaAdsToken,
@@ -17,7 +17,21 @@ export const dynamic = "force-dynamic";
  */
 export async function GET(req: NextRequest) {
   try {
-    const user = await requireBusiness();
+    const user = await getCurrentUser();
+    if (!user) {
+      return NextResponse.json(
+        { success: false, error: "Unauthorized. Please log in.", locations: [] },
+        { status: 401 }
+      );
+    }
+
+    if (user.role === "agent") {
+      return NextResponse.json(
+        { success: false, error: "Forbidden. Business access required.", locations: [] },
+        { status: 403 }
+      );
+    }
+
     const credential = await getBusinessCredentialsByUserId(user.id);
 
     if (!credential) {

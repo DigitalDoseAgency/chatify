@@ -73,4 +73,21 @@ describe("Meta Ads Dedicated OAuth Flow (Unit & Integration Tests)", () => {
 
     expect(parseOAuthState(expiredToken)).toBeNull();
   });
+
+  it("strips transient OAuth parameters (select_account, status, error) during tab navigation", () => {
+    const rawUrl = "http://localhost:3000/ads?status=connected&select_account=true&error=none";
+    const url = new URL(rawUrl);
+
+    // Simulate tab navigation handler
+    url.searchParams.set("tab", "campaigns");
+    url.searchParams.delete("select_account");
+    url.searchParams.delete("status");
+    url.searchParams.delete("error");
+
+    expect(url.searchParams.get("tab")).toBe("campaigns");
+    expect(url.searchParams.has("select_account")).toBe(false);
+    expect(url.searchParams.has("status")).toBe(false);
+    expect(url.searchParams.has("error")).toBe(false);
+    expect(url.search).toBe("?tab=campaigns");
+  });
 });

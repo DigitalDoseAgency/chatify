@@ -53,7 +53,7 @@ export const metaAds = pgTable(
     welcomeMessageType: varchar("welcome_message_type", { length: 50 }).default("autofill"), // 'autofill' | 'ice_breakers'
     welcomeMessageData: jsonb("welcome_message_data").$type<Record<string, unknown>>(),
 
-    // Performance Telemetry from Meta Insights API
+    // Performance Telemetry & Diagnostics from Meta Marketing API
     cachedInsights: jsonb("cached_insights").$type<{
       impressions?: number;
       reach?: number;
@@ -61,9 +61,46 @@ export const metaAds = pgTable(
       cpc?: number;
       cpm?: number;
       ctr?: number;
+      clicks?: number;
+      inlineLinkClicks?: number;
+      costPerInlineLinkClick?: number;
+      frequency?: number;
       conversationsStarted?: number;
       costPerConversation?: number;
+      results?: number;
+      costPerResult?: number;
+      resultType?: string;
+      optimizationGoal?: string;
       lastSyncedAt?: string;
+      ctaType?: string;
+      qualityRanking?: string;
+      engagementRateRanking?: string;
+      conversionRateRanking?: string;
+      previewShareableLink?: string;
+      issuesInfo?: Array<{
+        error_code?: number;
+        error_message?: string;
+        error_summary?: string;
+        error_type?: string;
+      }>;
+      adReviewFeedback?: Record<string, unknown>;
+      targeting?: Record<string, any>;
+      destinationType?: string;
+      bidStrategy?: string;
+      billingEvent?: string;
+      pacingType?: string[];
+      startTime?: string;
+      endTime?: string;
+      buyingType?: string;
+      specialAdCategories?: string[];
+      budgetRemaining?: string | number;
+      lifetimeBudget?: string | number;
+      promotedObject?: Record<string, any>;
+      adSetName?: string;
+      campaignName?: string;
+      creativeName?: string;
+      linkUrl?: string;
+      rawAdSnapshot?: Record<string, any>;
     }>(),
 
     // Timestamps

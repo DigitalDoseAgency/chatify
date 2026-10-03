@@ -42,11 +42,14 @@ export default function SelectAdAccountAndPageModal({
     async function loadData() {
       try {
         const res = await fetch("/api/ads/accounts");
-        const data = await res.json();
+        const contentType = res.headers.get("content-type") || "";
+        const data = contentType.includes("application/json")
+          ? await res.json().catch(() => null)
+          : null;
 
         if (!isMounted) return;
 
-        if (res.ok && data.success) {
+        if (res.ok && data?.success) {
           const accList: MetaAdAccountItem[] = data.adAccounts || [];
           const pageList: MetaPageItem[] = data.pages || [];
           setAdAccounts(accList);
@@ -109,9 +112,12 @@ export default function SelectAdAccountAndPageModal({
           }),
         });
 
-        const data = await res.json();
+        const contentType = res.headers.get("content-type") || "";
+        const data = contentType.includes("application/json")
+          ? await res.json().catch(() => null)
+          : null;
 
-        if (res.ok && data.success) {
+        if (res.ok && data?.success) {
           setSuccessMessage(
             `Ad Account ${data.adAccountId} connected successfully!`
           );
@@ -122,7 +128,7 @@ export default function SelectAdAccountAndPageModal({
             onClose();
           }, 1000);
         } else {
-          setErrorMessage(data.error || "Failed to save Ad Account settings.");
+          setErrorMessage(data?.error || `Failed to save Ad Account settings (Error ${res.status}).`);
         }
       } catch (err: unknown) {
         setErrorMessage(

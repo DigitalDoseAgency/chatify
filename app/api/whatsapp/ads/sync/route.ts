@@ -8,6 +8,7 @@ import { getMetaAdsByUserId } from "@/lib/db/queries/meta-ads";
 import {
   fetchAccountAdsFromMeta,
   syncMetaAdsToDatabase,
+  fetchAdAccountCurrency,
 } from "@/lib/meta/ads-orchestrator";
 
 export const dynamic = "force-dynamic";
@@ -83,21 +84,26 @@ export async function POST(_req: NextRequest) {
       `[POST /api/whatsapp/ads/sync] Retrieved ${rawAds.length} ads from Meta for account ${credential.adAccountId}`
     );
 
-    // 2. Ingest and upsert ads into PostgreSQL
-    const syncResult = await syncMetaAdsToDatabase(user.id, rawAds);
+    // 2. Fetch the connected Ad Account's native currency (e.g. INR, USD)
+    const accountCurrency = await fetchAdAccountCurrency(
+      credential.adAccountId,
+      token
+    );
 
-    // 3. Retrieve all ads for user to return fresh complete list
-    const allAds = await getMetaAdsByUserId(user.id);
+    // 3. Ingest, upsert, and prune ads in PostgreSQL with proper currency
+    const syncResult = await syncMetaAdsToDatabase(user.id, rawAds, accountCurrency);
 
     console.log(
-      `[POST /api/whatsapp/ads/sync] Completed sync for user ${user.id}: synced ${syncResult.syncedCount} / total ${syncResult.totalFound}`
+      `[POST /api/whatsapp/ads/sync] Completed sync for user ${user.id}: synced ${syncResult.syncedCount} / pruned ${syncResult.prunedCount} / total ${syncResult.totalFound}`
     );
 
     return NextResponse.json({
       success: true,
       syncedCount: syncResult.syncedCount,
+      prunedCount: syncResult.prunedCount,
       totalFound: syncResult.totalFound,
-      ads: allAds,
+      ads: syncResult.ads,
+      currency: accountCurrency,
     });
   } catch (error: unknown) {
     const message =

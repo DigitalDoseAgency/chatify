@@ -462,6 +462,9 @@ The database defines 13 PostgreSQL enums in [lib/db/schema/enums.ts](file:///g:/
 ### Endpoint Hierarchy & Base URLs
 - **Meta Graph API Version**: `v26.0` (configurable via `META_API_VERSION`, defaults to `v26.0` or `v22.0`).
 - **Graph API Base URL**: `https://graph.facebook.com/{version}/`
+- **User Managed Facebook Pages**: `GET /me/accounts?fields=id,name,category,tasks&limit=100`
+- **Facebook Page Verification**: `GET /{PAGE_ID}?fields=id,name,has_whatsapp_number,has_whatsapp_business_number`
+- **User Ad Accounts**: `GET /me/adaccounts?fields=id,name,account_id,account_status,currency,amount_spent`
 - **Outbound WhatsApp Messages**: `POST /{PHONE_NUMBER_ID}/messages`
 - **WhatsApp Media Upload**: `POST /{PHONE_NUMBER_ID}/media`
 - **WhatsApp Media Download Info**: `GET /{MEDIA_ID}`
@@ -514,6 +517,19 @@ Managed in [lib/meta/profile.ts](file:///g:/Company%20DigitalDose/whatsapp-porta
 - **Profile Picture**: Uploads binary images to Meta and refreshes the public avatar handle.
 - **Display Name Verification**: Checks `verifiedName`, `codeVerificationStatus`, `qualityRating`, and `messagingLimitTier`.
 - **Two-Step Verification**: Registers a 6-digit PIN with Meta servers via `/{PHONE_NUMBER_ID}/register` to activate sender numbers.
+
+### Meta OAuth Scopes & Permissions Hierarchy
+The platform requests scoped permissions during Meta OAuth authorization to power messaging and advertising automation:
+- `pages_show_list`: Enables the portal to query `GET /me/accounts` to retrieve the list of Facebook Pages managed by the authenticated user, along with assigned administrative tasks and categories. This permission allows business tenants to select and verify the brand Page associated with their WhatsApp Business Account for Click to WhatsApp (CTWA) ads without manually copying numeric IDs.
+- `ads_management`: Grants authority to create and modify marketing campaigns, ad sets, ad creatives (`object_story_spec`), ad images, and ad statuses on behalf of the business tenant.
+- `ads_read`: Ingests campaign delivery telemetry, active statuses, targeting parameters, and ad-level performance insights.
+- `whatsapp_business_messaging`: Enables end-to-end WhatsApp Business Cloud API communication, template synchronization, customer care messaging, and inbound ad referral routing.
+
+### Facebook Page Integration & Click to WhatsApp (CTWA) Binding
+Managed via [lib/meta/ad-accounts.ts](file:///g:/Company%20DigitalDose/whatsapp-portal/lib/meta/ad-accounts.ts), [app/api/ads/accounts/route.ts](file:///g:/Company%20DigitalDose/whatsapp-portal/app/api/ads/accounts/route.ts), and [components/ads/SelectAdAccountAndPageModal.tsx](file:///g:/Company%20DigitalDose/whatsapp-portal/components/ads/SelectAdAccountAndPageModal.tsx):
+- **Mandatory Brand Identity Anchor**: Meta Marketing API strictly requires a valid `page_id` in both the Ad Set (`promoted_object: { page_id }`) and Ad Creative (`object_story_spec: { page_id, link_data: ... }`) for all Click to WhatsApp ads (`destination_type: "WHATSAPP"`).
+- **Administrative Task Verification**: The portal ensures that the authenticated user possesses administrative tasks on the selected Page before persisting it to `business_credentials.facebookPageId`.
+- **WhatsApp Link Validation**: Verifies via `GET /{PAGE_ID}?fields=id,name,has_whatsapp_number,has_whatsapp_business_number` in [app/api/whatsapp/ads/verify/route.ts](file:///g:/Company%20DigitalDose/whatsapp-portal/app/api/whatsapp/ads/verify/route.ts) that the Facebook Page is linked to an active WhatsApp Business number.
 
 ---
 
@@ -636,6 +652,8 @@ Centralized oversight portal restricted strictly to the `admin` role:
 - `/api/whatsapp/status`: Returns current WABA connection and token health.
 - `/api/whatsapp/subscribe`: Subscribes WABA to portal's webhook app.
 - `/api/whatsapp/profile/*`: Profile sync, display name, picture, and 2-step verification registration.
+- `/api/ads/accounts`: Fetches accessible Meta Ad Accounts and Facebook Pages via `pages_show_list` (GET), and saves tenant account and Facebook Page selections (POST).
+- `/api/ads/disconnect`: Disconnects Meta Ads credentials, resetting ad account and Facebook Page bindings.
 - `/api/whatsapp/ads/*`: CTWA campaign creation, targeting search, media staging, insights sync.
 - `/api/whatsapp/conversions` & `/api/conversions`: Conversions API (CAPI) server-to-server event dispatch.
 - `/api/whatsapp/commerce` & `/api/catalog`: Product catalog items and cart settings.
@@ -782,6 +800,22 @@ _Avoid_: Ads profile, billing account, marketing account
 **Ad Media Hash**:
 A unique checksum returned by Meta upon uploading an image asset to an Ad Account's media library, enabling image reuse across creatives.
 _Avoid_: Image token, media handle, image ID
+
+**Facebook Page**:
+The official Facebook Page managed by a business tenant and linked to their WhatsApp Business Account, serving as the required brand sponsor identity (`page_id`) in Click to WhatsApp ad sets (`promoted_object`) and creatives (`object_story_spec`).
+_Avoid_: FB account, brand page, social profile, fan page
+
+**pages_show_list Permission**:
+The Meta OAuth permission enabling the portal to retrieve the list of Facebook Pages a business user manages (`GET /me/accounts`) to verify administrative tasks and allow seamless Page selection for CTWA ad setup without manual ID entry.
+_Avoid_: Page access token, Facebook login scope, fan page right
+
+**Managed Page Selection**:
+The operational step within the portal where a business tenant chooses which of their retrieved Facebook Pages to associate with their WhatsApp ad campaigns and automated routing flows.
+_Avoid_: Page linking, account binding, fan page setup
+
+**Meta Permission Scope**:
+An explicit authorization privilege granted via Meta OAuth (such as `pages_show_list`, `ads_management`, `ads_read`, or `whatsapp_business_messaging`) enabling the portal to interact with corresponding Meta Graph API endpoints.
+_Avoid_: Role flag, access right, token capability
 
 ### Message Templates & Content Approval
 

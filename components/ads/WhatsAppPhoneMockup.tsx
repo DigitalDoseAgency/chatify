@@ -2,6 +2,7 @@
 
 import React, { useState } from "react";
 import { Send, ArrowLeft, Phone, Video, MoreVertical, CheckCheck, Smile, Paperclip } from "./icons";
+import { getCallToActionLabel } from "@/lib/meta/ads-classification";
 
 interface Icebreaker {
   title: string;
@@ -15,6 +16,7 @@ interface WhatsAppPhoneMockupProps {
   mode: "autofill" | "ice_breakers";
   autofillContent?: string;
   icebreakers?: Icebreaker[];
+  ctaType?: string;
 }
 
 export function WhatsAppPhoneMockup({
@@ -24,6 +26,7 @@ export function WhatsAppPhoneMockup({
   mode,
   autofillContent = "Hi! I am interested in your offer.",
   icebreakers = [],
+  ctaType = "WHATSAPP_MESSAGE",
 }: WhatsAppPhoneMockupProps) {
   const [activeResponses, setActiveResponses] = useState<string[]>([]);
   const [interactiveInput, setInteractiveInput] = useState(autofillContent);
@@ -100,7 +103,7 @@ export function WhatsAppPhoneMockup({
             {/* Ad Attribution Header Pill */}
             <div className="self-center bg-emerald-50 border border-emerald-300 text-emerald-800 text-[9px] font-medium py-0.5 px-2.5 rounded-full flex items-center gap-1 shadow-2xs">
               <span className="w-1.5 h-1.5 rounded-full bg-emerald-600" />
-              Ad Lead (72-Hour Zero-Fee Window)
+              <span>Ad Lead • {getCallToActionLabel(ctaType)} (72h Free Window)</span>
             </div>
 
             {/* Business Greeting Bubble */}

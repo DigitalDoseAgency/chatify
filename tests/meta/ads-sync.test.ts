@@ -61,6 +61,98 @@ describe("Meta Ads Ingestion & In-Memory Mapper (Ticket 01)", () => {
       };
       const result = extractInsightsData(insightsData);
       expect(result.conversationsStarted).toBe(5);
+      expect(result.results).toBe(5);
+    });
+
+    it("parses onsite_conversion.total_messaging_connection and total_messaging_connection", () => {
+      const insightsData = {
+        impressions: "5000",
+        spend: "40.00",
+        actions: [
+          { action_type: "onsite_conversion.total_messaging_connection", value: "18" },
+        ],
+        cost_per_action_type: [
+          { action_type: "onsite_conversion.total_messaging_connection", value: "2.22" },
+        ],
+      };
+      const result = extractInsightsData(insightsData, "CONVERSATIONS");
+      expect(result.conversationsStarted).toBe(18);
+      expect(result.results).toBe(18);
+      expect(result.resultType).toBe("Messaging Connections");
+      expect(result.costPerResult).toBe(2.22);
+      expect(result.costPerConversation).toBe(2.22);
+    });
+
+    it("maps LINK_CLICKS optimization goal to link_click results", () => {
+      const insightsData = {
+        impressions: "8000",
+        spend: "30.00",
+        actions: [
+          { action_type: "link_click", value: "65" },
+        ],
+      };
+      const result = extractInsightsData(insightsData, "LINK_CLICKS");
+      expect(result.results).toBe(65);
+      expect(result.resultType).toBe("Link Clicks");
+      // Fallback cost calculation: 30 / 65 = 0.46
+      expect(result.costPerResult).toBe(0.46);
+    });
+
+    it("maps LEAD_GENERATION optimization goal to lead results", () => {
+      const insightsData = {
+        impressions: "12000",
+        spend: "150.00",
+        actions: [
+          { action_type: "lead", value: "12" },
+        ],
+        cost_per_action_type: [
+          { action_type: "lead", value: "12.50" },
+        ],
+      };
+      const result = extractInsightsData(insightsData, "LEAD_GENERATION");
+      expect(result.results).toBe(12);
+      expect(result.resultType).toBe("Leads");
+      expect(result.costPerResult).toBe(12.50);
+    });
+
+    it("computes costPerResult fallback from spend / results when cost_per_action_type is missing", () => {
+      const insightsData = {
+        impressions: "2000",
+        spend: "50.00",
+        actions: [
+          { action_type: "onsite_conversion.messaging_conversation_started_7d", value: "10" },
+        ],
+        cost_per_action_type: [],
+      };
+      const result = extractInsightsData(insightsData);
+      expect(result.results).toBe(10);
+      expect(result.conversationsStarted).toBe(10);
+      expect(result.costPerResult).toBe(5.00);
+      expect(result.costPerConversation).toBe(5.00);
+    });
+
+    it("parses extended telemetry metrics (clicks, inline link clicks, frequency, rankings)", () => {
+      const insightsData = {
+        impressions: "15000",
+        reach: "12000",
+        spend: "120.00",
+        clicks: "450",
+        inline_link_clicks: "320",
+        cost_per_inline_link_click: "0.38",
+        frequency: "1.25",
+        quality_ranking: "ABOVE_AVERAGE",
+        engagement_rate_ranking: "AVERAGE",
+        conversion_rate_ranking: "BELOW_AVERAGE_35",
+      };
+
+      const result = extractInsightsData(insightsData);
+      expect(result.clicks).toBe(450);
+      expect(result.inlineLinkClicks).toBe(320);
+      expect(result.costPerInlineLinkClick).toBe(0.38);
+      expect(result.frequency).toBe(1.25);
+      expect(result.qualityRanking).toBe("ABOVE_AVERAGE");
+      expect(result.engagementRateRanking).toBe("AVERAGE");
+      expect(result.conversionRateRanking).toBe("BELOW_AVERAGE_35");
     });
   });
 
@@ -191,6 +283,61 @@ describe("Meta Ads Ingestion & In-Memory Mapper (Ticket 01)", () => {
       const record = parseMetaAdToRecord(dummyUserId, rawAd);
       expect(record.welcomeMessageType).toBe("ice_breakers");
     });
+
+    it("extracts expanded ad details (preview link, review feedback, issues, targeting, video mediaType)", () => {
+      const rawAd = {
+        id: "ad_expanded_1",
+        name: "Expanded Ad Details",
+        status: "ACTIVE",
+        effective_status: "ACTIVE",
+        preview_shareable_link: "https://fb.me/preview_123",
+        issues_info: [
+          {
+            error_code: 1885006,
+            error_message: "Ad text exceeds standard length recommended for mobile viewports.",
+            error_summary: "Mobile copy truncation",
+            error_type: "WARNING",
+          },
+        ],
+        ad_review_feedback: {
+          global: { policy: "Passed standard review" },
+        },
+        campaign: {
+          id: "camp_exp",
+          name: "Campaign Exp",
+          objective: "OUTCOME_ENGAGEMENT",
+          buying_type: "AUCTION",
+        },
+        adset: {
+          id: "adset_exp",
+          targeting: {
+            age_min: 21,
+            age_max: 55,
+            genders: [1, 2],
+            geo_locations: { countries: ["IN"] },
+          },
+          promoted_object: {
+            whatsapp_phone_number: "+919876543210",
+          },
+        },
+        creative: {
+          id: "creative_exp",
+          video_id: "video_999",
+          thumbnail_url: "https://example.com/video-thumb.jpg",
+          call_to_action_type: "WHATSAPP_MESSAGE",
+        },
+      };
+
+      const record = parseMetaAdToRecord(dummyUserId, rawAd);
+      expect(record.mediaType).toBe("video");
+      expect(record.mediaUrl).toBe("https://example.com/video-thumb.jpg");
+      expect(record.cachedInsights?.previewShareableLink).toBe("https://fb.me/preview_123");
+      expect(record.cachedInsights?.issuesInfo).toHaveLength(1);
+      expect(record.cachedInsights?.issuesInfo?.[0].error_type).toBe("WARNING");
+      expect(record.cachedInsights?.adReviewFeedback).toBeDefined();
+      expect(record.cachedInsights?.targeting?.age_min).toBe(21);
+      expect(record.cachedInsights?.targeting?.geo_locations?.countries).toEqual(["IN"]);
+    });
   });
 
   describe("fetchAccountAdsFromMeta", () => {
@@ -310,6 +457,156 @@ describe("Meta Ads Ingestion & In-Memory Mapper (Ticket 01)", () => {
         globalThis.fetch = originalFetch;
       }
     });
+    it("constructs API request URL cleanly without any filtering parameter in the query string", async () => {
+      const originalFetch = globalThis.fetch;
+      let requestedUrl = "";
+
+      globalThis.fetch = (async (url: any) => {
+        requestedUrl = String(url);
+        return new Response(
+          JSON.stringify({
+            data: [],
+            paging: {},
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } }
+        );
+      }) as any;
+
+      try {
+        await fetchAccountAdsFromMeta({
+          adAccountId: "act_12345",
+          accessToken: "EAAB_test_token",
+        });
+
+        expect(requestedUrl).toContain("/v26.0/act_12345/ads?");
+        expect(requestedUrl).toContain("fields=");
+        expect(requestedUrl).not.toContain("filtering=");
+        expect(requestedUrl).not.toContain("&filtering");
+
+        // Verify expanded fields are requested
+        expect(requestedUrl).toContain("preview_shareable_link");
+        expect(requestedUrl).toContain("issues_info");
+        expect(requestedUrl).toContain("ad_review_feedback");
+        expect(requestedUrl).toContain("recommendations");
+        expect(requestedUrl).toContain("tracking_specs");
+        expect(requestedUrl).toContain("targeting");
+        expect(requestedUrl).toContain("promoted_object");
+        expect(requestedUrl).toContain("call_to_action_type");
+        expect(requestedUrl).toContain("asset_feed_spec");
+        expect(requestedUrl).toContain("inline_link_clicks");
+      } finally {
+        globalThis.fetch = originalFetch;
+      }
+    });
+
+    it("filters ads in-memory by statusFilter from ad details", async () => {
+      const originalFetch = globalThis.fetch;
+
+      globalThis.fetch = (async () => {
+        return new Response(
+          JSON.stringify({
+            data: [
+              { id: "ad_1", name: "Active Ad", effective_status: "ACTIVE" },
+              { id: "ad_2", name: "Paused Ad", effective_status: "PAUSED" },
+              { id: "ad_3", name: "Review Ad", effective_status: "PENDING_REVIEW" },
+              { id: "ad_4", name: "Archived Ad", effective_status: "ARCHIVED" },
+            ],
+            paging: {},
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } }
+        );
+      }) as any;
+
+      try {
+        const activeOnly = await fetchAccountAdsFromMeta({
+          adAccountId: "act_12345",
+          accessToken: "EAAB_test_token",
+          statusFilter: ["ACTIVE"],
+        });
+        expect(activeOnly).toHaveLength(1);
+        expect(activeOnly[0].id).toBe("ad_1");
+
+        const activeAndPaused = await fetchAccountAdsFromMeta({
+          adAccountId: "act_12345",
+          accessToken: "EAAB_test_token",
+          statusFilter: ["ACTIVE", "PAUSED"],
+        });
+        expect(activeAndPaused).toHaveLength(2);
+        expect(activeAndPaused.map((a) => a.id)).toEqual(["ad_1", "ad_2"]);
+      } finally {
+        globalThis.fetch = originalFetch;
+      }
+    });
+
+    it("filters Click-to-WhatsApp ads in-memory across destination, welcome message, CTA, and phone number", async () => {
+      const originalFetch = globalThis.fetch;
+
+      globalThis.fetch = (async () => {
+        return new Response(
+          JSON.stringify({
+            data: [
+              {
+                id: "wa_dest",
+                name: "WhatsApp Dest Ad",
+                adset: { destination_type: "WHATSAPP" },
+              },
+              {
+                id: "wa_welcome",
+                name: "Welcome Msg Ad",
+                creative: { page_welcome_message: JSON.stringify({ greeting: "Hi" }) },
+              },
+              {
+                id: "wa_cta",
+                name: "CTA Ad",
+                creative: { call_to_action_type: "WHATSAPP_MESSAGE" },
+              },
+              {
+                id: "wa_chat_cta",
+                name: "Chat With Us CTA Ad",
+                creative: {
+                  object_story_spec: {
+                    link_data: { call_to_action: { type: "CHAT_WITH_US" } },
+                  },
+                },
+              },
+              {
+                id: "wa_phone",
+                name: "Promoted Phone Ad",
+                adset: { promoted_object: { whatsapp_phone_number: "+1234567890" } },
+              },
+              {
+                id: "non_wa",
+                name: "Generic Website Ad",
+                adset: { destination_type: "WEBSITE" },
+                creative: { call_to_action_type: "LEARN_MORE" },
+              },
+            ],
+            paging: {},
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } }
+        );
+      }) as any;
+
+      try {
+        const ctwaAds = await fetchAccountAdsFromMeta({
+          adAccountId: "act_12345",
+          accessToken: "EAAB_test_token",
+          onlyWhatsApp: true,
+        });
+
+        expect(ctwaAds).toHaveLength(5);
+        expect(ctwaAds.map((a) => a.id)).toEqual([
+          "wa_dest",
+          "wa_welcome",
+          "wa_cta",
+          "wa_chat_cta",
+          "wa_phone",
+        ]);
+      } finally {
+        globalThis.fetch = originalFetch;
+      }
+    });
   });
 });
+
 

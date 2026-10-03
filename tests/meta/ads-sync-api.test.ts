@@ -92,6 +92,17 @@ mock.module("@/lib/db/queries/meta-ads", () => ({
     }
     return { inserted, updated, ads: resultList };
   },
+  pruneMetaAdsNotInList: async (userId: string, activeMetaAdIds: string[]) => {
+    const initialLength = mockAdsDatabase.length;
+    if (!activeMetaAdIds || activeMetaAdIds.length === 0) {
+      mockAdsDatabase = mockAdsDatabase.filter((ad) => ad.userId !== userId);
+    } else {
+      mockAdsDatabase = mockAdsDatabase.filter(
+        (ad) => ad.userId !== userId || activeMetaAdIds.includes(ad.metaAdId)
+      );
+    }
+    return initialLength - mockAdsDatabase.length;
+  },
 }));
 
 describe("Meta Ads Sync API Routes (Ticket 02)", () => {
@@ -269,6 +280,80 @@ describe("Meta Ads Sync API Routes (Ticket 02)", () => {
         expect(data.ads[0].metaAdId).toBe("meta_ad_live_101");
         expect(data.ads[0].headline).toBe("Chat with Us for Summer Offers");
         expect(data.ads[0].cachedInsights.conversationsStarted).toBe(15);
+        expect(data.ads[0].cachedInsights.results).toBe(15);
+      } finally {
+        globalThis.fetch = originalFetch;
+      }
+    });
+
+    it("prunes local ads that were deleted on Meta so local state reconciles to exactly 1 campaign when 1 was removed", async () => {
+      // Pre-populate DB with 2 ads: one live on Meta and one that was deleted on Meta
+      mockAdsDatabase = [
+        {
+          id: "db_ad_stale_1",
+          userId: "test-biz-user-123",
+          metaCampaignId: "camp_stale_1",
+          metaAdId: "meta_stale_deleted_ad",
+          name: "Old Deleted Campaign",
+          status: "PAUSED",
+        },
+        {
+          id: "db_ad_live_1",
+          userId: "test-biz-user-123",
+          metaCampaignId: "camp_live_1",
+          metaAdId: "meta_ad_live_1",
+          name: "Current Active Campaign",
+          status: "ACTIVE",
+        },
+      ];
+
+      const originalFetch = globalThis.fetch;
+      globalThis.fetch = (async () => {
+        return new Response(
+          JSON.stringify({
+            data: [
+              {
+                id: "meta_ad_live_1",
+                name: "Current Active Campaign",
+                status: "ACTIVE",
+                campaign: {
+                  id: "camp_live_1",
+                  name: "Current Active Campaign",
+                  objective: "OUTCOME_ENGAGEMENT",
+                },
+                adset: {
+                  id: "adset_live_1",
+                  daily_budget: "2000",
+                },
+                creative: {
+                  id: "creative_live_1",
+                  title: "Current Active Offer",
+                },
+              },
+            ],
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } }
+        );
+      }) as any;
+
+      try {
+        const { POST } = await import("@/app/api/whatsapp/ads/sync/route");
+        const req = new NextRequest(
+          "http://localhost:3000/api/whatsapp/ads/sync",
+          { method: "POST" }
+        );
+
+        const res = await POST(req);
+        const data = await res.json();
+
+        expect(res.status).toBe(200);
+        expect(data.success).toBe(true);
+        expect(data.syncedCount).toBe(1);
+        expect(data.prunedCount).toBe(1);
+        // The database now has exactly 1 ad matching Meta Ads Manager, NOT 2!
+        expect(data.ads).toHaveLength(1);
+        expect(data.ads[0].metaAdId).toBe("meta_ad_live_1");
+        expect(data.ads[0].name).toBe("Current Active Campaign");
       } finally {
         globalThis.fetch = originalFetch;
       }
@@ -396,4 +481,72 @@ describe("Meta Ads Sync API Routes (Ticket 02)", () => {
       }
     });
   });
+
+  describe("POST /api/whatsapp/ads CTA validation", () => {
+    beforeEach(() => {
+      mockCurrentUser = {
+        id: "test-biz-user-123",
+        email: "marketing@company.com",
+        role: "business",
+      };
+      mockBusinessCredentials = {
+        id: "cred-123",
+        userId: "test-biz-user-123",
+        wabaId: "waba-123",
+        phoneNumberId: "phone-123",
+        adAccountId: "act_99887766",
+        facebookPageId: "page_123456",
+        accessToken: "EAAB_test_access_token",
+        metaAdsAccessToken: "EAAB_test_marketing_token",
+      };
+    });
+
+    it("rejects invalid ctaType string with 400", async () => {
+      const { POST } = await import("@/app/api/whatsapp/ads/route");
+
+      const req = new NextRequest("http://localhost:3000/api/whatsapp/ads", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          campaignName: "Test Campaign",
+          headline: "Test Headline",
+          primaryText: "Test Primary Text",
+          ctaType: "INVALID_CTA_TYPE",
+          welcomeMessage: { greetingText: "Hello there" },
+        }),
+      });
+
+      const res = await POST(req);
+      const data = await res.json();
+
+      expect(res.status).toBe(400);
+      expect(data.success).toBe(false);
+      expect(data.error).toContain('Invalid call to action type "INVALID_CTA_TYPE"');
+    });
+
+    it("rejects WHATSAPP_MESSAGE on WEBSITE_TO_WHATSAPP modality with 400", async () => {
+      const { POST } = await import("@/app/api/whatsapp/ads/route");
+
+      const req = new NextRequest("http://localhost:3000/api/whatsapp/ads", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          campaignName: "Test Web Campaign",
+          headline: "Test Headline",
+          primaryText: "Test Primary Text",
+          conversionModality: "WEBSITE_TO_WHATSAPP",
+          websiteUrl: "https://mybusiness.com",
+          ctaType: "WHATSAPP_MESSAGE",
+        }),
+      });
+
+      const res = await POST(req);
+      const data = await res.json();
+
+      expect(res.status).toBe(400);
+      expect(data.success).toBe(false);
+      expect(data.error).toContain("cannot be used with Website-to-WhatsApp");
+    });
+  });
 });
+

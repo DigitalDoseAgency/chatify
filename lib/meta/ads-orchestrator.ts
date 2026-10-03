@@ -1,7 +1,32 @@
-import { metaAdsFetch } from "./ads-logger";
+import { metaAdsFetch, type MetaAdsFetchResult } from "./ads-logger";
 import { META_API_VERSION } from "./constants";
 import { type MetaAd, type NewMetaAd } from "@/lib/db/schema/meta-ads";
-import { bulkUpsertMetaAds } from "@/lib/db/queries/meta-ads";
+import {
+  bulkUpsertMetaAds,
+  pruneMetaAdsNotInList,
+  getMetaAdsByUserId,
+} from "@/lib/db/queries/meta-ads";
+import {
+  type MetaCallToActionType,
+  isValidCallToActionType,
+  getDefaultCallToAction,
+  validateCallToActionCompatibility,
+  VALID_META_CTA_TYPES,
+  getCallToActionLabel,
+  getSupportedCallToActions,
+  type MetaCallToActionOption,
+} from "./ads-classification";
+
+export {
+  type MetaCallToActionType,
+  isValidCallToActionType,
+  getDefaultCallToAction,
+  validateCallToActionCompatibility,
+  VALID_META_CTA_TYPES,
+  getCallToActionLabel,
+  getSupportedCallToActions,
+  type MetaCallToActionOption,
+};
 
 const GRAPH_BASE_URL = `https://graph.facebook.com/${META_API_VERSION}`;
 
@@ -212,6 +237,25 @@ export function translateMetaApiError(errorObj?: MetaApiErrorResponse | null): s
     return "Ad Account permission denied or account disabled. Please check your Meta Ad Account permissions and payment method status in Meta Ads Manager.";
   }
 
+  // IG Explore placement deprecation guidance
+  if (
+    rawMsg.toLowerCase().includes("ig explore") ||
+    rawMsg.toLowerCase().includes("explore placement") ||
+    userTitle?.toLowerCase().includes("ig explore") ||
+    userMsg?.toLowerCase().includes("ig explore")
+  ) {
+    return "IG Explore placement is deprecated: Meta has retired the Instagram Explore feed placement in current API versions. Use Instagram Reels or Explore Grid (explore_home) instead.";
+  }
+
+  // Performance goal mismatch guidance
+  if (
+    rawMsg.toLowerCase().includes("performance goal") ||
+    userTitle?.toLowerCase().includes("performance goal") ||
+    userMsg?.toLowerCase().includes("performance goal")
+  ) {
+    return "Performance goal mismatch: The selected optimization goal is incompatible with your campaign objective in Meta Ads API. For Engagement, Leads, and Sales, use 'Maximize Conversations' (CONVERSATIONS); for Traffic, use 'Maximize Link Clicks' (LINK_CLICKS); for Awareness, use 'Maximize Reach' (REACH).";
+  }
+
   // If Meta provided a specific user title or user message, prioritize it over generic 'Invalid parameter'
   if (userMsg) {
     return userTitle ? `${userTitle}: ${userMsg}` : userMsg;
@@ -301,6 +345,19 @@ export async function uploadAdImage(params: {
   throw new Error("Either imageBlob or imageUrl must be provided.");
 }
 
+export type WhatsAppConversionModality =
+  | "CLICK_TO_WHATSAPP"
+  | "WEBSITE_TO_WHATSAPP"
+  | "WHATSAPP_STATUS";
+
+export type MetaCampaignObjective =
+  | "OUTCOME_ENGAGEMENT"
+  | "OUTCOME_LEADS"
+  | "OUTCOME_SALES"
+  | "OUTCOME_TRAFFIC"
+  | "OUTCOME_AWARENESS"
+  | string;
+
 /**
  * Create an ODAX Campaign in Meta Ads
  */
@@ -308,7 +365,7 @@ export async function createMarketingCampaign(params: {
   adAccountId: string;
   accessToken: string;
   name: string;
-  objective?: "OUTCOME_ENGAGEMENT" | "OUTCOME_LEADS" | "OUTCOME_SALES" | "OUTCOME_TRAFFIC";
+  objective?: MetaCampaignObjective;
   status?: "ACTIVE" | "PAUSED";
 }): Promise<string> {
   const { adAccountId, accessToken, name, objective = "OUTCOME_ENGAGEMENT", status = "PAUSED" } = params;
@@ -384,19 +441,119 @@ export interface AdTargetingConfig {
   device_platforms?: DevicePlatform[];
 }
 
+export interface AdSetOptimizationSettings {
+  destinationType: string | undefined;
+  optimizationGoal: string;
+  billingEvent: "IMPRESSIONS" | "LINK_CLICKS";
+}
+
 /**
- * Create an Ad Set configured for Click to WhatsApp Conversations
+ * Resolves destination_type, optimization_goal, and billing_event according to Meta ODAX API rules
+ */
+export function resolveAdSetOptimizationSettings(params: {
+  objective?: MetaCampaignObjective;
+  conversionModality?: WhatsAppConversionModality;
+  destinationType?: string;
+  optimizationGoal?: string;
+  billingEvent?: string;
+}): AdSetOptimizationSettings {
+  const {
+    objective,
+    conversionModality = "CLICK_TO_WHATSAPP",
+    destinationType,
+    optimizationGoal,
+    billingEvent,
+  } = params;
+
+  // 1. Resolve destination_type
+  let resolvedDestinationType: string | undefined = destinationType;
+  if (!resolvedDestinationType) {
+    if (conversionModality === "WEBSITE_TO_WHATSAPP") {
+      resolvedDestinationType = "WEBSITE";
+    } else {
+      resolvedDestinationType = "WHATSAPP";
+    }
+  }
+
+  // 2. Resolve optimization_goal
+  let resolvedGoal: string;
+
+  if (objective === "OUTCOME_AWARENESS") {
+    // Under OUTCOME_AWARENESS, Meta accepts REACH, IMPRESSIONS, AD_RECALL_LIFT
+    if (optimizationGoal && ["REACH", "IMPRESSIONS", "AD_RECALL_LIFT"].includes(optimizationGoal)) {
+      resolvedGoal = optimizationGoal;
+    } else {
+      resolvedGoal = "REACH";
+    }
+  } else if (objective === "OUTCOME_TRAFFIC") {
+    // Under OUTCOME_TRAFFIC, Meta accepts LINK_CLICKS, LANDING_PAGE_VIEWS
+    if (optimizationGoal && ["LINK_CLICKS", "LANDING_PAGE_VIEWS"].includes(optimizationGoal)) {
+      resolvedGoal = optimizationGoal;
+    } else {
+      resolvedGoal = "LINK_CLICKS";
+    }
+  } else if (objective === "OUTCOME_LEADS") {
+    // Under OUTCOME_LEADS with WhatsApp, Meta accepts CONVERSATIONS, LEAD_GENERATION, QUALITY_LEAD
+    if (optimizationGoal && ["CONVERSATIONS", "LEAD_GENERATION", "QUALITY_LEAD"].includes(optimizationGoal)) {
+      resolvedGoal = optimizationGoal;
+    } else {
+      resolvedGoal = "CONVERSATIONS";
+    }
+  } else if (objective === "OUTCOME_SALES") {
+    // Under OUTCOME_SALES with WhatsApp, Meta accepts CONVERSATIONS
+    if (optimizationGoal && ["CONVERSATIONS", "OFFSITE_CONVERSIONS"].includes(optimizationGoal)) {
+      resolvedGoal = optimizationGoal;
+    } else {
+      resolvedGoal = "CONVERSATIONS";
+    }
+  } else if (objective === "OUTCOME_ENGAGEMENT") {
+    // Under OUTCOME_ENGAGEMENT, Meta accepts CONVERSATIONS for messaging. LINK_CLICKS is prohibited.
+    if (optimizationGoal && ["CONVERSATIONS", "POST_ENGAGEMENT", "OFFSITE_CONVERSIONS"].includes(optimizationGoal)) {
+      resolvedGoal = optimizationGoal;
+    } else {
+      resolvedGoal = "CONVERSATIONS";
+    }
+  } else {
+    // Fallback if objective not specified
+    if (optimizationGoal) {
+      resolvedGoal = optimizationGoal;
+    } else {
+      resolvedGoal = resolvedDestinationType === "WEBSITE" ? "LINK_CLICKS" : "CONVERSATIONS";
+    }
+  }
+
+  // 3. Resolve billing_event
+  let resolvedBillingEvent: "IMPRESSIONS" | "LINK_CLICKS" = "IMPRESSIONS";
+  if (billingEvent === "LINK_CLICKS" && resolvedGoal === "LINK_CLICKS") {
+    resolvedBillingEvent = "LINK_CLICKS";
+  } else if (billingEvent === "LINK_CLICKS" && !objective) {
+    resolvedBillingEvent = "LINK_CLICKS";
+  }
+
+  return {
+    destinationType: resolvedDestinationType,
+    optimizationGoal: resolvedGoal,
+    billingEvent: resolvedBillingEvent,
+  };
+}
+
+/**
+ * Create an Ad Set configured for Click to WhatsApp Conversations or Website to WhatsApp
  */
 export async function createMarketingAdSet(params: {
   adAccountId: string;
   accessToken: string;
   campaignId: string;
+  objective?: MetaCampaignObjective;
   name: string;
   dailyBudget: number; // In smallest currency unit (e.g. cents/paise)
   pageId: string;
   whatsappPhoneNumber?: string;
+  conversionModality?: WhatsAppConversionModality;
+  destinationType?: "WHATSAPP" | "WEBSITE" | "MESSAGING_MESSENGERS" | string;
+  websiteUrl?: string;
   targeting?: AdTargetingConfig;
-  optimizationGoal?: "CONVERSATIONS" | "LINK_CLICKS" | "LEAD_GENERATION" | "REACH" | string;
+  optimizationGoal?: "CONVERSATIONS" | "LINK_CLICKS" | "LEAD_GENERATION" | "REACH" | "IMPRESSIONS" | string;
   bidStrategy?: "LOWEST_COST_WITHOUT_CAP" | "COST_CAP" | "LOWEST_COST_WITH_BID_CAP" | string;
   billingEvent?: "IMPRESSIONS" | "LINK_CLICKS" | string;
   startTime?: string;
@@ -406,17 +563,32 @@ export async function createMarketingAdSet(params: {
     adAccountId,
     accessToken,
     campaignId,
+    objective,
     name,
     dailyBudget,
     pageId,
+    conversionModality = "CLICK_TO_WHATSAPP",
+    destinationType,
     targeting,
-    optimizationGoal = "CONVERSATIONS",
+    optimizationGoal,
     bidStrategy = "LOWEST_COST_WITHOUT_CAP",
     billingEvent = "IMPRESSIONS",
     startTime,
     status = "PAUSED",
   } = params;
   const actId = normalizeAdAccountId(adAccountId);
+
+  const {
+    destinationType: resolvedDestinationType,
+    optimizationGoal: resolvedOptimizationGoal,
+    billingEvent: resolvedBillingEvent,
+  } = resolveAdSetOptimizationSettings({
+    objective,
+    conversionModality,
+    destinationType,
+    optimizationGoal,
+    billingEvent,
+  });
 
   // Resolve geo_locations payload
   let geoLocationsPayload =
@@ -502,7 +674,15 @@ export async function createMarketingAdSet(params: {
         targetingPayload.facebook_positions = facebookPositions;
       }
       if (publisherPlatforms.includes("instagram") && instagramPositions && instagramPositions.length > 0) {
-        targetingPayload.instagram_positions = instagramPositions;
+        // Meta deprecated the "explore" (Explore feed) placement in current Marketing API versions.
+        // "explore_home" (Explore grid) remains supported.
+        const sanitizedIgPositions = (instagramPositions as string[])
+          .map((p) => (p === "explore" ? "explore_home" : p))
+          .filter((p, index, self) => self.indexOf(p) === index);
+
+        if (sanitizedIgPositions.length > 0) {
+          targetingPayload.instagram_positions = sanitizedIgPositions;
+        }
       }
       if (publisherPlatforms.includes("messenger") && messengerPositions && messengerPositions.length > 0) {
         targetingPayload.messenger_positions = messengerPositions;
@@ -513,25 +693,56 @@ export async function createMarketingAdSet(params: {
     targetingPayload.publisher_platforms = ["facebook", "instagram", "messenger"];
   }
 
+  if (conversionModality === "WHATSAPP_STATUS") {
+    // Meta requires Instagram Stories and Facebook Stories placements for WhatsApp Status
+    const platforms = Array.isArray(targetingPayload.publisher_platforms)
+      ? [...(targetingPayload.publisher_platforms as string[])]
+      : [];
+    if (!platforms.includes("instagram")) platforms.push("instagram");
+    if (!platforms.includes("facebook")) platforms.push("facebook");
+    targetingPayload.publisher_platforms = platforms;
+
+    const igPositions = Array.isArray(targetingPayload.instagram_positions)
+      ? [...(targetingPayload.instagram_positions as string[])]
+      : [];
+    if (!igPositions.includes("story")) igPositions.push("story");
+    if (!igPositions.includes("reels")) igPositions.push("reels");
+    targetingPayload.instagram_positions = igPositions;
+
+    const fbPositions = Array.isArray(targetingPayload.facebook_positions)
+      ? [...(targetingPayload.facebook_positions as string[])]
+      : [];
+    if (!fbPositions.includes("story")) fbPositions.push("story");
+    targetingPayload.facebook_positions = fbPositions;
+  }
+
+  const requestBody: Record<string, unknown> = {
+    name,
+    campaign_id: campaignId,
+    daily_budget: dailyBudget,
+    bid_strategy: bidStrategy,
+    billing_event: resolvedBillingEvent,
+    optimization_goal: resolvedOptimizationGoal,
+    targeting: targetingPayload,
+    start_time: startTime || undefined,
+    status,
+  };
+
+  if (resolvedDestinationType) {
+    requestBody.destination_type = resolvedDestinationType;
+  }
+
+  if (resolvedDestinationType === "WHATSAPP" || objective === "OUTCOME_AWARENESS") {
+    requestBody.promoted_object = {
+      page_id: pageId,
+    };
+  }
+
   const res = await metaAdsFetch<{ id?: string; error?: MetaApiErrorResponse }>({
     url: `${GRAPH_BASE_URL}/${actId}/adsets`,
     method: "POST",
     accessToken,
-    body: {
-      name,
-      campaign_id: campaignId,
-      daily_budget: dailyBudget,
-      bid_strategy: bidStrategy,
-      billing_event: billingEvent,
-      optimization_goal: optimizationGoal,
-      destination_type: "WHATSAPP",
-      promoted_object: {
-        page_id: pageId,
-      },
-      targeting: targetingPayload,
-      start_time: startTime || undefined,
-      status,
-    },
+    body: requestBody,
     description: `Create Marketing Ad Set (${name})`,
   });
 
@@ -544,7 +755,7 @@ export async function createMarketingAdSet(params: {
 }
 
 /**
- * Create an Ad Creative containing page_welcome_message and WhatsApp CTA
+ * Create an Ad Creative containing page_welcome_message or website destination and WhatsApp CTA
  */
 export async function createMarketingAdCreative(params: {
   adAccountId: string;
@@ -557,7 +768,11 @@ export async function createMarketingAdCreative(params: {
   description?: string;
   imageHash?: string;
   imageUrl?: string;
-  pageWelcomeMessage: string;
+  conversionModality?: WhatsAppConversionModality;
+  websiteUrl?: string;
+  ctaType?: MetaCallToActionType | string;
+  objective?: string;
+  pageWelcomeMessage?: string;
 }): Promise<string> {
   const {
     adAccountId,
@@ -570,27 +785,54 @@ export async function createMarketingAdCreative(params: {
     description,
     imageHash,
     imageUrl,
+    conversionModality = "CLICK_TO_WHATSAPP",
+    websiteUrl,
+    ctaType,
+    objective,
     pageWelcomeMessage,
   } = params;
   const actId = normalizeAdAccountId(adAccountId);
   const cleanPhone = normalizePhoneNumber(whatsappPhoneNumber);
   const waLink = cleanPhone ? `https://wa.me/${cleanPhone}` : "https://api.whatsapp.com/send";
 
+  const isWebsite = conversionModality === "WEBSITE_TO_WHATSAPP" || !!websiteUrl;
+  const destinationLink = isWebsite && websiteUrl ? websiteUrl : waLink;
+
+  const resolvedCtaType: MetaCallToActionType =
+    ctaType && isValidCallToActionType(ctaType)
+      ? (ctaType as MetaCallToActionType)
+      : getDefaultCallToAction(objective, conversionModality);
+
+  const ctaObject = isWebsite
+    ? {
+        type: resolvedCtaType,
+        value: {
+          link: destinationLink,
+        },
+      }
+    : {
+        type: resolvedCtaType,
+        value: {
+          app_destination: "WHATSAPP",
+          link: waLink,
+        },
+      };
+
   const linkData: Record<string, unknown> = {
     message: primaryText,
-    link: waLink,
-    caption: "wa.me",
+    link: destinationLink,
     name: headline,
     description: description || undefined,
-    call_to_action: {
-      type: "WHATSAPP_MESSAGE",
-      value: {
-        app_destination: "WHATSAPP",
-        link: waLink,
-      },
-    },
-    page_welcome_message: pageWelcomeMessage,
+    call_to_action: ctaObject,
   };
+
+  if (!isWebsite) {
+    linkData.caption = "wa.me";
+  }
+
+  if (pageWelcomeMessage) {
+    linkData.page_welcome_message = pageWelcomeMessage;
+  }
 
   if (imageHash) {
     linkData.image_hash = imageHash;
@@ -662,27 +904,75 @@ export async function createMarketingAd(params: {
  */
 export async function updateMarketingAdStatus(params: {
   adId: string;
+  campaignId?: string;
+  adSetId?: string;
   accessToken: string;
   status: "ACTIVE" | "PAUSED";
 }): Promise<boolean> {
-  const { adId, accessToken, status } = params;
+  const { adId, campaignId, adSetId, accessToken, status } = params;
 
-  const res = await metaAdsFetch<{ success?: boolean; error?: MetaApiErrorResponse }>({
-    url: `${GRAPH_BASE_URL}/${adId}`,
-    method: "POST",
-    accessToken,
-    body: {
-      status,
-    },
-    description: `Update Ad Status (${adId} -> ${status})`,
-  });
-
-  const data = res.data || {};
-  if (!res.ok || data.error) {
-    throw new Error(translateMetaApiError(data.error || (res.error as MetaApiErrorResponse)));
+  // 1. Update Campaign Level on Meta Graph API (Controls the main toggle in Meta Ads Manager Campaigns tab)
+  if (campaignId) {
+    const campRes = await metaAdsFetch<{ success?: boolean; error?: MetaApiErrorResponse }>({
+      url: `${GRAPH_BASE_URL}/${campaignId}`,
+      method: "POST",
+      accessToken,
+      body: {
+        status,
+      },
+      description: `Update Campaign Status (${campaignId} -> ${status})`,
+    });
+    const campData = campRes.data || {};
+    if (!campRes.ok || campData.error) {
+      throw new Error(
+        `Failed to update Meta Campaign status: ${translateMetaApiError(
+          campData.error || (campRes.error as MetaApiErrorResponse)
+        )}`
+      );
+    }
   }
 
-  return data.success ?? true;
+  // 2. Update Ad Set Level on Meta Graph API (Controls toggle in Meta Ads Manager Ad Sets tab)
+  if (adSetId && adSetId !== campaignId) {
+    try {
+      await metaAdsFetch<{ success?: boolean; error?: MetaApiErrorResponse }>({
+        url: `${GRAPH_BASE_URL}/${adSetId}`,
+        method: "POST",
+        accessToken,
+        body: {
+          status,
+        },
+        description: `Update Ad Set Status (${adSetId} -> ${status})`,
+      });
+    } catch (adSetErr) {
+      console.warn(`[Meta Ads Status Warning] Failed to update ad set ${adSetId} status to ${status}:`, adSetErr);
+    }
+  }
+
+  // 3. Update Ad Level on Meta Graph API (Controls toggle in Meta Ads Manager Ads tab)
+  if (adId && adId !== campaignId && adId !== adSetId) {
+    const res = await metaAdsFetch<{ success?: boolean; error?: MetaApiErrorResponse }>({
+      url: `${GRAPH_BASE_URL}/${adId}`,
+      method: "POST",
+      accessToken,
+      body: {
+        status,
+      },
+      description: `Update Ad Status (${adId} -> ${status})`,
+    });
+
+    const data = res.data || {};
+    if (!res.ok || data.error) {
+      throw new Error(
+        `Failed to update Meta Ad status: ${translateMetaApiError(
+          data.error || (res.error as MetaApiErrorResponse)
+        )}`
+      );
+    }
+    return data.success ?? true;
+  }
+
+  return true;
 }
 
 export interface AdInsightsResult {
@@ -694,6 +984,10 @@ export interface AdInsightsResult {
   ctr: number;
   conversationsStarted: number;
   costPerConversation: number;
+  results?: number;
+  costPerResult?: number;
+  resultType?: string;
+  optimizationGoal?: string;
   lastSyncedAt: string;
 }
 
@@ -703,8 +997,10 @@ export interface AdInsightsResult {
 export async function fetchAdInsights(params: {
   adId: string;
   accessToken: string;
+  optimizationGoal?: string;
+  objective?: string;
 }): Promise<AdInsightsResult> {
-  const { adId, accessToken } = params;
+  const { adId, accessToken, optimizationGoal, objective } = params;
 
   const fields = "impressions,reach,spend,cpc,cpm,ctr,actions,cost_per_action_type";
   const url = `${GRAPH_BASE_URL}/${adId}/insights?fields=${fields}&date_preset=maximum`;
@@ -734,42 +1030,22 @@ export async function fetchAdInsights(params: {
   }
 
   const row = data.data?.[0];
-  if (!row) {
-    return {
-      impressions: 0,
-      reach: 0,
-      spend: 0,
-      cpc: 0,
-      cpm: 0,
-      ctr: 0,
-      conversationsStarted: 0,
-      costPerConversation: 0,
-      lastSyncedAt: new Date().toISOString(),
-    };
-  }
-
-  const convStartedAction = row.actions?.find(
-    (a) =>
-      a.action_type === "onsite_conversion.messaging_conversation_started_7d" ||
-      a.action_type === "onsite_conversion.messaging_first_reply" ||
-      a.action_type === "contact"
-  );
-  const costPerConvAction = row.cost_per_action_type?.find(
-    (a) =>
-      a.action_type === "onsite_conversion.messaging_conversation_started_7d" ||
-      a.action_type === "onsite_conversion.messaging_first_reply"
-  );
+  const normalized = extractInsightsData(row, optimizationGoal, objective);
 
   return {
-    impressions: Number(row.impressions || 0),
-    reach: Number(row.reach || 0),
-    spend: parseFloat(row.spend || "0"),
-    cpc: parseFloat(row.cpc || "0"),
-    cpm: parseFloat(row.cpm || "0"),
-    ctr: parseFloat(row.ctr || "0"),
-    conversationsStarted: convStartedAction ? parseInt(convStartedAction.value, 10) : 0,
-    costPerConversation: costPerConvAction ? parseFloat(costPerConvAction.value) : 0,
-    lastSyncedAt: new Date().toISOString(),
+    impressions: normalized.impressions ?? 0,
+    reach: normalized.reach ?? 0,
+    spend: normalized.spend ?? 0,
+    cpc: normalized.cpc ?? 0,
+    cpm: normalized.cpm ?? 0,
+    ctr: normalized.ctr ?? 0,
+    conversationsStarted: normalized.conversationsStarted ?? 0,
+    costPerConversation: normalized.costPerConversation ?? 0,
+    results: normalized.results ?? 0,
+    costPerResult: normalized.costPerResult ?? 0,
+    resultType: normalized.resultType ?? "Results",
+    optimizationGoal: normalized.optimizationGoal,
+    lastSyncedAt: normalized.lastSyncedAt || new Date().toISOString(),
   };
 }
 
@@ -780,7 +1056,10 @@ export interface CreateFullAdParams {
   pageId: string;
   whatsappPhoneNumber?: string;
   campaignName: string;
-  objective?: "OUTCOME_ENGAGEMENT" | "OUTCOME_LEADS" | "OUTCOME_SALES" | "OUTCOME_TRAFFIC";
+  objective?: MetaCampaignObjective;
+  conversionModality?: WhatsAppConversionModality;
+  websiteUrl?: string;
+  ctaType?: MetaCallToActionType | string;
   dailyBudget: number;
   currency?: string;
   targeting?: AdTargetingConfig;
@@ -793,7 +1072,7 @@ export interface CreateFullAdParams {
   imageBlob?: Blob;
   imageUrl?: string;
   imageHash?: string;
-  welcomeMessage: WelcomeMessageConfig;
+  welcomeMessage?: WelcomeMessageConfig;
   status?: "ACTIVE" | "PAUSED";
 }
 
@@ -812,6 +1091,9 @@ export async function createFullClickToWhatsAppAd(
     whatsappPhoneNumber,
     campaignName,
     objective = "OUTCOME_ENGAGEMENT",
+    conversionModality = "CLICK_TO_WHATSAPP",
+    websiteUrl,
+    ctaType,
     dailyBudget,
     currency = "USD",
     targeting,
@@ -828,7 +1110,7 @@ export async function createFullClickToWhatsAppAd(
   } = params;
 
   const pipelineStart = Date.now();
-  console.log(`[Meta Ads Pipeline] Starting Click to WhatsApp Ad creation for user "${userId}", campaign "${campaignName}"`);
+  console.log(`[Meta Ads Pipeline] Starting WhatsApp Ad creation (${conversionModality}) for user "${userId}", campaign "${campaignName}"`);
 
   let resolvedImageHash = params.imageHash;
   let resolvedImageUrl = imageUrl;
@@ -857,11 +1139,14 @@ export async function createFullClickToWhatsAppAd(
   }
 
   // Step 2: Format & Validate page_welcome_message
-  console.log(`[Meta Ads Pipeline] [Step 2/5] Formatting and validating page_welcome_message (${welcomeMessage.type})...`);
-  const welcomeMessageJson = formatPageWelcomeMessage(welcomeMessage);
+  let welcomeMessageJson: string | undefined;
+  if (welcomeMessage) {
+    console.log(`[Meta Ads Pipeline] [Step 2/5] Formatting and validating page_welcome_message (${welcomeMessage.type})...`);
+    welcomeMessageJson = formatPageWelcomeMessage(welcomeMessage);
+  }
 
   // Step 3: Create Campaign
-  console.log(`[Meta Ads Pipeline] [Step 3/5] Creating ODAX Campaign "${campaignName}"...`);
+  console.log(`[Meta Ads Pipeline] [Step 3/5] Creating ODAX Campaign "${campaignName}" (${objective})...`);
   const campaignId = await createMarketingCampaign({
     adAccountId,
     accessToken,
@@ -883,10 +1168,13 @@ export async function createFullClickToWhatsAppAd(
       adAccountId,
       accessToken,
       campaignId,
+      objective,
       name: adSetName,
       dailyBudget,
       pageId,
       whatsappPhoneNumber,
+      conversionModality,
+      websiteUrl,
       targeting,
       optimizationGoal,
       bidStrategy,
@@ -909,6 +1197,10 @@ export async function createFullClickToWhatsAppAd(
       description,
       imageHash: resolvedImageHash,
       imageUrl: resolvedImageUrl,
+      conversionModality,
+      websiteUrl,
+      ctaType,
+      objective,
       pageWelcomeMessage: welcomeMessageJson,
     });
     console.log(`[Meta Ads Pipeline] [Step 4b/5 Completed] Creative ID: ${creativeId}`);
@@ -945,6 +1237,11 @@ export async function createFullClickToWhatsAppAd(
   const durationMs = Date.now() - pipelineStart;
   console.log(`[Meta Ads Pipeline] All 5 stages completed successfully in ${durationMs}ms. Saving to database...`);
 
+  const resolvedCtaType: MetaCallToActionType =
+    ctaType && isValidCallToActionType(ctaType)
+      ? (ctaType as MetaCallToActionType)
+      : getDefaultCallToAction(objective, conversionModality);
+
   const recordPayload = {
     userId,
     metaCampaignId: campaignId,
@@ -953,6 +1250,7 @@ export async function createFullClickToWhatsAppAd(
     metaAdId: adId,
     name: campaignName,
     objective,
+    conversionModality,
     status,
     dailyBudget,
     currency,
@@ -961,8 +1259,11 @@ export async function createFullClickToWhatsAppAd(
     mediaUrl: resolvedImageUrl || null,
     mediaType: "image",
     imageHash: resolvedImageHash || null,
-    welcomeMessageType: welcomeMessage.type,
-    welcomeMessageData: welcomeMessage as unknown as Record<string, unknown>,
+    welcomeMessageType: welcomeMessage?.type || "autofill",
+    welcomeMessageData: {
+      ...((welcomeMessage as unknown as Record<string, unknown>) || {}),
+      ctaType: resolvedCtaType,
+    },
     cachedInsights: {
       impressions: 0,
       reach: 0,
@@ -973,6 +1274,7 @@ export async function createFullClickToWhatsAppAd(
       conversationsStarted: 0,
       costPerConversation: 0,
       lastSyncedAt: new Date().toISOString(),
+      ctaType: resolvedCtaType,
     },
   };
 
@@ -986,7 +1288,9 @@ export async function createFullClickToWhatsAppAd(
 }
 
 /**
- * Safely parses raw Meta Graph API insights payload into normalized structure
+ * Safely parses raw Meta Graph API insights payload into normalized structure.
+ * Reconciles dynamic "Results" and "Cost per Result" identical to Meta Ads Manager
+ * by evaluating adset.optimization_goal and campaign.objective against the actions array.
  */
 export function extractInsightsData(
   insightsData?: {
@@ -996,9 +1300,19 @@ export function extractInsightsData(
     cpc?: string | number;
     cpm?: string | number;
     ctr?: string | number;
+    clicks?: string | number;
+    inline_link_clicks?: string | number;
+    cost_per_inline_link_click?: string | number;
+    frequency?: string | number;
     actions?: Array<{ action_type: string; value: string | number }>;
     cost_per_action_type?: Array<{ action_type: string; value: string | number }>;
-  } | Array<any>
+    quality_ranking?: string;
+    engagement_rate_ranking?: string;
+    conversion_rate_ranking?: string;
+  } | Array<any>,
+  optimizationGoal?: string,
+  objective?: string,
+  ctaType?: string
 ): NonNullable<MetaAd["cachedInsights"]> {
   const row = Array.isArray(insightsData) ? insightsData[0] : insightsData;
   if (!row) {
@@ -1011,32 +1325,239 @@ export function extractInsightsData(
       ctr: 0,
       conversationsStarted: 0,
       costPerConversation: 0,
+      results: 0,
+      costPerResult: 0,
+      resultType: "Results",
+      optimizationGoal: optimizationGoal || undefined,
+      ctaType: ctaType || undefined,
       lastSyncedAt: new Date().toISOString(),
     };
   }
 
-  const convStartedAction = row.actions?.find(
-    (a: any) =>
-      a.action_type === "onsite_conversion.messaging_conversation_started_7d" ||
-      a.action_type === "onsite_conversion.messaging_first_reply" ||
-      a.action_type === "contact"
-  );
+  const spend = parseFloat(String(row.spend || "0"));
+  const impressions = Number(row.impressions || 0);
+  const reach = Number(row.reach || 0);
+  const cpc = parseFloat(String(row.cpc || "0"));
+  const cpm = parseFloat(String(row.cpm || "0"));
+  const ctr = parseFloat(String(row.ctr || "0"));
 
-  const costPerConvAction = row.cost_per_action_type?.find(
-    (a: any) =>
-      a.action_type === "onsite_conversion.messaging_conversation_started_7d" ||
-      a.action_type === "onsite_conversion.messaging_first_reply"
-  );
+  const clicks =
+    row.clicks !== undefined && row.clicks !== null
+      ? parseInt(String(row.clicks), 10)
+      : undefined;
+  const inlineLinkClicks =
+    row.inline_link_clicks !== undefined && row.inline_link_clicks !== null
+      ? parseInt(String(row.inline_link_clicks), 10)
+      : undefined;
+  const costPerInlineLinkClick =
+    row.cost_per_inline_link_click !== undefined &&
+    row.cost_per_inline_link_click !== null
+      ? parseFloat(String(row.cost_per_inline_link_click))
+      : undefined;
+  const frequency =
+    row.frequency !== undefined && row.frequency !== null
+      ? parseFloat(String(row.frequency))
+      : undefined;
+
+  const qualityRanking = row.quality_ranking || undefined;
+  const engagementRateRanking = row.engagement_rate_ranking || undefined;
+  const conversionRateRanking = row.conversion_rate_ranking || undefined;
+
+  const actions = Array.isArray(row.actions) ? row.actions : [];
+  const costActions = Array.isArray(row.cost_per_action_type) ? row.cost_per_action_type : [];
+
+  // Helper to extract numeric count for given action types
+  const getActionValue = (types: string[]): number => {
+    for (const t of types) {
+      const match = actions.find((a: any) => a.action_type === t);
+      if (match && match.value !== undefined && match.value !== null) {
+        const val = parseInt(String(match.value), 10);
+        if (!isNaN(val)) return val;
+      }
+    }
+    return 0;
+  };
+
+  // Helper to extract cost per action for given action types
+  const getActionCost = (types: string[]): number | null => {
+    for (const t of types) {
+      const match = costActions.find((a: any) => a.action_type === t);
+      if (match && match.value !== undefined && match.value !== null) {
+        const val = parseFloat(String(match.value));
+        if (!isNaN(val) && val > 0) return val;
+      }
+    }
+    return null;
+  };
+
+  // Canonical Meta action identifiers for Click to WhatsApp / Messaging
+  const MESSAGING_CONV_TYPES = [
+    "onsite_conversion.messaging_conversation_started_7d",
+    "messaging_conversation_started_7d",
+    "onsite_conversion.total_messaging_connection",
+    "total_messaging_connection",
+    "onsite_conversion.messaging_first_reply",
+    "messaging_first_reply",
+    "contact",
+    "onsite_conversion.messaging_user_depth_2_message_send",
+  ];
+
+  const CONV_STARTED_TYPES = [
+    "onsite_conversion.messaging_conversation_started_7d",
+    "messaging_conversation_started_7d",
+  ];
+  const MSG_CONNECTION_TYPES = [
+    "onsite_conversion.total_messaging_connection",
+    "total_messaging_connection",
+  ];
+  const FIRST_REPLY_TYPES = [
+    "onsite_conversion.messaging_first_reply",
+    "messaging_first_reply",
+  ];
+  const CONTACT_TYPES = ["contact"];
+
+  // 1. Resolve conversationsStarted (Ensuring 100% backward compatibility & accuracy for WhatsApp ads)
+  let conversationsStarted = getActionValue(CONV_STARTED_TYPES);
+  if (conversationsStarted === 0) {
+    conversationsStarted = getActionValue(MSG_CONNECTION_TYPES);
+  }
+  if (conversationsStarted === 0) {
+    conversationsStarted = getActionValue(FIRST_REPLY_TYPES);
+  }
+  if (conversationsStarted === 0) {
+    conversationsStarted = getActionValue(CONTACT_TYPES);
+  }
+
+  // Cost per conversation resolution (with spend fallback)
+  let costPerConversation = getActionCost(MESSAGING_CONV_TYPES) || 0;
+  if (costPerConversation === 0 && conversationsStarted > 0 && spend > 0) {
+    costPerConversation = parseFloat((spend / conversationsStarted).toFixed(2));
+  }
+
+  // 2. Resolve primary Results and Result Type according to Meta Ads Manager mapping
+  const normGoal = (optimizationGoal || "").toUpperCase().trim();
+  let results = 0;
+  let costPerResult = 0;
+  let resultType = "Results";
+
+  if (normGoal === "CONVERSATIONS") {
+    results = conversationsStarted;
+    costPerResult = costPerConversation;
+    if (getActionValue(CONV_STARTED_TYPES) > 0) {
+      resultType = "Messaging Conversations";
+    } else if (getActionValue(MSG_CONNECTION_TYPES) > 0) {
+      resultType = "Messaging Connections";
+    } else {
+      resultType = "WhatsApp Chats";
+    }
+  } else if (normGoal === "LINK_CLICKS") {
+    results = getActionValue(["link_click"]);
+    const cost = getActionCost(["link_click"]);
+    costPerResult = cost !== null ? cost : (results > 0 && spend > 0 ? parseFloat((spend / results).toFixed(2)) : 0);
+    resultType = "Link Clicks";
+  } else if (normGoal === "LANDING_PAGE_VIEWS") {
+    results = getActionValue(["landing_page_view"]) || getActionValue(["link_click"]);
+    const cost = getActionCost(["landing_page_view", "link_click"]);
+    costPerResult = cost !== null ? cost : (results > 0 && spend > 0 ? parseFloat((spend / results).toFixed(2)) : 0);
+    resultType = "Landing Page Views";
+  } else if (normGoal === "LEAD_GENERATION" || normGoal === "QUALITY_LEAD") {
+    results = getActionValue(["lead", "onsite_conversion.lead_grouped", "offsite_conversion.fb_pixel_lead"]);
+    const cost = getActionCost(["lead", "onsite_conversion.lead_grouped", "offsite_conversion.fb_pixel_lead"]);
+    costPerResult = cost !== null ? cost : (results > 0 && spend > 0 ? parseFloat((spend / results).toFixed(2)) : 0);
+    resultType = "Leads";
+  } else if (normGoal === "POST_ENGAGEMENT") {
+    results = getActionValue(["post_engagement", "page_engagement"]);
+    const cost = getActionCost(["post_engagement", "page_engagement"]);
+    costPerResult = cost !== null ? cost : (results > 0 && spend > 0 ? parseFloat((spend / results).toFixed(2)) : 0);
+    resultType = "Post Engagements";
+  } else if (normGoal === "PAGE_LIKES") {
+    results = getActionValue(["like"]);
+    const cost = getActionCost(["like"]);
+    costPerResult = cost !== null ? cost : (results > 0 && spend > 0 ? parseFloat((spend / results).toFixed(2)) : 0);
+    resultType = "Page Likes";
+  } else if (normGoal === "REACH") {
+    results = reach;
+    costPerResult = results > 0 && spend > 0 ? parseFloat((spend / results).toFixed(4)) : 0;
+    resultType = "Reach";
+  } else if (normGoal === "IMPRESSIONS") {
+    results = impressions;
+    costPerResult = results > 0 && spend > 0 ? parseFloat(((spend / results) * 1000).toFixed(2)) : 0;
+    resultType = "Impressions";
+  } else if (normGoal === "OFFSITE_CONVERSIONS") {
+    results = getActionValue(["purchase", "omni_purchase", "offsite_conversion.fb_pixel_purchase"]);
+    const cost = getActionCost(["purchase", "omni_purchase", "offsite_conversion.fb_pixel_purchase"]);
+    costPerResult = cost !== null ? cost : (results > 0 && spend > 0 ? parseFloat((spend / results).toFixed(2)) : 0);
+    resultType = "Purchases";
+  } else {
+    // Dynamic Fallback (No specific goal provided, or unknown goal)
+    // Check if any messaging actions exist first (WhatsApp portal default)
+    if (conversationsStarted > 0) {
+      results = conversationsStarted;
+      costPerResult = costPerConversation;
+      resultType = getActionValue(MSG_CONNECTION_TYPES) > 0 && getActionValue(CONV_STARTED_TYPES) === 0
+        ? "Messaging Connections"
+        : "WhatsApp Chats";
+    } else {
+      // Check other standard conversion action types
+      const linkClicks = getActionValue(["link_click"]);
+      const leads = getActionValue(["lead", "onsite_conversion.lead_grouped"]);
+      const purchases = getActionValue(["purchase", "omni_purchase"]);
+      const engagements = getActionValue(["post_engagement", "page_engagement"]);
+
+      if (leads > 0) {
+        results = leads;
+        resultType = "Leads";
+        const cost = getActionCost(["lead", "onsite_conversion.lead_grouped"]);
+        costPerResult = cost !== null ? cost : (spend > 0 ? parseFloat((spend / results).toFixed(2)) : 0);
+      } else if (linkClicks > 0) {
+        results = linkClicks;
+        resultType = "Link Clicks";
+        const cost = getActionCost(["link_click"]);
+        costPerResult = cost !== null ? cost : (spend > 0 ? parseFloat((spend / results).toFixed(2)) : 0);
+      } else if (purchases > 0) {
+        results = purchases;
+        resultType = "Purchases";
+        const cost = getActionCost(["purchase", "omni_purchase"]);
+        costPerResult = cost !== null ? cost : (spend > 0 ? parseFloat((spend / results).toFixed(2)) : 0);
+      } else if (engagements > 0) {
+        results = engagements;
+        resultType = "Post Engagements";
+        const cost = getActionCost(["post_engagement", "page_engagement"]);
+        costPerResult = cost !== null ? cost : (spend > 0 ? parseFloat((spend / results).toFixed(2)) : 0);
+      } else {
+        results = 0;
+        costPerResult = 0;
+        resultType = "Results";
+      }
+    }
+  }
+
+  // Final fallback: if results exist and costPerResult is still 0, calculate spend / results
+  if (costPerResult === 0 && results > 0 && spend > 0) {
+    costPerResult = parseFloat((spend / results).toFixed(2));
+  }
 
   return {
-    impressions: Number(row.impressions || 0),
-    reach: Number(row.reach || 0),
-    spend: parseFloat(String(row.spend || "0")),
-    cpc: parseFloat(String(row.cpc || "0")),
-    cpm: parseFloat(String(row.cpm || "0")),
-    ctr: parseFloat(String(row.ctr || "0")),
-    conversationsStarted: convStartedAction ? parseInt(String(convStartedAction.value), 10) : 0,
-    costPerConversation: costPerConvAction ? parseFloat(String(costPerConvAction.value)) : 0,
+    impressions,
+    reach,
+    spend,
+    cpc,
+    cpm,
+    ctr,
+    clicks,
+    inlineLinkClicks,
+    costPerInlineLinkClick,
+    frequency,
+    conversationsStarted,
+    costPerConversation,
+    results,
+    costPerResult,
+    resultType,
+    optimizationGoal: optimizationGoal || undefined,
+    ctaType: ctaType || undefined,
+    qualityRanking,
+    engagementRateRanking,
+    conversionRateRanking,
     lastSyncedAt: new Date().toISOString(),
   };
 }
@@ -1047,7 +1568,7 @@ export function extractInsightsData(
 export function parseMetaAdToRecord(
   userId: string,
   rawAd: any,
-  defaultCurrency = "USD"
+  defaultCurrency = "INR"
 ): NewMetaAd {
   const creative = rawAd.creative || {};
   const adset = rawAd.adset || {};
@@ -1064,6 +1585,15 @@ export function parseMetaAdToRecord(
     linkData?.image_crops?.original ||
     null;
   const imageHash = creative.image_hash || null;
+
+  // Resolve CTA Type
+  const ctaType =
+    creative.call_to_action_type ||
+    linkData?.call_to_action?.type ||
+    undefined;
+
+  // Detect mediaType: if creative.video_id is present, set "video"
+  const mediaType = creative.video_id ? "video" : (rawAd.mediaType || "image");
 
   // Extract and parse welcome message
   let welcomeMessageType: "autofill" | "ice_breakers" = "autofill";
@@ -1086,13 +1616,21 @@ export function parseMetaAdToRecord(
     }
   }
 
-  // Parse telemetry insights
+  // Parse telemetry insights with ad set performance goal and campaign objective context
   const rawInsights =
     rawAd.insights?.data?.[0] || (Array.isArray(rawAd.insights) ? rawAd.insights[0] : rawAd.insights);
-  const cachedInsights = extractInsightsData(rawInsights);
+  const cachedInsights = extractInsightsData(
+    rawInsights,
+    adset.optimization_goal,
+    campaign.objective,
+    ctaType
+  );
 
-  const dailyBudget = adset.daily_budget ? Number(adset.daily_budget) : null;
-  const status = rawAd.status || rawAd.effective_status || "PAUSED";
+  const dailyBudget =
+    adset.daily_budget || campaign.daily_budget
+      ? Number(adset.daily_budget || campaign.daily_budget)
+      : null;
+  const status = rawAd.effective_status || rawAd.status || "PAUSED";
   const objective = campaign.objective || "OUTCOME_ENGAGEMENT";
 
   return {
@@ -1101,7 +1639,7 @@ export function parseMetaAdToRecord(
     metaAdSetId: adset.id || rawAd.adset_id || "",
     metaCreativeId: creative.id || "",
     metaAdId: rawAd.id,
-    name: rawAd.name || headline || "Ad Campaign",
+    name: rawAd.name || campaign.name || headline || "Ad Campaign",
     objective,
     status,
     dailyBudget,
@@ -1109,11 +1647,39 @@ export function parseMetaAdToRecord(
     headline,
     primaryText,
     mediaUrl,
-    mediaType: "image",
+    mediaType,
     imageHash,
     welcomeMessageType,
     welcomeMessageData,
-    cachedInsights,
+    cachedInsights: {
+      ...cachedInsights,
+      ctaType: ctaType || cachedInsights.ctaType,
+      previewShareableLink: rawAd.preview_shareable_link || undefined,
+      issuesInfo:
+        rawAd.issues_info && rawAd.issues_info.length > 0
+          ? rawAd.issues_info
+          : undefined,
+      adReviewFeedback: rawAd.ad_review_feedback || undefined,
+      targeting: adset.targeting || undefined,
+      destinationType: adset.destination_type || undefined,
+      bidStrategy: adset.bid_strategy || undefined,
+      billingEvent: adset.billing_event || undefined,
+      pacingType: Array.isArray(adset.pacing_type) ? adset.pacing_type : undefined,
+      startTime: campaign.start_time || adset.start_time || undefined,
+      endTime: campaign.stop_time || adset.end_time || undefined,
+      buyingType: campaign.buying_type || undefined,
+      specialAdCategories: Array.isArray(campaign.special_ad_categories)
+        ? campaign.special_ad_categories
+        : undefined,
+      budgetRemaining: campaign.budget_remaining || undefined,
+      lifetimeBudget: adset.lifetime_budget || campaign.lifetime_budget || undefined,
+      promotedObject: adset.promoted_object || undefined,
+      adSetName: adset.name || undefined,
+      campaignName: campaign.name || undefined,
+      creativeName: creative.name || undefined,
+      linkUrl: creative.link_url || undefined,
+      rawAdSnapshot: rawAd || undefined,
+    },
   };
 }
 
@@ -1121,8 +1687,38 @@ export interface FetchAccountAdsOptions {
   adAccountId: string;
   accessToken: string;
   onlyWhatsApp?: boolean;
+  statusFilter?: string[];
   limit?: number;
 }
+
+export const META_ADS_GRAPH_API_FIELDS = [
+  // 1. Core Ad Node Identifiers & Diagnostics
+  "id",
+  "name",
+  "status",
+  "configured_status",
+  "effective_status",
+  "created_time",
+  "updated_time",
+  "bid_amount",
+  "preview_shareable_link",
+  "issues_info",
+  "ad_review_feedback",
+  "recommendations",
+  "tracking_specs",
+
+  // 2. Parent Campaign Hierarchy
+  "campaign{id,name,objective,status,configured_status,effective_status,daily_budget,lifetime_budget,budget_remaining,buying_type,start_time,stop_time,special_ad_categories}",
+
+  // 3. Parent Ad Set Hierarchy
+  "adset{id,name,status,configured_status,effective_status,daily_budget,lifetime_budget,destination_type,optimization_goal,bid_strategy,billing_event,targeting,promoted_object,start_time,end_time,pacing_type}",
+
+  // 4. Creative Specifications
+  "creative{id,name,title,body,image_url,thumbnail_url,image_hash,video_id,call_to_action_type,link_url,status,object_story_spec,page_welcome_message,asset_feed_spec}",
+
+  // 5. Performance Insights & Telemetry
+  "insights.date_preset(maximum){impressions,reach,spend,cpc,cpm,ctr,clicks,inline_link_clicks,cost_per_inline_link_click,frequency,actions,action_values,cost_per_action_type,purchase_roas,quality_ranking,engagement_rate_ranking,conversion_rate_ranking}",
+].join(",");
 
 /**
  * Fetches all ads from the connected Meta Ad Account via Graph API v26.0
@@ -1130,58 +1726,29 @@ export interface FetchAccountAdsOptions {
 export async function fetchAccountAdsFromMeta(
   options: FetchAccountAdsOptions
 ): Promise<Array<any>> {
-  const { adAccountId, accessToken, onlyWhatsApp = false, limit = 100 } = options;
+  const {
+    adAccountId,
+    accessToken,
+    onlyWhatsApp = false,
+    statusFilter,
+    limit = 100,
+  } = options;
   const actId = normalizeAdAccountId(adAccountId);
 
-  const fields = [
-    "id",
-    "name",
-    "status",
-    "configured_status",
-    "effective_status",
-    "created_time",
-    "updated_time",
-    "campaign{id,name,objective,status}",
-    "adset{id,name,daily_budget,lifetime_budget,destination_type,optimization_goal,bid_strategy}",
-    "creative{id,name,title,body,image_url,thumbnail_url,image_hash,object_story_spec,page_welcome_message}",
-    "insights.date_preset(maximum){impressions,reach,spend,cpc,cpm,ctr,actions,cost_per_action_type}",
-  ].join(",");
+  const fields = META_ADS_GRAPH_API_FIELDS;
 
-  const filtering = encodeURIComponent(
-    JSON.stringify([
-      {
-        field: "effective_status",
-        operator: "IN",
-        value: [
-          "ACTIVE",
-          "PAUSED",
-          "CAMPAIGN_PAUSED",
-          "ADSET_PAUSED",
-          "PENDING_REVIEW",
-          "DISAPPROVED",
-          "PREAPPROVED",
-          "WITH_ISSUES",
-        ],
-      },
-    ])
-  );
-
-  let currentUrl: string | null = `${GRAPH_BASE_URL}/${actId}/ads?fields=${fields}&filtering=${filtering}&limit=${limit}`;
+  let currentUrl: string | null = `${GRAPH_BASE_URL}/${actId}/ads?fields=${fields}&limit=${limit}`;
   const allAds: any[] = [];
   let pageCount = 0;
   const maxPages = 5; // Safety cap: up to 500 ads
 
   while (currentUrl && pageCount < maxPages) {
     pageCount++;
-    const response: {
-      ok: boolean;
-      data?: {
-        data?: Array<any>;
-        paging?: { next?: string; cursors?: { after?: string } };
-        error?: MetaApiErrorResponse;
-      };
+    const response: MetaAdsFetchResult<{
+      data?: Array<any>;
+      paging?: { next?: string; cursors?: { after?: string } };
       error?: MetaApiErrorResponse;
-    } = await metaAdsFetch<{
+    }> = await metaAdsFetch<{
       data?: Array<any>;
       paging?: { next?: string; cursors?: { after?: string } };
       error?: MetaApiErrorResponse;
@@ -1194,7 +1761,11 @@ export async function fetchAccountAdsFromMeta(
 
     const data = response.data || {};
     if (!response.ok || data.error) {
-      throw new Error(translateMetaApiError(data.error || (response.error as MetaApiErrorResponse)));
+      throw new Error(
+        translateMetaApiError(
+          data.error || (response.error as MetaApiErrorResponse | null)
+        )
+      );
     }
 
     const pageAds = data.data || [];
@@ -1204,42 +1775,124 @@ export async function fetchAccountAdsFromMeta(
     currentUrl = data.paging?.next || null;
   }
 
+  let filteredAds = allAds;
+
+  // In-memory status filter from ad details
+  if (statusFilter && statusFilter.length > 0) {
+    const allowed = new Set(statusFilter.map((s) => s.toUpperCase()));
+    filteredAds = filteredAds.filter((ad) => {
+      const effStatus = (ad.effective_status || ad.status || "").toUpperCase();
+      return allowed.has(effStatus);
+    });
+  }
+
+  // In-memory Click-to-WhatsApp filter from ad details
   if (onlyWhatsApp) {
-    return allAds.filter((ad) => {
-      const destType = ad.adset?.destination_type;
+    filteredAds = filteredAds.filter((ad) => {
+      const destType = (ad.adset?.destination_type || "").toUpperCase();
       const hasWelcome = Boolean(ad.creative?.page_welcome_message);
-      const ctaType = ad.creative?.object_story_spec?.link_data?.call_to_action?.type;
+      const ctaType = (
+        ad.creative?.call_to_action_type ||
+        ad.creative?.object_story_spec?.link_data?.call_to_action?.type ||
+        ""
+      ).toUpperCase();
+      const hasWhatsAppNumber = Boolean(
+        ad.adset?.promoted_object?.whatsapp_phone_number
+      );
+
       return (
         destType === "WHATSAPP" ||
         hasWelcome ||
         ctaType === "WHATSAPP_MESSAGE" ||
-        ctaType === "MESSAGE_PAGE"
+        ctaType === "CHAT_WITH_US" ||
+        ctaType === "MESSAGE_PAGE" ||
+        hasWhatsAppNumber
       );
     });
   }
 
-  return allAds;
+  return filteredAds;
 }
 
 /**
- * Ingests and synchronizes an array of raw Meta Ads into the local database
+ * Ingests and synchronizes an array of raw Meta Ads into the local database,
+ * reconciling deleted ads so that local state perfectly matches Meta Ads Manager.
  */
 export async function syncMetaAdsToDatabase(
   userId: string,
   rawAds: any[],
-  currency = "USD"
-): Promise<{ syncedCount: number; totalFound: number; ads: MetaAd[] }> {
+  currency = "INR",
+  dbPruner?: (userId: string, activeMetaAdIds: string[]) => Promise<number>
+): Promise<{
+  syncedCount: number;
+  prunedCount: number;
+  totalFound: number;
+  ads: MetaAd[];
+}> {
+  const pruner = dbPruner || pruneMetaAdsNotInList;
+
   if (!rawAds || rawAds.length === 0) {
-    return { syncedCount: 0, totalFound: 0, ads: [] };
+    const prunedCount = await pruner(userId, []);
+    return { syncedCount: 0, prunedCount, totalFound: 0, ads: [] };
   }
 
   const records = rawAds.map((ad) => parseMetaAdToRecord(userId, ad, currency));
-  const { inserted, updated, ads } = await bulkUpsertMetaAds(userId, records);
+  const { inserted, updated } = await bulkUpsertMetaAds(userId, records);
+
+  // Prune any stale or deleted local ads that no longer exist on Meta
+  const activeMetaAdIds = rawAds
+    .map((ad) => String(ad.id || ad.metaAdId || ""))
+    .filter(Boolean);
+  const prunedCount = await pruner(userId, activeMetaAdIds);
+
+  const reconciledAds = await getMetaAdsByUserId(userId);
 
   return {
     syncedCount: inserted + updated,
+    prunedCount,
     totalFound: rawAds.length,
-    ads,
+    ads: reconciledAds,
   };
 }
+
+/**
+ * Fetches the currency of the connected Meta Ad Account directly from Graph API
+ */
+export async function fetchAdAccountCurrency(
+  adAccountId: string,
+  accessToken: string
+): Promise<string> {
+  const actId = normalizeAdAccountId(adAccountId);
+  try {
+    const res = await metaAdsFetch<{ currency?: string; error?: MetaApiErrorResponse }>({
+      url: `${GRAPH_BASE_URL}/${actId}?fields=currency`,
+      method: "GET",
+      accessToken,
+      description: `Fetch Ad Account Currency (${actId})`,
+    });
+    if (res.ok && res.data?.currency) {
+      return res.data.currency.toUpperCase();
+    }
+    return "INR";
+  } catch (err) {
+    console.warn(`[fetchAdAccountCurrency] Warning for ${actId}:`, err);
+    return "INR";
+  }
+}
+
+export {
+  isClickToWhatsAppAd,
+  getObjectiveLabel,
+  type AdClassificationInput,
+} from "./ads-classification";
+
+export {
+  getCurrencySymbol,
+  formatCurrencyAmount,
+  formatBudgetFromCents,
+  resolvePrimaryCurrency,
+  calculateEstimatedConversationSavings,
+} from "./ads-currency";
+
+
 

@@ -32,12 +32,16 @@ export default function AdsSettingsModal({
         const res = await fetch("/api/ads/disconnect", {
           method: "POST",
         });
-        const data = await res.json();
-        if (res.ok && data.success) {
+        const contentType = res.headers.get("content-type") || "";
+        const data = contentType.includes("application/json")
+          ? await res.json().catch(() => null)
+          : null;
+
+        if (res.ok && data?.success) {
           onDisconnected();
           onClose();
         } else {
-          setErrorMessage(data.error || "Failed to disconnect Meta Ads.");
+          setErrorMessage(data?.error || `Failed to disconnect Meta Ads (${res.status}).`);
         }
       } catch (err: unknown) {
         setErrorMessage(

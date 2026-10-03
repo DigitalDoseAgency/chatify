@@ -1,4 +1,4 @@
-import { and, eq, desc } from "drizzle-orm";
+import { and, eq, desc, notInArray } from "drizzle-orm";
 import { db } from "../index";
 import { metaAds, type MetaAd, type NewMetaAd } from "../schema";
 
@@ -13,19 +13,43 @@ export async function getMetaAdsByUserId(userId: string): Promise<MetaAd[]> {
     .orderBy(desc(metaAds.createdAt));
 }
 
+const UUID_REGEX =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 /**
- * Fetch a single Meta Ad by its internal primary UUID
+ * Fetch a single Meta Ad by its internal primary UUID, Meta Ad ID, or Meta Campaign ID
  */
 export async function getMetaAdById(
   id: string,
   userId: string
 ): Promise<MetaAd | undefined> {
-  const [ad] = await db
+  if (!id || !userId) return undefined;
+
+  // 1. If valid UUID, query by primary key id
+  if (UUID_REGEX.test(id)) {
+    const [ad] = await db
+      .select()
+      .from(metaAds)
+      .where(and(eq(metaAds.id, id), eq(metaAds.userId, userId)))
+      .limit(1);
+    if (ad) return ad;
+  }
+
+  // 2. Fallback: match by metaAdId
+  const [adByMetaId] = await db
     .select()
     .from(metaAds)
-    .where(and(eq(metaAds.id, id), eq(metaAds.userId, userId)))
+    .where(and(eq(metaAds.metaAdId, id), eq(metaAds.userId, userId)))
     .limit(1);
-  return ad;
+  if (adByMetaId) return adByMetaId;
+
+  // 3. Fallback: match by metaCampaignId
+  const [adByCampaignId] = await db
+    .select()
+    .from(metaAds)
+    .where(and(eq(metaAds.metaCampaignId, id), eq(metaAds.userId, userId)))
+    .limit(1);
+  return adByCampaignId;
 }
 
 /**
@@ -34,6 +58,7 @@ export async function getMetaAdById(
 export async function getMetaAdByMetaAdId(
   metaAdId: string
 ): Promise<MetaAd | undefined> {
+  if (!metaAdId) return undefined;
   const [ad] = await db
     .select()
     .from(metaAds)
@@ -58,15 +83,55 @@ export async function updateMetaAdStatus(
   userId: string,
   status: "ACTIVE" | "PAUSED" | "ARCHIVED"
 ): Promise<MetaAd | undefined> {
-  const [updated] = await db
+  if (!id || !userId) return undefined;
+
+  // 1. If valid UUID, update directly
+  if (UUID_REGEX.test(id)) {
+    const [updated] = await db
+      .update(metaAds)
+      .set({
+        status,
+        updatedAt: new Date(),
+      })
+      .where(and(eq(metaAds.id, id), eq(metaAds.userId, userId)))
+      .returning();
+    if (updated) return updated;
+  }
+
+  // 2. Fallback: resolve record by metaAdId or metaCampaignId first
+  const existing = await getMetaAdById(id, userId);
+  if (existing) {
+    const [updated] = await db
+      .update(metaAds)
+      .set({
+        status,
+        updatedAt: new Date(),
+      })
+      .where(and(eq(metaAds.id, existing.id), eq(metaAds.userId, userId)))
+      .returning();
+    return updated;
+  }
+
+  return undefined;
+}
+
+/**
+ * Updates status of all ads belonging to a Meta Campaign
+ */
+export async function updateMetaCampaignStatus(
+  campaignId: string,
+  userId: string,
+  status: "ACTIVE" | "PAUSED" | "ARCHIVED"
+): Promise<MetaAd[]> {
+  if (!campaignId || !userId) return [];
+  return await db
     .update(metaAds)
     .set({
       status,
       updatedAt: new Date(),
     })
-    .where(and(eq(metaAds.id, id), eq(metaAds.userId, userId)))
+    .where(and(eq(metaAds.metaCampaignId, campaignId), eq(metaAds.userId, userId)))
     .returning();
-  return updated;
 }
 
 /**
@@ -76,15 +141,39 @@ export async function updateMetaAdInsights(
   id: string,
   insights: NonNullable<MetaAd["cachedInsights"]>
 ): Promise<MetaAd | undefined> {
-  const [updated] = await db
-    .update(metaAds)
-    .set({
-      cachedInsights: insights,
-      updatedAt: new Date(),
-    })
-    .where(eq(metaAds.id, id))
-    .returning();
-  return updated;
+  if (!id) return undefined;
+
+  if (UUID_REGEX.test(id)) {
+    const [updated] = await db
+      .update(metaAds)
+      .set({
+        cachedInsights: insights,
+        updatedAt: new Date(),
+      })
+      .where(eq(metaAds.id, id))
+      .returning();
+    if (updated) return updated;
+  }
+
+  const [existing] = await db
+    .select()
+    .from(metaAds)
+    .where(eq(metaAds.metaAdId, id))
+    .limit(1);
+
+  if (existing) {
+    const [updated] = await db
+      .update(metaAds)
+      .set({
+        cachedInsights: insights,
+        updatedAt: new Date(),
+      })
+      .where(eq(metaAds.id, existing.id))
+      .returning();
+    return updated;
+  }
+
+  return undefined;
 }
 
 /**
@@ -180,3 +269,33 @@ export async function bulkUpsertMetaAds(
   return { inserted: insertedCount, updated: updatedCount, ads: resultAds };
 }
 
+/**
+ * Prunes/deletes local Meta Ad records for a user that are not present in activeMetaAdIds.
+ * If activeMetaAdIds is empty, it removes all ads for that user.
+ */
+export async function pruneMetaAdsNotInList(
+  userId: string,
+  activeMetaAdIds: string[]
+): Promise<number> {
+  const sanitizedIds = (activeMetaAdIds || []).filter(Boolean);
+
+  if (sanitizedIds.length === 0) {
+    const deleted = await db
+      .delete(metaAds)
+      .where(eq(metaAds.userId, userId))
+      .returning({ id: metaAds.id });
+    return deleted.length;
+  }
+
+  const deleted = await db
+    .delete(metaAds)
+    .where(
+      and(
+        eq(metaAds.userId, userId),
+        notInArray(metaAds.metaAdId, sanitizedIds)
+      )
+    )
+    .returning({ id: metaAds.id });
+
+  return deleted.length;
+}
