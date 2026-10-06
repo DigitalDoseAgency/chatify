@@ -57,7 +57,9 @@ export function cleanPhoneNumber(rawPhone: string | null | undefined): string {
  * Universal phone normalization for cross-table matching.
  * Strips formatting, non-digit characters, and redundant leading national trunk zeros.
  */
-export function normalizePhoneForMatching(rawPhone: string | null | undefined): string {
+export function normalizePhoneForMatching(
+  rawPhone: string | null | undefined,
+): string {
   if (!rawPhone) return "";
   let digits = rawPhone.replace(/\D/g, "");
   // Strip leading national trunk zeros when country code follows (e.g. 091... -> 91... or 0091... -> 91...)
@@ -81,41 +83,125 @@ export interface FormattedTier {
 export function formatMessagingTier(tier?: string | null): FormattedTier {
   const normalized = (tier || "").toUpperCase().trim();
 
-  if (normalized.includes("50") && !normalized.includes("250")) {
-    return { raw: "TIER_50", limit: 50, display: "50 / 24h", badge: "Trial (50 / 24h)" };
-  }
   if (normalized.includes("250")) {
-    return { raw: "TIER_250", limit: 250, display: "250 / 24h", badge: "Tier 0 (250 / 24h)" };
+    return {
+      raw: "TIER_250",
+      limit: 250,
+      display: "250 / 24h",
+      badge: "Tier 0 (250 / 24h)",
+    };
   }
-  if (normalized.includes("2K") || normalized === "TIER_2000" || normalized === "2000") {
-    return { raw: "TIER_2K", limit: 2000, display: "2K / 24h", badge: "Tier 1 (2K / 24h)" };
+  if (
+    normalized.includes("2K") ||
+    normalized === "TIER_2000" ||
+    normalized === "2000"
+  ) {
+    return {
+      raw: "TIER_2K",
+      limit: 2000,
+      display: "2K / 24h",
+      badge: "Tier 1 (2K / 24h)",
+    };
   }
-  if (normalized.includes("1K") || normalized === "TIER_1000" || normalized === "1000") {
-    return { raw: "TIER_1K", limit: 1000, display: "1K / 24h", badge: "Legacy Tier 1 (1K / 24h)" };
+  if (
+    normalized.includes("1K") ||
+    normalized === "TIER_1000" ||
+    normalized === "1000"
+  ) {
+    return {
+      raw: "TIER_1K",
+      limit: 1000,
+      display: "1K / 24h",
+      badge: "Legacy Tier 1 (1K / 24h)",
+    };
   }
-  if (normalized.includes("10K") || normalized === "TIER_10000" || normalized === "10000") {
-    return { raw: "TIER_10K", limit: 10000, display: "10K / 24h", badge: "Tier 2 (10K / 24h)" };
+  if (
+    normalized.includes("10K") ||
+    normalized === "TIER_10000" ||
+    normalized === "10000"
+  ) {
+    return {
+      raw: "TIER_10K",
+      limit: 10000,
+      display: "10K / 24h",
+      badge: "Tier 2 (10K / 24h)",
+    };
   }
-  if (normalized.includes("100K") || normalized === "TIER_100000" || normalized === "100000") {
-    return { raw: "TIER_100K", limit: 100000, display: "100K / 24h", badge: "Tier 3 (100K / 24h)" };
+  if (
+    normalized.includes("100K") ||
+    normalized === "TIER_100000" ||
+    normalized === "100000"
+  ) {
+    return {
+      raw: "TIER_100K",
+      limit: 100000,
+      display: "100K / 24h",
+      badge: "Tier 3 (100K / 24h)",
+    };
   }
   if (normalized.includes("UNLIMITED")) {
-    return { raw: "TIER_UNLIMITED", limit: 1000000, display: "Unlimited", badge: "Tier 4 (Unlimited)" };
+    return {
+      raw: "TIER_UNLIMITED",
+      limit: 1000000,
+      display: "Unlimited",
+      badge: "Tier 4 (Unlimited)",
+    };
   }
   if (normalized === "UNTIERED") {
-    return { raw: "UNTIERED", limit: 1000000, display: "Untiered", badge: "Custom (Untiered)" };
+    return {
+      raw: "UNTIERED",
+      limit: 1000000,
+      display: "Untiered",
+      badge: "Custom (Untiered)",
+    };
   }
 
   // Parse raw integers (e.g. from webhook maxDaily counts)
   const numMatch = normalized.match(/\d+/);
   if (numMatch) {
     const num = parseInt(numMatch[0], 10);
-    if (num <= 50) return { raw: "TIER_50", limit: 50, display: "50 / 24h", badge: "Trial (50 / 24h)" };
-    if (num <= 250) return { raw: "TIER_250", limit: 250, display: "250 / 24h", badge: "Tier 0 (250 / 24h)" };
-    if (num <= 1000) return { raw: "TIER_1K", limit: 1000, display: "1K / 24h", badge: "Legacy Tier 1 (1K / 24h)" };
-    if (num <= 2000) return { raw: "TIER_2K", limit: 2000, display: "2K / 24h", badge: "Tier 1 (2K / 24h)" };
-    if (num <= 10000) return { raw: "TIER_10K", limit: 10000, display: "10K / 24h", badge: "Tier 2 (10K / 24h)" };
-    if (num <= 100000) return { raw: "TIER_100K", limit: 100000, display: "100K / 24h", badge: "Tier 3 (100K / 24h)" };
+    if (num <= 50)
+      return {
+        raw: "TIER_50",
+        limit: 50,
+        display: "50 / 24h",
+        badge: "Trial (50 / 24h)",
+      };
+    if (num <= 250)
+      return {
+        raw: "TIER_250",
+        limit: 250,
+        display: "250 / 24h",
+        badge: "Tier 0 (250 / 24h)",
+      };
+    if (num <= 1000)
+      return {
+        raw: "TIER_1K",
+        limit: 1000,
+        display: "1K / 24h",
+        badge: "Legacy Tier 1 (1K / 24h)",
+      };
+    if (num <= 2000)
+      return {
+        raw: "TIER_2K",
+        limit: 2000,
+        display: "2K / 24h",
+        badge: "Tier 1 (2K / 24h)",
+      };
+    if (num <= 10000)
+      return {
+        raw: "TIER_10K",
+        limit: 10000,
+        display: "10K / 24h",
+        badge: "Tier 2 (10K / 24h)",
+      };
+    if (num <= 100000)
+      return {
+        raw: "TIER_100K",
+        limit: 100000,
+        display: "100K / 24h",
+        badge: "Tier 3 (100K / 24h)",
+      };
     return {
       raw: normalized,
       limit: num,
@@ -124,6 +210,10 @@ export function formatMessagingTier(tier?: string | null): FormattedTier {
     };
   }
 
-  return { raw: "TIER_250", limit: 250, display: "250 / 24h", badge: "Standard (250 / 24h)" };
+  return {
+    raw: "TIER_250",
+    limit: 250,
+    display: "250 / 24h",
+    badge: "Standard (250 / 24h)",
+  };
 }
-

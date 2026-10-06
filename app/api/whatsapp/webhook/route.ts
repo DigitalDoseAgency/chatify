@@ -157,15 +157,21 @@ export async function POST(req: NextRequest) {
         if (!value) continue;
 
         const field = change.field;
-        const phoneNumberId = value.metadata?.phone_number_id;
+        const rawPhoneId = value.metadata?.phone_number_id || value.phone_number_id;
+        const phoneNumberId = rawPhoneId
+          ? String(rawPhoneId).trim().replace(/^["']|["']$/g, "")
+          : undefined;
+        const cleanWabaId = wabaId
+          ? String(wabaId).trim().replace(/^["']|["']$/g, "")
+          : undefined;
 
         // Find tenant / business credentials
         let credential = phoneNumberId
           ? await getBusinessCredentialsByPhoneNumberId(phoneNumberId)
           : undefined;
 
-        if (!credential && wabaId) {
-          credential = await getBusinessCredentialsByWabaId(wabaId);
+        if (!credential && cleanWabaId) {
+          credential = await getBusinessCredentialsByWabaId(cleanWabaId);
         }
 
         // Fallback: If not found by ID, match to the active connected business credential
@@ -182,19 +188,24 @@ export async function POST(req: NextRequest) {
           }
         }
 
+        const displayPhone =
+          value.metadata?.display_phone_number ||
+          value.display_phone_number ||
+          (credential as any)?.displayPhoneNumber ||
+          "Unknown";
+
         if (!credential) {
           WebhookLogger.logTenantResolution("UNMAPPED", {
             phoneNumberId,
-            wabaId,
+            wabaId: cleanWabaId,
             field,
           });
 
-          const displayPhone = value.metadata?.display_phone_number || "Unknown";
           console.warn(
             `[Webhook Diagnostic Warning]: Received WhatsApp payload for unmapped credentials.\n` +
             `  - Phone Number ID: ${phoneNumberId || "N/A"}\n` +
             `  - Display Phone Number: ${displayPhone}\n` +
-            `  - WABA ID: ${wabaId || "N/A"}\n` +
+            `  - WABA ID: ${cleanWabaId || "N/A"}\n` +
             `  - Field: ${field}\n` +
             `Action Required: Add or update this Phone Number ID / WABA ID in the WhatsApp Settings dashboard to route messages.`
           );
@@ -203,7 +214,7 @@ export async function POST(req: NextRequest) {
             type: "unmapped_payload",
             phoneNumberId,
             displayPhoneNumber: displayPhone,
-            wabaId,
+            wabaId: cleanWabaId,
             field,
             messageCount: Array.isArray(value.messages) ? value.messages.length : 0,
             timestamp: Date.now(),
@@ -214,9 +225,12 @@ export async function POST(req: NextRequest) {
         }
 
         const userId = credential.userId;
+        const effectivePhoneNumberId = phoneNumberId || credential.phoneNumberId || undefined;
+        const effectiveWabaId = cleanWabaId || credential.wabaId || undefined;
+
         WebhookLogger.logTenantResolution("MATCHED", {
-          phoneNumberId,
-          wabaId,
+          phoneNumberId: effectivePhoneNumberId,
+          wabaId: effectiveWabaId,
           userId,
           businessName: (credential as any)?.businessName,
           field,
@@ -230,10 +244,10 @@ export async function POST(req: NextRequest) {
             value.max_daily_conversations_per_business ||
             value.current_limit;
           WebhookLogger.logLifecycleEvent("phone_number_quality_update", userId, {
-            phoneNumberId,
+            phoneNumberId: effectivePhoneNumberId,
             currentLimit,
             event: value.event,
-            newQualityScore: value.new_quality_score,
+            newQualityScore: value.event || value.new_quality_score,
           });
           if (currentLimit && credential?.id) {
             try {
@@ -251,7 +265,7 @@ export async function POST(req: NextRequest) {
 
           publishRealtimeEvent("account:status", userId, {
             type: "phone_number_quality_update",
-            phoneNumberId,
+            phoneNumberId: effectivePhoneNumberId,
             currentLimit: currentLimit,
             maxDailyConversationsPerBusiness: value.max_daily_conversations_per_business,
             newQualityScore: value.event || value.new_quality_score,
@@ -279,12 +293,12 @@ export async function POST(req: NextRequest) {
 
         if (field === "account_update") {
           WebhookLogger.logLifecycleEvent("account_update", userId, {
-            wabaId,
+            wabaId: effectiveWabaId,
             event: value.event,
           });
           publishRealtimeEvent("account:status", userId, {
             type: "account_update",
-            wabaId,
+            wabaId: effectiveWabaId,
             event: value.event,
           }).catch(() => {});
           continue;
@@ -293,11 +307,14 @@ export async function POST(req: NextRequest) {
         if (field === "phone_number_name_update") {
           const decision = value.decision;
           const requestedVerifiedName = value.requested_verified_name;
-          const displayPhoneNumber = value.display_phone_number;
+          const displayPhoneNumber =
+            value.display_phone_number ||
+            value.metadata?.display_phone_number ||
+            displayPhone;
           const rejectionReason = value.rejection_reason;
 
           WebhookLogger.logLifecycleEvent("phone_number_name_update", userId, {
-            phoneNumberId,
+            phoneNumberId: effectivePhoneNumberId,
             displayPhoneNumber,
             decision,
             requestedVerifiedName,
@@ -320,7 +337,7 @@ export async function POST(req: NextRequest) {
 
           publishRealtimeEvent("account:status", userId, {
             type: "phone_number_name_update",
-            phoneNumberId,
+            phoneNumberId: effectivePhoneNumberId,
             displayPhoneNumber,
             decision,
             requestedVerifiedName,
@@ -338,7 +355,7 @@ export async function POST(req: NextRequest) {
             value.max_phone_numbers_per_business;
 
           WebhookLogger.logLifecycleEvent("business_capability_update", userId, {
-            phoneNumberId,
+            phoneNumberId: effectivePhoneNumberId,
             maxDailyConversationsPerBusiness: maxDaily,
             maxPhoneNumbersPerBusiness: maxPhones,
           });
@@ -359,7 +376,7 @@ export async function POST(req: NextRequest) {
 
           publishRealtimeEvent("account:status", userId, {
             type: "business_capability_update",
-            phoneNumberId,
+            phoneNumberId: effectivePhoneNumberId,
             maxDailyConversationsPerBusiness: maxDaily,
             maxDailyConversationPerPhone: maxDaily,
             maxPhoneNumbersPerBusiness: maxPhones,
@@ -371,7 +388,7 @@ export async function POST(req: NextRequest) {
         if (field === "account_alerts") {
           const alertInfo = value.alert_info || {};
           WebhookLogger.logLifecycleEvent("account_alerts", userId, {
-            wabaId,
+            wabaId: effectiveWabaId,
             entityType: value.entity_type,
             entityId: value.entity_id,
             alertType: alertInfo.alert_type || value.alert_type,
@@ -380,7 +397,7 @@ export async function POST(req: NextRequest) {
           });
           publishRealtimeEvent("account:status", userId, {
             type: "account_alerts",
-            wabaId,
+            wabaId: effectiveWabaId,
             entityType: value.entity_type,
             entityId: value.entity_id,
             alertType: alertInfo.alert_type || value.alert_type,
@@ -393,7 +410,7 @@ export async function POST(req: NextRequest) {
 
         if (field === "template_category_update") {
           WebhookLogger.logLifecycleEvent("template_category_update", userId, {
-            wabaId,
+            wabaId: effectiveWabaId,
             templateId: value.message_template_id,
             templateName: value.message_template_name,
             previousCategory: value.current_category || value.previous_category,
@@ -402,7 +419,7 @@ export async function POST(req: NextRequest) {
           });
           publishRealtimeEvent("account:status", userId, {
             type: "template_category_update",
-            wabaId,
+            wabaId: effectiveWabaId,
             templateId: value.message_template_id,
             templateName: value.message_template_name,
             previousCategory: value.current_category || value.previous_category,
@@ -420,8 +437,8 @@ export async function POST(req: NextRequest) {
           }
           publishRealtimeEvent("account:status", userId, {
             type: "webhook_error",
-            phoneNumberId,
-            wabaId,
+            phoneNumberId: effectivePhoneNumberId,
+            wabaId: effectiveWabaId,
             errors: value.errors,
           }).catch(() => {});
         }
@@ -456,8 +473,10 @@ export async function POST(req: NextRequest) {
 
           for (const msg of value.messages) {
             const metaMessageId = msg?.id;
-            const senderRawPhone = msg?.from;
-            const cleanSenderPhone = cleanPhoneNumber(senderRawPhone);
+            const senderRawPhone = msg?.from || msg?.user_id;
+            const cleanDigits = cleanPhoneNumber(senderRawPhone);
+            const cleanSenderPhone =
+              cleanDigits || (typeof senderRawPhone === "string" ? senderRawPhone.trim() : "");
             const msgType = msg?.type || "text";
 
             try {

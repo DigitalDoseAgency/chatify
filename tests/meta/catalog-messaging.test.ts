@@ -11,7 +11,10 @@ mock.module("@/lib/auth", () => ({
     email: "business@example.com",
     role: "business",
   }),
-  getEffectiveUserId: () => "mock-user-123",
+  getEffectiveUserId: (user?: any) =>
+    user?.role === "agent" && user?.tenantUserId
+      ? user.tenantUserId
+      : user?.id || "mock-user-123",
   requireBusiness: async () => ({
     id: "mock-user-123",
     email: "business@example.com",

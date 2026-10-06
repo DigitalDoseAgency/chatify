@@ -13,7 +13,10 @@ mock.module("@/lib/auth", () => ({
     email: "business@example.com",
     role: "business",
   }),
-  getEffectiveUserId: (user: any) => user?.id || "mock-user-123",
+  getEffectiveUserId: (user: any) =>
+    user?.role === "agent" && user?.tenantUserId
+      ? user.tenantUserId
+      : user?.id || "mock-user-123",
 }));
 
 // Mock business credentials queries
