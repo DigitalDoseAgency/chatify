@@ -20,10 +20,7 @@ export const dynamic = "force-dynamic";
 export async function PATCH(
   request: NextRequest,
   context: {
-    params: Promise<{ catalogId: string; productId: string }> | {
-      catalogId: string;
-      productId: string;
-    };
+    params: Promise<{ catalogId: string; productId: string }>;
   }
 ) {
   try {
@@ -159,10 +156,7 @@ export async function PATCH(
 export async function DELETE(
   request: NextRequest,
   context: {
-    params: Promise<{ catalogId: string; productId: string }> | {
-      catalogId: string;
-      productId: string;
-    };
+    params: Promise<{ catalogId: string; productId: string }>;
   }
 ) {
   try {

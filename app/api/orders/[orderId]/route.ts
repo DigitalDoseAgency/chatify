@@ -13,7 +13,7 @@ const VALID_STATUSES = ["pending", "confirmed", "fulfilled", "cancelled"];
  */
 export async function GET(
   req: NextRequest,
-  context: { params: Promise<{ orderId: string }> | { orderId: string } }
+  context: { params: Promise<{ orderId: string }> }
 ) {
   try {
     const user = await getCurrentUser();
@@ -61,7 +61,7 @@ export async function GET(
  */
 export async function PATCH(
   req: NextRequest,
-  context: { params: Promise<{ orderId: string }> | { orderId: string } }
+  context: { params: Promise<{ orderId: string }> }
 ) {
   try {
     const user = await getCurrentUser();

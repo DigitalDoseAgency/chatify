@@ -218,7 +218,7 @@ export async function POST(req: NextRequest) {
           phoneNumberId,
           wabaId,
           userId,
-          businessName: credential.businessName,
+          businessName: (credential as any)?.businessName,
           field,
         });
 
@@ -1108,7 +1108,6 @@ export async function POST(req: NextRequest) {
             }
           }
         }
-      }
 
         // =========================================================================
         // CASE 3: Process Message Status Delivery Receipts (sent, delivered, read, failed, deleted)

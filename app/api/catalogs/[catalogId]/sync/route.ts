@@ -19,7 +19,7 @@ export const dynamic = "force-dynamic";
  */
 export async function POST(
   request: NextRequest,
-  context: { params: Promise<{ catalogId: string }> | { catalogId: string } }
+  context: { params: Promise<{ catalogId: string }> }
 ) {
   try {
     const user = await getCurrentUser();
