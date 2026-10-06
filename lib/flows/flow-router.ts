@@ -62,7 +62,17 @@ export async function routeInboundCustomerMessage(
   } = params;
 
   const cleanPhone = cleanPhoneNumber(customerPhoneNumber);
+  const startTime = Date.now();
+  const preview = contentText ? contentText.substring(0, 50).replace(/\n/g, " ") : "[media/interactive]";
+
+  console.log(
+    `[Flow Worker:Start] Evaluating inbound routing for Conv ID: ${conversationId}, ` +
+    `Phone: ${customerPhoneNumber} (Clean: ${cleanPhone || "INVALID"}), ` +
+    `Preview: "${preview}"`
+  );
+
   if (!cleanPhone) {
+    console.warn(`[Flow Worker:Skip] Inbound routing aborted: invalid phone number "${customerPhoneNumber}"`);
     return { action: "no_action", reason: "Invalid customer phone number" };
   }
 
@@ -140,6 +150,11 @@ export async function routeInboundCustomerMessage(
               autoReplyType: "off_hours",
             }).catch(() => {});
 
+            console.log(
+              `[Flow Worker:OffHours] Dispatched off-hours auto-reply to ${cleanPhone} ` +
+              `(Conv ID: ${conversationId}, Status: ${status}) in ${Date.now() - startTime}ms`
+            );
+
             // Precedence: halt further downstream Flow or AI processing during off hours
             return {
               action: "off_hours_replied",
@@ -148,7 +163,7 @@ export async function routeInboundCustomerMessage(
             };
           }
         } else {
-          // Off-hours reply already sent recently; stop further bot spam during closed hours
+          console.log(`[Flow Worker:OffHours] Auto-reply throttled for Conv ID: ${conversationId} (cooldown active)`);
           return {
             action: "off_hours_throttled",
             reason: "Off-hours reply throttled to 1 time per off-hours session",
@@ -211,13 +226,16 @@ export async function routeInboundCustomerMessage(
               autoReplyType: "welcome",
             }).catch(() => {});
 
-            // Welcome greeting sent; flow continues downstream to evaluate start nodes and AI assistant
+            console.log(
+              `[Flow Worker:Welcome] Sent welcome auto-reply to ${cleanPhone} ` +
+              `(Conv ID: ${conversationId}, Status: ${status}) in ${Date.now() - startTime}ms`
+            );
           }
         }
       }
     }
   } catch (settingsErr) {
-    console.warn("[Flow Router]: Business settings automation error:", settingsErr);
+    console.warn("[Flow Worker:Warning] Business settings evaluation error:", settingsErr);
   }
 
   // =========================================================================
@@ -225,6 +243,7 @@ export async function routeInboundCustomerMessage(
   // =========================================================================
   if (referral) {
     try {
+      console.log(`[Flow Worker:Referral] Evaluating CTWA Ad Referral (Source ID: ${referral.source_id || "N/A"})`);
       const { findMatchingAdReferralFlow } = await import("./referral-matcher");
       const matchedAdFlow = await findMatchingAdReferralFlow(userId, {
         sourceId: referral.source_id,
@@ -241,6 +260,10 @@ export async function routeInboundCustomerMessage(
         });
 
         if (startResult.success && startResult.session) {
+          console.log(
+            `[Flow Worker:Referral Matched] Started Flow "${matchedAdFlow.flow.name || matchedAdFlow.flow.id}" ` +
+            `(Session ID: ${startResult.session.id}) in ${Date.now() - startTime}ms`
+          );
           return {
             action: "flow_started",
             flowId: matchedAdFlow.flow.id,
@@ -249,7 +272,7 @@ export async function routeInboundCustomerMessage(
         }
       }
     } catch (adFlowErr) {
-      console.warn("[Flow Router]: Ad referral evaluation warning:", adFlowErr);
+      console.warn("[Flow Worker:Warning] Ad referral evaluation error:", adFlowErr);
     }
   }
 
@@ -259,6 +282,11 @@ export async function routeInboundCustomerMessage(
   const activeSession = await getActiveFlowSession(userId, cleanPhone);
 
   if (activeSession) {
+    console.log(
+      `[Flow Worker:ActiveSession] Continuing Session "${activeSession.id}" in Flow "${activeSession.flowId}" ` +
+      `(Current Node: ${activeSession.currentNodeId})`
+    );
+
     const advanceResult = await advanceFlowOnInboundMessage({
       userId,
       customerPhoneNumber: cleanPhone,
@@ -267,6 +295,11 @@ export async function routeInboundCustomerMessage(
       text: contentText,
       interactiveReply,
     });
+
+    console.log(
+      `[Flow Worker:ActiveSession Outcome] Session "${activeSession.id}" -> Status: "${advanceResult.status}" ` +
+      `in ${Date.now() - startTime}ms`
+    );
 
     if (advanceResult.status === "advanced") {
       return {
@@ -292,6 +325,7 @@ export async function routeInboundCustomerMessage(
 
     // If input is unmatched in current flow: Check if it matches a NEW flow's Start Node
     if (advanceResult.status === "unmatched" && contentText) {
+      console.log(`[Flow Worker:ActiveSession] Input unmatched in session "${activeSession.id}". Checking other Start Nodes...`);
       const matchedNewFlow = await findMatchingStartNodeFlow(userId, contentText);
       if (matchedNewFlow) {
         // Terminate prior session and launch new flow
@@ -304,6 +338,10 @@ export async function routeInboundCustomerMessage(
         });
 
         if (startResult.success && startResult.session) {
+          console.log(
+            `[Flow Worker:ActiveSession Switch] Terminated prior session and started Flow "${matchedNewFlow.flow.name || matchedNewFlow.flow.id}" ` +
+            `(Session ID: ${startResult.session.id}) in ${Date.now() - startTime}ms`
+          );
           return {
             action: "flow_started",
             flowId: matchedNewFlow.flow.id,
@@ -329,6 +367,10 @@ export async function routeInboundCustomerMessage(
         });
 
         if (startResult.success && startResult.session) {
+          console.log(
+            `[Flow Worker:StartNode Matched] Started Flow "${matchedFlow.flow.name || matchedFlow.flow.id}" ` +
+            `(Session ID: ${startResult.session.id}) for trigger "${contentText.substring(0, 30)}" in ${Date.now() - startTime}ms`
+          );
           return {
             action: "flow_started",
             flowId: matchedFlow.flow.id,
@@ -339,6 +381,10 @@ export async function routeInboundCustomerMessage(
     }
   }
 
+  console.log(
+    `[Flow Worker:NoAction] Inbound message did not trigger any flow action for Conv ID: ${conversationId} ` +
+    `in ${Date.now() - startTime}ms`
+  );
   return { action: "no_action", reason: "Message did not match any active flow" };
 }
 

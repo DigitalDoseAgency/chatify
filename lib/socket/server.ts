@@ -277,4 +277,50 @@ export function emitContactDeleted(
     });
 }
 
+/**
+ * Broadcast order received event across processes
+ */
+export function emitOrderReceived(
+  userId: string,
+  order: Record<string, unknown>
+): void {
+  publishRealtimeEvent("order:received", userId, order)
+    .then((published) => {
+      if (!published) {
+        const io = getSocketServer();
+        if (!io) return;
+        io.to(`user:${userId}`).emit("order:received", order);
+      }
+    })
+    .catch((err) => {
+      console.warn("[emitOrderReceived PubSub Warning]:", err);
+      const io = getSocketServer();
+      if (!io) return;
+      io.to(`user:${userId}`).emit("order:received", order);
+    });
+}
+
+/**
+ * Broadcast order updated event across processes
+ */
+export function emitOrderUpdated(
+  userId: string,
+  order: Record<string, unknown>
+): void {
+  publishRealtimeEvent("order:updated", userId, order)
+    .then((published) => {
+      if (!published) {
+        const io = getSocketServer();
+        if (!io) return;
+        io.to(`user:${userId}`).emit("order:updated", order);
+      }
+    })
+    .catch((err) => {
+      console.warn("[emitOrderUpdated PubSub Warning]:", err);
+      const io = getSocketServer();
+      if (!io) return;
+      io.to(`user:${userId}`).emit("order:updated", order);
+    });
+}
+
 

@@ -514,6 +514,28 @@ export async function createWabaTemplate(
     throw new Error("Template language is required (e.g. en_US).");
   }
 
+  // Validate CATALOG button constraints
+  const buttonsComponent = payload.components?.find((c) => c.type === "BUTTONS");
+  if (buttonsComponent && Array.isArray(buttonsComponent.buttons)) {
+    const catalogButtons = buttonsComponent.buttons.filter(
+      (b) => b.type === "CATALOG"
+    );
+
+    if (catalogButtons.length > 1) {
+      throw new Error("Meta allows a maximum of 1 CATALOG button per template.");
+    }
+
+    if (catalogButtons.length === 1) {
+      if (payload.category !== "MARKETING") {
+        throw new Error(
+          "Templates containing a CATALOG button must have category 'MARKETING'."
+        );
+      }
+      // Fixed button text mandated by Meta Graph API v26.0
+      catalogButtons[0].text = "View catalog";
+    }
+  }
+
   const url = new URL(
     `https://graph.facebook.com/${META_API_VERSION}/${wabaId}/message_templates`,
   );

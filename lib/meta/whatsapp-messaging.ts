@@ -323,13 +323,91 @@ export interface SendMediaMessageParams {
   phoneNumberId: string;
   accessToken: string;
   to: string;
-  type: "image" | "video" | "audio" | "document";
+  type: "image" | "video" | "audio" | "document" | "sticker";
   mediaUrl?: string;
   mediaId?: string;
   caption?: string;
   filename?: string;
   voice?: boolean; // When true and type is 'audio', flags message as WhatsApp voice note (PTT)
   replyToMessageId?: string;
+}
+
+export interface SendLocationMessageParams {
+  phoneNumberId: string;
+  accessToken: string;
+  to: string;
+  latitude: number;
+  longitude: number;
+  name?: string;
+  address?: string;
+  replyToMessageId?: string;
+}
+
+export interface WhatsAppContactName {
+  formatted_name: string;
+  first_name?: string;
+  last_name?: string;
+  middle_name?: string;
+  suffix?: string;
+  prefix?: string;
+}
+
+export interface WhatsAppContactPhone {
+  phone: string;
+  type?: string;
+  wa_id?: string;
+}
+
+export interface WhatsAppContactEmail {
+  email: string;
+  type?: string;
+}
+
+export interface WhatsAppContactAddress {
+  street?: string;
+  city?: string;
+  state?: string;
+  zip?: string;
+  country?: string;
+  country_code?: string;
+  type?: string;
+}
+
+export interface WhatsAppContactOrg {
+  company?: string;
+  department?: string;
+  title?: string;
+}
+
+export interface WhatsAppContactUrl {
+  url: string;
+  type?: string;
+}
+
+export interface WhatsAppContact {
+  name: WhatsAppContactName;
+  phones?: WhatsAppContactPhone[];
+  emails?: WhatsAppContactEmail[];
+  addresses?: WhatsAppContactAddress[];
+  org?: WhatsAppContactOrg;
+  urls?: WhatsAppContactUrl[];
+  birthday?: string;
+}
+
+export interface SendContactsMessageParams {
+  phoneNumberId: string;
+  accessToken: string;
+  to: string;
+  contacts: WhatsAppContact[];
+  replyToMessageId?: string;
+}
+
+export interface SendReactionMessageParams {
+  phoneNumberId: string;
+  accessToken: string;
+  to: string;
+  messageId: string;
+  emoji: string;
 }
 
 export interface SendInteractiveMessageParams {
@@ -696,4 +774,448 @@ export async function markWhatsAppMessageAsRead(
     return false;
   }
 }
+
+/**
+ * Builds a Single-Product Message (SPM) interactive object according to Meta Graph API v26.0
+ */
+export function buildSingleProductMessage(
+  catalogId: string,
+  productRetailerId: string,
+  bodyText: string,
+  footerText?: string
+): Record<string, unknown> {
+  return {
+    type: "product",
+    body: { text: bodyText },
+    ...(footerText ? { footer: { text: footerText } } : {}),
+    action: {
+      catalog_id: catalogId,
+      product_retailer_id: productRetailerId,
+    },
+  };
+}
+
+/**
+ * Builds a Multi-Product Message (MPM) interactive object with sections (up to 30 products)
+ */
+export function buildMultiProductMessage(
+  catalogId: string,
+  headerText: string,
+  bodyText: string,
+  sections: Array<{
+    title: string;
+    product_items: Array<{ product_retailer_id: string }>;
+  }>,
+  footerText?: string
+): Record<string, unknown> {
+  return {
+    type: "product_list",
+    header: { type: "text", text: headerText },
+    body: { text: bodyText },
+    ...(footerText ? { footer: { text: footerText } } : {}),
+    action: {
+      catalog_id: catalogId,
+      sections,
+    },
+  };
+}
+
+/**
+ * Builds a Catalog Message (Storefront) interactive object
+ */
+export function buildCatalogMessage(
+  bodyText: string,
+  footerText?: string,
+  thumbnailProductRetailerId?: string
+): Record<string, unknown> {
+  return {
+    type: "catalog_message",
+    body: { text: bodyText },
+    ...(footerText ? { footer: { text: footerText } } : {}),
+    action: {
+      name: "catalog_message",
+      ...(thumbnailProductRetailerId
+        ? { parameters: { thumbnail_product_retailer_id: thumbnailProductRetailerId } }
+        : {}),
+    },
+  };
+}
+
+/**
+ * Universal dispatcher helper for Meta messages API
+ */
+async function executeMetaMessagePost(
+  url: string,
+  accessToken: string,
+  payload: Record<string, unknown>,
+  typeLabel: string
+): Promise<MetaSendResult> {
+  try {
+    const response = await fetch(url, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${accessToken}`,
+        "Content-Type": "application/json",
+        Accept: "application/json",
+      },
+      body: JSON.stringify(payload),
+    });
+
+    const data = await response.json();
+
+    if (!response.ok || data.error) {
+      const err = data.error || {};
+      const code = err.code || response.status;
+      const subcode = err.error_subcode;
+      const message = err.message || `Meta API ${typeLabel} dispatch failed (${response.status})`;
+
+      console.error(`[Meta WhatsApp ${typeLabel} Send Error ${code}]:`, message);
+
+      return {
+        success: false,
+        error: message,
+        errorCode: code,
+        errorSubcode: subcode,
+      };
+    }
+
+    const metaMessageId =
+      Array.isArray(data.messages) && data.messages[0]?.id
+        ? (data.messages[0].id as string)
+        : undefined;
+
+    return {
+      success: true,
+      metaMessageId,
+    };
+  } catch (err: unknown) {
+    const errorMsg =
+      err instanceof Error ? err.message : `Network error contacting Meta Cloud API for ${typeLabel}.`;
+    console.error(`[Meta WhatsApp ${typeLabel} Network Error]:`, errorMsg);
+    return {
+      success: false,
+      error: errorMsg,
+    };
+  }
+}
+
+/**
+ * Send an outbound Location message via Meta WhatsApp Cloud API (Graph API v26.0)
+ */
+export async function sendWhatsAppLocationMessage(
+  params: SendLocationMessageParams
+): Promise<MetaSendResult> {
+  const { phoneNumberId, accessToken, to, latitude, longitude, name, address, replyToMessageId } = params;
+
+  if (!phoneNumberId || !accessToken) {
+    return {
+      success: false,
+      error: "WhatsApp business credentials missing (Phone Number ID or Access Token).",
+    };
+  }
+
+  const cleanPhone = cleanPhoneNumber(to);
+  if (!cleanPhone || cleanPhone.length < 7) {
+    return {
+      success: false,
+      error: `Invalid destination phone number: "${to}".`,
+    };
+  }
+
+  const url = `https://graph.facebook.com/${META_API_VERSION}/${phoneNumberId}/messages`;
+  const locationPayload: Record<string, unknown> = {
+    latitude: Number(latitude),
+    longitude: Number(longitude),
+  };
+  if (name?.trim()) locationPayload.name = name.trim();
+  if (address?.trim()) locationPayload.address = address.trim();
+
+  const payload: Record<string, unknown> = {
+    messaging_product: "whatsapp",
+    recipient_type: "individual",
+    to: cleanPhone,
+    type: "location",
+    location: locationPayload,
+    ...(replyToMessageId ? { context: { message_id: replyToMessageId } } : {}),
+  };
+
+  return executeMetaMessagePost(url, accessToken, payload, "location");
+}
+
+/**
+ * Send an outbound Contacts message via Meta WhatsApp Cloud API (Graph API v26.0)
+ */
+export async function sendWhatsAppContactsMessage(
+  params: SendContactsMessageParams
+): Promise<MetaSendResult> {
+  const { phoneNumberId, accessToken, to, contacts, replyToMessageId } = params;
+
+  if (!phoneNumberId || !accessToken) {
+    return {
+      success: false,
+      error: "WhatsApp business credentials missing (Phone Number ID or Access Token).",
+    };
+  }
+
+  const cleanPhone = cleanPhoneNumber(to);
+  if (!cleanPhone || cleanPhone.length < 7) {
+    return {
+      success: false,
+      error: `Invalid destination phone number: "${to}".`,
+    };
+  }
+
+  if (!Array.isArray(contacts) || contacts.length === 0) {
+    return {
+      success: false,
+      error: "Contacts array cannot be empty.",
+    };
+  }
+
+  const url = `https://graph.facebook.com/${META_API_VERSION}/${phoneNumberId}/messages`;
+  const payload: Record<string, unknown> = {
+    messaging_product: "whatsapp",
+    recipient_type: "individual",
+    to: cleanPhone,
+    type: "contacts",
+    contacts,
+    ...(replyToMessageId ? { context: { message_id: replyToMessageId } } : {}),
+  };
+
+  return executeMetaMessagePost(url, accessToken, payload, "contacts");
+}
+
+/**
+ * Send an outbound Reaction message via Meta WhatsApp Cloud API (Graph API v26.0)
+ * Note: Provide emoji = "" to remove a previously sent reaction.
+ */
+export async function sendWhatsAppReactionMessage(
+  params: SendReactionMessageParams
+): Promise<MetaSendResult> {
+  const { phoneNumberId, accessToken, to, messageId, emoji } = params;
+
+  if (!phoneNumberId || !accessToken) {
+    return {
+      success: false,
+      error: "WhatsApp business credentials missing (Phone Number ID or Access Token).",
+    };
+  }
+
+  const cleanPhone = cleanPhoneNumber(to);
+  if (!cleanPhone || cleanPhone.length < 7) {
+    return {
+      success: false,
+      error: `Invalid destination phone number: "${to}".`,
+    };
+  }
+
+  if (!messageId) {
+    return {
+      success: false,
+      error: "Target message ID (wamid) is required for reaction.",
+    };
+  }
+
+  const url = `https://graph.facebook.com/${META_API_VERSION}/${phoneNumberId}/messages`;
+  const payload: Record<string, unknown> = {
+    messaging_product: "whatsapp",
+    recipient_type: "individual",
+    to: cleanPhone,
+    type: "reaction",
+    reaction: {
+      message_id: messageId,
+      emoji: emoji ?? "",
+    },
+  };
+
+  return executeMetaMessagePost(url, accessToken, payload, "reaction");
+}
+
+/**
+ * Builds a Quick Reply Buttons interactive object (up to 3 buttons)
+ */
+export function buildReplyButtonsMessage(
+  bodyText: string,
+  buttons: Array<{ id: string; title: string }>,
+  options?: {
+    header?:
+      | { type: "text"; text: string }
+      | { type: "image" | "video" | "document"; link?: string; id?: string };
+    footerText?: string;
+  }
+): Record<string, unknown> {
+  const formattedButtons = buttons.slice(0, 3).map((b) => ({
+    type: "reply",
+    reply: {
+      id: b.id,
+      title: b.title.slice(0, 20),
+    },
+  }));
+
+  return {
+    type: "button",
+    ...(options?.header ? { header: options.header } : {}),
+    body: { text: bodyText },
+    ...(options?.footerText ? { footer: { text: options.footerText } } : {}),
+    action: {
+      buttons: formattedButtons,
+    },
+  };
+}
+
+/**
+ * Builds an Interactive List Menu object (up to 10 rows across sections)
+ */
+export function buildListMessage(
+  bodyText: string,
+  buttonLabel: string,
+  sections: Array<{
+    title: string;
+    rows: Array<{ id: string; title: string; description?: string }>;
+  }>,
+  options?: {
+    headerText?: string;
+    footerText?: string;
+  }
+): Record<string, unknown> {
+  return {
+    type: "list",
+    ...(options?.headerText ? { header: { type: "text", text: options.headerText } } : {}),
+    body: { text: bodyText },
+    ...(options?.footerText ? { footer: { text: options.footerText } } : {}),
+    action: {
+      button: buttonLabel.slice(0, 20),
+      sections,
+    },
+  };
+}
+
+/**
+ * Builds a Call-to-Action (CTA) URL interactive message object
+ */
+export function buildCtaUrlMessage(
+  bodyText: string,
+  displayText: string,
+  url: string,
+  options?: {
+    header?:
+      | { type: "text"; text: string }
+      | { type: "image" | "video" | "document"; link?: string; id?: string };
+    footerText?: string;
+  }
+): Record<string, unknown> {
+  return {
+    type: "cta_url",
+    ...(options?.header ? { header: options.header } : {}),
+    body: { text: bodyText },
+    ...(options?.footerText ? { footer: { text: options.footerText } } : {}),
+    action: {
+      name: "cta_url",
+      parameters: {
+        display_text: displayText.slice(0, 20),
+        url,
+      },
+    },
+  };
+}
+
+/**
+ * Builds a WhatsApp Flow interactive message object
+ */
+export function buildFlowMessage(
+  bodyText: string,
+  flowCta: string,
+  flowId: string,
+  flowToken: string,
+  options?: {
+    headerText?: string;
+    footerText?: string;
+    mode?: "navigate" | "data_exchange";
+    screen?: string;
+    data?: Record<string, unknown>;
+  }
+): Record<string, unknown> {
+  return {
+    type: "flow",
+    ...(options?.headerText ? { header: { type: "text", text: options.headerText } } : {}),
+    body: { text: bodyText },
+    ...(options?.footerText ? { footer: { text: options.footerText } } : {}),
+    action: {
+      name: "flow",
+      parameters: {
+        flow_message_version: "3",
+        flow_token: flowToken,
+        flow_id: flowId,
+        flow_cta: flowCta.slice(0, 20),
+        flow_action: options?.mode || "navigate",
+        ...(options?.screen
+          ? {
+              flow_action_payload: {
+                screen: options.screen,
+                ...(options.data ? { data: options.data } : {}),
+              },
+            }
+          : {}),
+      },
+    },
+  };
+}
+
+/**
+ * Builds a Location Request interactive message object
+ */
+export function buildLocationRequestMessage(bodyText: string): Record<string, unknown> {
+  return {
+    type: "location_request_message",
+    body: { text: bodyText },
+    action: {
+      name: "send_location",
+    },
+  };
+}
+
+/**
+ * Builds an Order Details interactive message object for native checkout / payments
+ */
+export function buildOrderDetailsMessage(
+  paymentConfig: Record<string, unknown>,
+  bodyText?: string,
+  footerText?: string
+): Record<string, unknown> {
+  return {
+    type: "order_details",
+    ...(bodyText ? { body: { text: bodyText } } : {}),
+    ...(footerText ? { footer: { text: footerText } } : {}),
+    action: {
+      name: "review_and_pay",
+      parameters: paymentConfig,
+    },
+  };
+}
+
+/**
+ * Builds an Order Status update interactive message object
+ */
+export function buildOrderStatusMessage(
+  referenceId: string,
+  status: "pending" | "processing" | "partially_shipped" | "shipped" | "completed" | "canceled",
+  description?: string
+): Record<string, unknown> {
+  return {
+    type: "order_status",
+    body: { text: description || `Your order status has been updated to ${status}.` },
+    action: {
+      name: "review_order",
+      parameters: {
+        reference_id: referenceId,
+        order: {
+          status,
+          description,
+        },
+      },
+    },
+  };
+}
+
+
 

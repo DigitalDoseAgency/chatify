@@ -12,6 +12,9 @@ import {
   sendWhatsAppTemplateMessage,
   sendWhatsAppMediaMessage,
   sendWhatsAppInteractiveMessage,
+  sendWhatsAppLocationMessage,
+  sendWhatsAppContactsMessage,
+  sendWhatsAppReactionMessage,
   uploadMediaToMeta,
   isCustomerServiceWindowActive,
 } from "@/lib/meta/whatsapp-messaging";
@@ -43,6 +46,9 @@ export async function POST(req: NextRequest) {
       duration,
       interactiveData,
       replyToMessageId,
+      locationData,
+      contactsData,
+      reactionData,
     } = body;
 
     const convId = parseInt(conversationId, 10);
@@ -57,14 +63,17 @@ export async function POST(req: NextRequest) {
       (!message || !message.trim()) &&
       !templateData?.templateName &&
       !mediaUrl &&
-      !interactiveData
+      !interactiveData &&
+      !locationData &&
+      !contactsData &&
+      !reactionData
     ) {
       return NextResponse.json(
         {
           success: false,
           error: {
             code: "EMPTY_MESSAGE",
-            message: "Message content, template, media attachment, or interactive data is required.",
+            message: "Message content, template, media attachment, location, contacts, reaction, or interactive data is required.",
           },
         },
         { status: 400 }
@@ -162,8 +171,48 @@ export async function POST(req: NextRequest) {
         languageCode: templateData.languageCode || "en_US",
         components: templateData.components,
       });
+    } else if (reactionData) {
+      messageType = "reaction";
+      messageContent = reactionData.emoji || "";
+      metaResult = await sendWhatsAppReactionMessage({
+        phoneNumberId: credential.phoneNumberId,
+        accessToken: credential.accessToken,
+        to: cleanPhone,
+        messageId: reactionData.messageId,
+        emoji: reactionData.emoji ?? "",
+      });
+    } else if (locationData) {
+      messageType = "location";
+      const placeName = locationData.name || locationData.address;
+      messageContent = placeName
+        ? `📍 ${placeName}`
+        : `📍 Location (${locationData.latitude}, ${locationData.longitude})`;
+      metaResult = await sendWhatsAppLocationMessage({
+        phoneNumberId: credential.phoneNumberId,
+        accessToken: credential.accessToken,
+        to: cleanPhone,
+        latitude: locationData.latitude,
+        longitude: locationData.longitude,
+        name: locationData.name,
+        address: locationData.address,
+        replyToMessageId,
+      });
+    } else if (contactsData) {
+      messageType = "contacts";
+      const contactList = Array.isArray(contactsData) ? contactsData : [contactsData];
+      const first = contactList[0];
+      const cName = first?.name?.formatted_name || first?.name?.first_name || "Shared Contact";
+      const cPhone = first?.phones?.[0]?.phone || "";
+      messageContent = `👤 Contact: ${cName}${cPhone ? ` (${cPhone})` : ""}`;
+      metaResult = await sendWhatsAppContactsMessage({
+        phoneNumberId: credential.phoneNumberId,
+        accessToken: credential.accessToken,
+        to: cleanPhone,
+        contacts: contactList,
+        replyToMessageId,
+      });
     } else if (mediaUrl) {
-      const resolvedMediaType = (mediaType || "image") as "image" | "video" | "audio" | "document";
+      const resolvedMediaType = (mediaType || "image") as "image" | "video" | "audio" | "document" | "sticker";
       messageType = resolvedMediaType;
       const isVoiceNote = resolvedMediaType === "audio";
       messageContent = message?.trim() || (isVoiceNote ? "Voice Note" : `[${resolvedMediaType.toUpperCase()}]`);
@@ -270,6 +319,12 @@ export async function POST(req: NextRequest) {
         ? { template: templateData }
         : interactiveData
         ? { interactive: interactiveData }
+        : locationData
+        ? { location: locationData }
+        : contactsData
+        ? { contacts: contactsData }
+        : reactionData
+        ? { reaction: reactionData }
         : replyToMessageId
         ? { context: { repliedToMetaId: replyToMessageId } }
         : messageType === "audio"

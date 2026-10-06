@@ -13,6 +13,7 @@ import {
   updateConversationReferral,
   getCampaignMessageByMetaId,
   updateCampaignMessageStatusByMetaId,
+  createWhatsAppOrder,
 } from "@/lib/db/queries";
 import {
   verifyMetaWebhookSignature,
@@ -25,6 +26,7 @@ import {
   emitConversationUpdated,
   emitContactCreated,
   emitContactUpdated,
+  emitOrderReceived,
 } from "@/lib/socket/server";
 import { publishRealtimeEvent } from "@/lib/socket/redis-pubsub";
 import { routeInboundCustomerMessage } from "@/lib/flows/flow-router";
@@ -34,6 +36,7 @@ import {
   handleInboundOptOut,
   DEFAULT_OPT_OUT_KEYWORDS,
 } from "@/lib/opt-out/opt-out-service";
+import { WebhookLogger } from "@/lib/meta/webhook-logger";
 
 export const dynamic = "force-dynamic";
 
@@ -98,16 +101,20 @@ export async function POST(req: NextRequest) {
       .trim()
       .replace(/^["']|["']$/g, "");
 
+    const hasSecret = Boolean(appSecret);
+    const hasSignature = Boolean(signature);
+    let isSignatureValid = !hasSecret;
+
     // 1. Verify HMAC-SHA256 signature if app secret is configured
-    if (appSecret) {
-      if (!signature) {
+    if (hasSecret) {
+      if (!hasSignature) {
         console.warn("[Webhook]: Missing X-Hub-Signature-256 header while META_APP_SECRET is configured.");
         if (process.env.NODE_ENV === "production") {
           return NextResponse.json({ error: "Missing signature" }, { status: 401 });
         }
       } else {
-        const isValidSignature = verifyMetaWebhookSignature(rawBody, signature, appSecret);
-        if (!isValidSignature) {
+        isSignatureValid = verifyMetaWebhookSignature(rawBody, signature, appSecret);
+        if (!isSignatureValid) {
           console.warn("[Webhook]: HMAC-SHA256 signature mismatch.");
           if (process.env.NODE_ENV === "production") {
             return NextResponse.json({ error: "Invalid signature" }, { status: 401 });
@@ -123,10 +130,17 @@ export async function POST(req: NextRequest) {
     let payload: any;
     try {
       payload = JSON.parse(rawBody);
-    } catch {
+    } catch (parseErr) {
       console.error("[Webhook]: Failed to parse JSON payload");
+      WebhookLogger.logPipelineError("JSON_PARSE", {}, parseErr);
       return NextResponse.json({ error: "Invalid JSON" }, { status: 400 });
     }
+
+    // Senior Developer Webhook Logger: Trace full incoming Meta envelope & payload
+    WebhookLogger.logIncomingEnvelope(payload, {
+      valid: isSignatureValid,
+      present: hasSignature,
+    });
 
     // Ignore non-whatsapp events
     if (payload.object !== "whatsapp_business_account" || !Array.isArray(payload.entry)) {
@@ -169,6 +183,12 @@ export async function POST(req: NextRequest) {
         }
 
         if (!credential) {
+          WebhookLogger.logTenantResolution("UNMAPPED", {
+            phoneNumberId,
+            wabaId,
+            field,
+          });
+
           const displayPhone = value.metadata?.display_phone_number || "Unknown";
           console.warn(
             `[Webhook Diagnostic Warning]: Received WhatsApp payload for unmapped credentials.\n` +
@@ -194,12 +214,27 @@ export async function POST(req: NextRequest) {
         }
 
         const userId = credential.userId;
+        WebhookLogger.logTenantResolution("MATCHED", {
+          phoneNumberId,
+          wabaId,
+          userId,
+          businessName: credential.businessName,
+          field,
+        });
 
         // =========================================================================
         // CASE 1: Lifecycle / Account Status Updates
         // =========================================================================
         if (field === "phone_number_quality_update") {
-          const currentLimit = value.current_limit;
+          const currentLimit =
+            value.max_daily_conversations_per_business ||
+            value.current_limit;
+          WebhookLogger.logLifecycleEvent("phone_number_quality_update", userId, {
+            phoneNumberId,
+            currentLimit,
+            event: value.event,
+            newQualityScore: value.new_quality_score,
+          });
           if (currentLimit && credential?.id) {
             try {
               const { db } = await import("@/lib/db");
@@ -217,14 +252,21 @@ export async function POST(req: NextRequest) {
           publishRealtimeEvent("account:status", userId, {
             type: "phone_number_quality_update",
             phoneNumberId,
-            currentLimit: value.current_limit,
-            newQualityScore: value.new_quality_score,
+            currentLimit: currentLimit,
+            maxDailyConversationsPerBusiness: value.max_daily_conversations_per_business,
+            newQualityScore: value.event || value.new_quality_score,
             event: value.event,
           }).catch(() => {});
           continue;
         }
 
         if (field === "message_template_status_update") {
+          WebhookLogger.logLifecycleEvent("message_template_status_update", userId, {
+            templateId: value.message_template_id,
+            templateName: value.message_template_name,
+            event: value.event,
+            reason: value.reason,
+          });
           publishRealtimeEvent("account:status", userId, {
             type: "message_template_status_update",
             templateId: value.message_template_id,
@@ -236,6 +278,10 @@ export async function POST(req: NextRequest) {
         }
 
         if (field === "account_update") {
+          WebhookLogger.logLifecycleEvent("account_update", userId, {
+            wabaId,
+            event: value.event,
+          });
           publishRealtimeEvent("account:status", userId, {
             type: "account_update",
             wabaId,
@@ -249,6 +295,14 @@ export async function POST(req: NextRequest) {
           const requestedVerifiedName = value.requested_verified_name;
           const displayPhoneNumber = value.display_phone_number;
           const rejectionReason = value.rejection_reason;
+
+          WebhookLogger.logLifecycleEvent("phone_number_name_update", userId, {
+            phoneNumberId,
+            displayPhoneNumber,
+            decision,
+            requestedVerifiedName,
+            rejectionReason,
+          });
 
           if (decision === "APPROVED" && requestedVerifiedName && credential?.id) {
             try {
@@ -279,7 +333,15 @@ export async function POST(req: NextRequest) {
           const maxDaily =
             value.max_daily_conversations_per_business ||
             value.max_daily_conversation_per_phone;
-          const maxPhones = value.max_phone_numbers_per_business;
+          const maxPhones =
+            value.max_phone_numbers_per_waba ||
+            value.max_phone_numbers_per_business;
+
+          WebhookLogger.logLifecycleEvent("business_capability_update", userId, {
+            phoneNumberId,
+            maxDailyConversationsPerBusiness: maxDaily,
+            maxPhoneNumbersPerBusiness: maxPhones,
+          });
 
           if (maxDaily && credential?.id) {
             try {
@@ -298,33 +360,55 @@ export async function POST(req: NextRequest) {
           publishRealtimeEvent("account:status", userId, {
             type: "business_capability_update",
             phoneNumberId,
-            maxDailyConversationsPerBusiness: value.max_daily_conversations_per_business,
+            maxDailyConversationsPerBusiness: maxDaily,
             maxDailyConversationPerPhone: maxDaily,
             maxPhoneNumbersPerBusiness: maxPhones,
+            maxPhoneNumbersPerWaba: maxPhones,
           }).catch(() => {});
           continue;
         }
 
         if (field === "account_alerts") {
+          const alertInfo = value.alert_info || {};
+          WebhookLogger.logLifecycleEvent("account_alerts", userId, {
+            wabaId,
+            entityType: value.entity_type,
+            entityId: value.entity_id,
+            alertType: alertInfo.alert_type || value.alert_type,
+            severity: alertInfo.alert_severity || value.severity,
+            description: alertInfo.alert_description || value.description,
+          });
           publishRealtimeEvent("account:status", userId, {
             type: "account_alerts",
             wabaId,
             entityType: value.entity_type,
-            alertType: value.alert_type,
-            severity: value.severity,
-            description: value.description,
+            entityId: value.entity_id,
+            alertType: alertInfo.alert_type || value.alert_type,
+            severity: alertInfo.alert_severity || value.severity,
+            description: alertInfo.alert_description || value.description,
+            status: alertInfo.alert_status,
           }).catch(() => {});
           continue;
         }
 
         if (field === "template_category_update") {
+          WebhookLogger.logLifecycleEvent("template_category_update", userId, {
+            wabaId,
+            templateId: value.message_template_id,
+            templateName: value.message_template_name,
+            previousCategory: value.current_category || value.previous_category,
+            currentCategory: value.current_category || value.previous_category,
+            newCategory: value.new_category,
+          });
           publishRealtimeEvent("account:status", userId, {
             type: "template_category_update",
             wabaId,
             templateId: value.message_template_id,
             templateName: value.message_template_name,
-            previousCategory: value.previous_category,
+            previousCategory: value.current_category || value.previous_category,
+            currentCategory: value.current_category || value.previous_category,
             newCategory: value.new_category,
+            correctCategory: value.correct_category,
           }).catch(() => {});
           continue;
         }
@@ -351,295 +435,555 @@ export async function POST(req: NextRequest) {
           const contactsMap = new Map<string, string>();
           if (Array.isArray(value.contacts)) {
             for (const c of value.contacts) {
-              if (c.profile?.name && c.wa_id) {
-                const cClean = cleanPhoneNumber(c.wa_id);
-                contactsMap.set(c.wa_id, c.profile.name);
-                contactsMap.set(cClean, c.profile.name);
-                contactsMap.set(`+${cClean}`, c.profile.name);
+              const rawProfileName = c?.profile?.name;
+              const trimmedProfileName =
+                typeof rawProfileName === "string" ? rawProfileName.trim() : "";
+              if (trimmedProfileName) {
+                if (c.wa_id) {
+                  const cClean = cleanPhoneNumber(c.wa_id);
+                  contactsMap.set(c.wa_id, trimmedProfileName);
+                  if (cClean) {
+                    contactsMap.set(cClean, trimmedProfileName);
+                    contactsMap.set(`+${cClean}`, trimmedProfileName);
+                  }
+                }
+                if (c.user_id) {
+                  contactsMap.set(c.user_id, trimmedProfileName);
+                }
               }
             }
           }
 
           for (const msg of value.messages) {
-            try {
-              const metaMessageId = msg.id;
-              const senderRawPhone = msg.from;
-              const cleanSenderPhone = cleanPhoneNumber(senderRawPhone);
-              const msgType = msg.type || "text";
+            const metaMessageId = msg?.id;
+            const senderRawPhone = msg?.from;
+            const cleanSenderPhone = cleanPhoneNumber(senderRawPhone);
+            const msgType = msg?.type || "text";
 
-              if (!metaMessageId || !cleanSenderPhone) continue;
+            try {
+              if (!metaMessageId || !cleanSenderPhone) {
+                WebhookLogger.logPipelineStep("SKIPPED_INVALID_PAYLOAD", metaMessageId || "UNKNOWN", {
+                  reason: "Missing message ID or sender phone",
+                  senderRawPhone,
+                });
+                continue;
+              }
+
+              const profileName =
+                contactsMap.get(cleanSenderPhone) ||
+                contactsMap.get(senderRawPhone) ||
+                contactsMap.get(`+${cleanSenderPhone}`) ||
+                (msg.user_id ? contactsMap.get(msg.user_id) : null) ||
+                null;
+
+              WebhookLogger.logMessageStart(metaMessageId, {
+                from: cleanSenderPhone,
+                type: msgType,
+                timestamp: msg.timestamp,
+                profileName,
+                userId,
+              });
 
               // IDEMPOTENCY CHECK: Skip if message already ingested
-            const existingMessage = await getMessageByMetaId(metaMessageId);
-            if (existingMessage) continue;
+              const existingMessage = await getMessageByMetaId(metaMessageId);
+              if (existingMessage) {
+                WebhookLogger.logPipelineStep("DEDUPLICATION_SKIPPED", metaMessageId, {
+                  existingDbId: existingMessage.id,
+                  conversationId: existingMessage.conversationId,
+                });
+                continue;
+              }
 
-            // Handle emoji reactions: attach to referenced message without creating phantom chat messages
-            if (msgType === "reaction") {
-              const reaction = msg.reaction;
-              if (reaction?.message_id) {
-                const targetMsg = await getMessageByMetaId(reaction.message_id);
-                if (targetMsg) {
-                  const targetMeta = (targetMsg.metadata as Record<string, unknown>) || {};
-                  const existingReactions = (targetMeta.reactions as Array<any>) || [];
-                  const filteredReactions = existingReactions.filter(
-                    (r) => r.from !== cleanSenderPhone
-                  );
-                  if (reaction.emoji) {
-                    filteredReactions.push({
-                      from: cleanSenderPhone,
+              // Handle emoji reactions: attach to referenced message without creating phantom chat messages
+              if (msgType === "reaction") {
+                const reaction = msg.reaction;
+                if (reaction?.message_id) {
+                  const targetMsg = await getMessageByMetaId(reaction.message_id);
+                  if (targetMsg) {
+                    const targetMeta = (targetMsg.metadata as Record<string, unknown>) || {};
+                    const existingReactions = (targetMeta.reactions as Array<any>) || [];
+                    const filteredReactions = existingReactions.filter(
+                      (r) => r.from !== cleanSenderPhone
+                    );
+                    if (reaction.emoji) {
+                      filteredReactions.push({
+                        from: cleanSenderPhone,
+                        emoji: reaction.emoji,
+                        timestamp: msg.timestamp,
+                      });
+                    }
+                    await updateMessageStatus(
+                      reaction.message_id,
+                      targetMsg.status,
+                      undefined,
+                      undefined,
+                      { reactions: filteredReactions }
+                    );
+
+                    publishRealtimeEvent("message:reaction", userId, {
+                      conversationId: targetMsg.conversationId,
+                      messageId: targetMsg.id,
+                      metaMessageId: reaction.message_id,
+                      reactions: filteredReactions,
+                    }).catch(() => {});
+
+                    WebhookLogger.logPipelineStep("REACTION_PROCESSED", metaMessageId, {
+                      targetMetaId: reaction.message_id,
                       emoji: reaction.emoji,
-                      timestamp: msg.timestamp,
+                      conversationId: targetMsg.conversationId,
                     });
                   }
-                  await updateMessageStatus(
-                    reaction.message_id,
-                    targetMsg.status,
-                    undefined,
-                    undefined,
-                    { reactions: filteredReactions }
-                  );
-
-                  publishRealtimeEvent("message:reaction", userId, {
-                    conversationId: targetMsg.conversationId,
-                    messageId: targetMsg.id,
-                    metaMessageId: reaction.message_id,
-                    reactions: filteredReactions,
-                  }).catch(() => {});
                 }
+                // Do not insert phantom message bubble, change conversation snippet, or trigger flow bots
+                continue;
               }
-              // Do not insert phantom message bubble, change conversation snippet, or trigger flow bots
-              continue;
-            }
 
-            // Extract context (replied-to message or forward info)
-            const replyContext = msg.context
-              ? {
-                  repliedToMetaId: msg.context.id,
-                  repliedToFrom: msg.context.from,
-                  forwarded: msg.context.forwarded,
-                  frequentlyForwarded: msg.context.frequently_forwarded,
-                }
-              : undefined;
+              // Extract context (replied-to message or forward info)
+              const replyContext = msg.context
+                ? {
+                    repliedToMetaId: msg.context.id,
+                    repliedToFrom: msg.context.from,
+                    forwarded: msg.context.forwarded,
+                    frequentlyForwarded: msg.context.frequently_forwarded,
+                  }
+                : undefined;
 
-            let contentText = "";
-            let mediaUrl: string | undefined = undefined;
-            let mediaMimeType: string | undefined = undefined;
-            let rawMediaId: string | undefined = undefined;
-            let interactiveReplyMetadata: Record<string, unknown> | undefined = undefined;
-            let customPayloadMetadata: Record<string, unknown> = {
-              rawMetaType: msgType,
-              timestamp: msg.timestamp,
-              context: replyContext,
-            };
-
-            // Parse message payload across all official Meta types
-            let audioDuration: number | undefined = undefined;
-            if (msgType === "text") {
-              contentText = msg.text?.body || "";
-            } else if (msgType === "audio") {
-              contentText = msg.audio?.voice ? "Voice Note" : "Audio";
-              mediaMimeType = msg.audio?.mime_type || "audio/ogg";
-              rawMediaId = msg.audio?.id;
-              if (typeof msg.audio?.duration === "number") {
-                audioDuration = msg.audio.duration;
-              }
-              customPayloadMetadata.voice = Boolean(msg.audio?.voice);
-              customPayloadMetadata.duration = audioDuration;
-            } else if (msgType === "image") {
-              contentText = msg.image?.caption || "Photo";
-              mediaMimeType = msg.image?.mime_type || "image/jpeg";
-              rawMediaId = msg.image?.id;
-            } else if (msgType === "video") {
-              contentText = msg.video?.caption || "Video";
-              mediaMimeType = msg.video?.mime_type || "video/mp4";
-              rawMediaId = msg.video?.id;
-            } else if (msgType === "document") {
-              contentText = msg.document?.caption || msg.document?.filename || "Document";
-              mediaMimeType = msg.document?.mime_type || "application/pdf";
-              rawMediaId = msg.document?.id;
-            } else if (msgType === "sticker") {
-              contentText = "Sticker";
-              mediaMimeType = msg.sticker?.mime_type || "image/webp";
-              rawMediaId = msg.sticker?.id;
-              customPayloadMetadata.animated = msg.sticker?.animated;
-            } else if (msgType === "location") {
-              const loc = msg.location;
-              const placeName = loc?.name || loc?.address || "";
-              contentText = placeName
-                ? `📍 ${placeName}`
-                : `📍 Location (${loc?.latitude}, ${loc?.longitude})`;
-              customPayloadMetadata.location = {
-                latitude: loc?.latitude,
-                longitude: loc?.longitude,
-                name: loc?.name,
-                address: loc?.address,
-                url: loc?.url,
+              let contentText = "";
+              let mediaUrl: string | undefined = undefined;
+              let mediaMimeType: string | undefined = undefined;
+              let rawMediaId: string | undefined = undefined;
+              let interactiveReplyMetadata: Record<string, unknown> | undefined = undefined;
+              let customPayloadMetadata: Record<string, unknown> = {
+                rawMetaType: msgType,
+                timestamp: msg.timestamp,
+                context: replyContext,
               };
-            } else if (msgType === "contacts") {
-              const contactList = Array.isArray(msg.contacts) ? msg.contacts : [];
-              const firstContact = contactList[0];
-              const cName =
-                firstContact?.name?.formatted_name ||
-                firstContact?.name?.first_name ||
-                "Shared Contact";
-              const cPhone = firstContact?.phones?.[0]?.phone || "";
-              contentText = `👤 Contact: ${cName}${cPhone ? ` (${cPhone})` : ""}`;
-              customPayloadMetadata.contacts = contactList;
-            } else if (msgType === "interactive") {
-              const interactive = msg.interactive;
-              if (interactive?.type === "button_reply") {
-                contentText = interactive.button_reply?.title || "Button Reply";
-                interactiveReplyMetadata = {
-                  type: "button_reply",
-                  id: interactive.button_reply?.id,
-                  title: interactive.button_reply?.title,
-                };
-              } else if (interactive?.type === "list_reply") {
-                contentText = interactive.list_reply?.title || "List Option";
-                interactiveReplyMetadata = {
-                  type: "list_reply",
-                  id: interactive.list_reply?.id,
-                  title: interactive.list_reply?.title,
-                  description: interactive.list_reply?.description,
-                };
-              } else if (interactive?.type === "nfm_reply") {
-                contentText = "Flow Response";
-                try {
-                  const flowData = JSON.parse(interactive.nfm_reply?.response_json || "{}");
-                  interactiveReplyMetadata = { type: "nfm_reply", flowData };
-                } catch {
-                  interactiveReplyMetadata = {
-                    type: "nfm_reply",
-                    raw: interactive.nfm_reply?.response_json,
-                  };
+
+              // Parse message payload across all official Meta types
+              let audioDuration: number | undefined = undefined;
+              if (msgType === "text") {
+                contentText = msg.text?.body || "";
+              } else if (msgType === "audio") {
+                contentText = msg.audio?.voice ? "Voice Note" : "Audio";
+                mediaMimeType = msg.audio?.mime_type || "audio/ogg";
+                rawMediaId = msg.audio?.id;
+                if (typeof msg.audio?.duration === "number") {
+                  audioDuration = msg.audio.duration;
                 }
-              } else if (interactive?.type === "location_request_message") {
-                const loc = interactive.location_request_message;
-                const placeName = [loc?.name, loc?.address].filter(Boolean).join(" - ") || "";
+                customPayloadMetadata.voice = Boolean(msg.audio?.voice);
+                customPayloadMetadata.duration = audioDuration;
+              } else if (msgType === "image") {
+                contentText = msg.image?.caption || "Photo";
+                mediaMimeType = msg.image?.mime_type || "image/jpeg";
+                rawMediaId = msg.image?.id;
+              } else if (msgType === "video") {
+                contentText = msg.video?.caption || "Video";
+                mediaMimeType = msg.video?.mime_type || "video/mp4";
+                rawMediaId = msg.video?.id;
+              } else if (msgType === "document") {
+                contentText = msg.document?.caption || msg.document?.filename || "Document";
+                mediaMimeType = msg.document?.mime_type || "application/pdf";
+                rawMediaId = msg.document?.id;
+              } else if (msgType === "sticker") {
+                contentText = "Sticker";
+                mediaMimeType = msg.sticker?.mime_type || "image/webp";
+                rawMediaId = msg.sticker?.id;
+                customPayloadMetadata.animated = msg.sticker?.animated;
+              } else if (msgType === "location") {
+                const loc = msg.location;
+                const placeName = loc?.name || loc?.address || "";
                 contentText = placeName
-                  ? `📍 Location: ${placeName}`
-                  : `📍 Location: (${loc?.latitude}, ${loc?.longitude})`;
-                interactiveReplyMetadata = {
-                  type: "location_request_message",
-                  latitude: loc?.latitude,
-                  longitude: loc?.longitude,
-                  name: loc?.name,
-                  address: loc?.address,
-                };
+                  ? `📍 ${placeName}`
+                  : `📍 Location (${loc?.latitude}, ${loc?.longitude})`;
                 customPayloadMetadata.location = {
                   latitude: loc?.latitude,
                   longitude: loc?.longitude,
                   name: loc?.name,
                   address: loc?.address,
                 };
-              } else {
-                contentText = "Interactive Message";
-              }
-            } else if (msgType === "button") {
-              contentText = msg.button?.text || "Button Reply";
-              interactiveReplyMetadata = {
-                type: "quick_reply",
-                text: msg.button?.text,
-                payload: msg.button?.payload,
-              };
-            } else if (msgType === "order") {
-              const order = msg.order || {};
-              const catalogId = order.catalog_id;
-              const orderText = order.text || "";
-              const productItems = Array.isArray(order.product_items) ? order.product_items : [];
+              } else if (msgType === "contacts") {
+                const contactList = Array.isArray(msg.contacts) ? msg.contacts : [];
+                const firstContact = contactList[0];
+                const cName =
+                  firstContact?.name?.formatted_name ||
+                  firstContact?.name?.first_name ||
+                  "Shared Contact";
+                const cPhone = firstContact?.phones?.[0]?.phone || "";
+                const cOrg = firstContact?.org?.company || "";
+                contentText = `👤 Contact: ${cName}${cOrg ? ` (${cOrg})` : ""}${cPhone ? ` - ${cPhone}` : ""}`;
+                customPayloadMetadata.contacts = contactList;
+              } else if (msgType === "interactive") {
+                const interactive = msg.interactive;
+                if (interactive?.type === "button_reply") {
+                  contentText = interactive.button_reply?.title || "Button Reply";
+                  interactiveReplyMetadata = {
+                    type: "button_reply",
+                    id: interactive.button_reply?.id,
+                    title: interactive.button_reply?.title,
+                  };
+                } else if (interactive?.type === "list_reply") {
+                  contentText = interactive.list_reply?.title || "List Option";
+                  interactiveReplyMetadata = {
+                    type: "list_reply",
+                    id: interactive.list_reply?.id,
+                    title: interactive.list_reply?.title,
+                    description: interactive.list_reply?.description,
+                  };
+                } else if (interactive?.type === "nfm_reply") {
+                  contentText = "Flow Response";
+                  try {
+                    const flowData = JSON.parse(interactive.nfm_reply?.response_json || "{}");
+                    interactiveReplyMetadata = { type: "nfm_reply", flowData };
+                  } catch {
+                    interactiveReplyMetadata = {
+                      type: "nfm_reply",
+                      raw: interactive.nfm_reply?.response_json,
+                    };
+                  }
+                } else if (interactive?.type === "location_request_message") {
+                  const loc = interactive.location_request_message;
+                  const placeName = [loc?.name, loc?.address].filter(Boolean).join(" - ") || "";
+                  contentText = placeName
+                    ? `📍 Location: ${placeName}`
+                    : `📍 Location: (${loc?.latitude}, ${loc?.longitude})`;
+                  interactiveReplyMetadata = {
+                    type: "location_request_message",
+                    latitude: loc?.latitude,
+                    longitude: loc?.longitude,
+                    name: loc?.name,
+                    address: loc?.address,
+                  };
+                  customPayloadMetadata.location = {
+                    latitude: loc?.latitude,
+                    longitude: loc?.longitude,
+                    name: loc?.name,
+                    address: loc?.address,
+                  };
+                } else {
+                  contentText = "Interactive Message";
+                }
+              } else if (msgType === "button") {
+                contentText = msg.button?.text || "Button Reply";
+                interactiveReplyMetadata = {
+                  type: "quick_reply",
+                  text: msg.button?.text,
+                  payload: msg.button?.payload,
+                };
+              } else if (msgType === "order") {
+                const order = msg.order || {};
+                const catalogId = order.catalog_id || "";
+                const orderText = order.text || "";
+                const productItems = Array.isArray(order.product_items) ? order.product_items : [];
 
-              const itemDescriptions = productItems.map((item: any) => {
-                const sku = item.product_retailer_id || "Item";
-                const qty = item.quantity || 1;
-                const price = typeof item.item_price === "number" ? `${item.item_price} ${item.currency || ""}`.trim() : "";
-                return `• ${qty}x ${sku}${price ? ` (${price})` : ""}`;
+                let totalAmount = 0;
+                let orderCurrency = "USD";
+                let totalItemCount = 0;
+
+                const parsedOrderItems = productItems.map((item: any) => {
+                  const sku = item.product_retailer_id || "Item";
+                  const qty = Number(item.quantity) || 1;
+                  const price = parseFloat(String(item.item_price)) || 0;
+                  totalAmount += qty * price;
+                  totalItemCount += qty;
+                  if (item.currency) orderCurrency = item.currency;
+                  return {
+                    product_retailer_id: sku,
+                    productRetailerId: sku,
+                    quantity: qty,
+                    item_price: price,
+                    itemPrice: price,
+                    currency: item.currency || orderCurrency,
+                  };
+                });
+
+                const itemDescriptions = parsedOrderItems.map((item: any) => {
+                  const priceStr = item.item_price > 0 ? `${item.currency} ${item.item_price.toFixed(2)}` : "";
+                  return `• ${item.quantity}x ${item.product_retailer_id}${priceStr ? ` (${priceStr})` : ""}`;
+                });
+
+                const lines = [
+                  `🛒 WhatsApp Order (${totalItemCount} ${totalItemCount === 1 ? "item" : "items"}) - ${orderCurrency} ${totalAmount.toFixed(2)}`
+                ];
+                if (itemDescriptions.length > 0) {
+                  lines.push(...itemDescriptions);
+                }
+                if (orderText.trim()) {
+                  lines.push(`Note: ${orderText.trim()}`);
+                }
+                contentText = lines.join("\n");
+
+                customPayloadMetadata.order = {
+                  catalogId,
+                  customerNote: orderText,
+                  items: parsedOrderItems,
+                  itemCount: totalItemCount,
+                  totalAmount: totalAmount.toFixed(2),
+                  currency: orderCurrency,
+                };
+              } else if (msgType === "system") {
+                const systemObj = msg.system || {};
+                contentText = systemObj.body || `[System: ${systemObj.type || "Update"}]`;
+                customPayloadMetadata.system = systemObj;
+              } else if (msgType === "unsupported") {
+                const errList = Array.isArray(msg.errors) ? msg.errors : [];
+                const firstErr = errList[0];
+                const errDetail = firstErr?.message || firstErr?.title || "Message type not supported";
+                contentText = `⚠️ [Unsupported message: ${errDetail}]`;
+                if (errList.length > 0) {
+                  customPayloadMetadata.errors = errList;
+                }
+              } else {
+                contentText = `[${msgType} message]`;
+              }
+
+              // Capture message-level errors if present on any message
+              if (Array.isArray(msg.errors) && msg.errors.length > 0) {
+                customPayloadMetadata.errors = msg.errors;
+              }
+
+              // Capture encryption identity change notification if present
+              const identityObj = msg.identity || value.identity;
+              if (identityObj) {
+                customPayloadMetadata.identity = identityObj;
+              }
+
+              // =========================================================================
+              // TASK 1: Check whether inbound message is an opt-out keyword or not
+              // =========================================================================
+              let tenantUser: any = undefined;
+              try {
+                tenantUser = await getUserById(userId);
+              } catch (userErr) {
+                console.warn("[Webhook]: Could not fetch tenant user for opt-out check:", userErr);
+              }
+              const optOutKeywords = tenantUser?.optOutKeywords || DEFAULT_OPT_OUT_KEYWORDS;
+              const isOptOut = isOptOutKeyword(contentText, optOutKeywords);
+
+              if (isOptOut) {
+                WebhookLogger.logPipelineStep("OPT_OUT_DETECTED", metaMessageId, {
+                  sender: cleanSenderPhone,
+                  contentText,
+                });
+
+                // 1. Get or create conversation thread for audit and message history
+                const conversation = await getOrCreateConversation(
+                  userId,
+                  cleanSenderPhone,
+                  contentText
+                );
+
+                // 2. Persist the inbound opt-out message
+                const messageCreatedAt = msg.timestamp
+                  ? new Date(Number(msg.timestamp) * 1000)
+                  : new Date();
+
+                const savedInbound = await createMessage({
+                  conversationId: conversation.id,
+                  contactId: null,
+                  businessId: userId,
+                  direction: "inbound",
+                  messageType: msgType,
+                  content: contentText,
+                  metaMessageId: metaMessageId,
+                  whatsappMessageId: metaMessageId,
+                  status: "delivered",
+                  createdAt: messageCreatedAt,
+                  metadata: {
+                    ...customPayloadMetadata,
+                    isOptOut: true,
+                  },
+                });
+
+                await updateConversationLastMessage(
+                  conversation.id,
+                  contentText,
+                  true,
+                  msgType,
+                  metaMessageId
+                );
+
+                emitNewMessage(userId, conversation.id, savedInbound);
+
+                // 3. Process opt-out: sends professional message & deletes contact from DB
+                await handleInboundOptOut({
+                  userId,
+                  customerPhoneNumber: cleanSenderPhone,
+                  contentText,
+                  conversationId: conversation.id,
+                  metaMessageId,
+                  credential,
+                });
+
+                WebhookLogger.logPipelineStep("OPT_OUT_COMPLETED", metaMessageId, {
+                  conversationId: conversation.id,
+                  savedMessageId: savedInbound.id,
+                });
+
+                // Cease further processing & skip downstream flow routing
+                continue;
+              }
+
+              // Find or automatically create Contact
+              let contact = await getContactByUserAndPhone(userId, cleanSenderPhone);
+              const isNewContact = !contact;
+
+              if (!contact) {
+                // Unknown number: Show sender's profile name parsed from Meta webhook.
+                const nameToSave = profileName || null;
+                try {
+                  contact = await createContact({
+                    userId,
+                    name: nameToSave,
+                    phoneNumber: `+${cleanSenderPhone}`,
+                    category: "Inbound Lead",
+                  });
+                  if (contact) {
+                    emitContactCreated(userId, contact);
+                  }
+                } catch (contactErr) {
+                  console.warn("[Webhook]: Could not create contact (may already exist):", contactErr);
+                }
+              } else {
+                // Existing contact: preserve saved contact name, update legacy fallbacks
+                if (profileName && (!contact.name || contact.name === "WhatsApp User")) {
+                  const updated = await updateContact(userId, contact.id, { name: profileName });
+                  if (updated) {
+                    emitContactUpdated(userId, updated);
+                  }
+                  contact.name = profileName;
+                } else if (!profileName && contact.name === "WhatsApp User") {
+                  const updated = await updateContact(userId, contact.id, { name: null });
+                  if (updated) {
+                    emitContactUpdated(userId, updated);
+                  }
+                  contact.name = null;
+                }
+              }
+
+              WebhookLogger.logPipelineStep("CONTACT_RESOLVED", metaMessageId, {
+                contactId: contact?.id || null,
+                contactName: contact?.name || null,
+                isNew: isNewContact,
               });
 
-              const lines = [`🛒 WhatsApp Order${catalogId ? ` (Catalog: ${catalogId})` : ""}`];
-              if (itemDescriptions.length > 0) {
-                lines.push(...itemDescriptions);
-              }
-              if (orderText.trim()) {
-                lines.push(`Note: ${orderText.trim()}`);
-              }
-              contentText = lines.join("\n");
-
-              customPayloadMetadata.order = {
-                catalogId,
-                text: orderText,
-                items: productItems.map((item: any) => ({
-                  productRetailerId: item.product_retailer_id,
-                  quantity: item.quantity,
-                  itemPrice: item.item_price,
-                  currency: item.currency,
-                })),
-              };
-            } else if (msgType === "unsupported") {
-              const errList = Array.isArray(msg.errors) ? msg.errors : [];
-              const firstErr = errList[0];
-              const errDetail = firstErr?.message || firstErr?.title || "Message type not supported";
-              contentText = `⚠️ [Unsupported message: ${errDetail}]`;
-              if (errList.length > 0) {
-                customPayloadMetadata.errors = errList;
-              }
-            } else {
-              contentText = `[${msgType} message]`;
-            }
-
-            // Capture message-level errors if present on any message
-            if (Array.isArray(msg.errors) && msg.errors.length > 0) {
-              customPayloadMetadata.errors = msg.errors;
-            }
-
-            // Capture encryption identity change notification if present
-            const identityObj = msg.identity || value.identity;
-            if (identityObj) {
-              customPayloadMetadata.identity = identityObj;
-            }
-
-            // =========================================================================
-            // TASK 1: Check whether inbound message is an opt-out keyword or not
-            // =========================================================================
-            let tenantUser: any = undefined;
-            try {
-              tenantUser = await getUserById(userId);
-            } catch (userErr) {
-              console.warn("[Webhook]: Could not fetch tenant user for opt-out check:", userErr);
-            }
-            const optOutKeywords = tenantUser?.optOutKeywords || DEFAULT_OPT_OUT_KEYWORDS;
-            const isOptOut = isOptOutKeyword(contentText, optOutKeywords);
-
-            if (isOptOut) {
-              // 1. Get or create conversation thread for audit and message history
+              // Find or create Conversation thread
               const conversation = await getOrCreateConversation(
                 userId,
                 cleanSenderPhone,
                 contentText
               );
 
-              // 2. Persist the inbound opt-out message
+              WebhookLogger.logPipelineStep("CONVERSATION_RESOLVED", metaMessageId, {
+                conversationId: conversation.id,
+              });
+
+              // Process Click to WhatsApp (CTWA) Ad Referral if present
+              const referral = msg.referral;
+              if (referral) {
+                const inboundTimestampSec = Number(msg.timestamp) || Math.floor(Date.now() / 1000);
+                const freeWindowExpiresAt = new Date(inboundTimestampSec * 1000 + 72 * 60 * 60 * 1000);
+
+                await updateConversationReferral(conversation.id, {
+                  referralSourceId: referral.source_id || null,
+                  referralSourceType: referral.source_type || "ad",
+                  referralSourceUrl: referral.source_url || null,
+                  referralHeadline: referral.headline || null,
+                  referralBody: referral.body || null,
+                  referralMediaType: referral.media_type || null,
+                  referralImageUrl: referral.image_url || null,
+                  referralVideoUrl: referral.video_url || null,
+                  ctwaClid: referral.ctwa_clid || null,
+                  isFreeWindowActive: true,
+                  freeWindowExpiresAt,
+                });
+
+                publishRealtimeEvent("conversation:referral", userId, {
+                  conversationId: conversation.id,
+                  referralHeadline: referral.headline,
+                  referralImageUrl: referral.image_url,
+                  ctwaClid: referral.ctwa_clid,
+                  freeWindowExpiresAt: freeWindowExpiresAt.toISOString(),
+                }).catch(() => {});
+
+                WebhookLogger.logPipelineStep("CTWA_REFERRAL_RECORDED", metaMessageId, {
+                  conversationId: conversation.id,
+                  headline: referral.headline,
+                  ctwaClid: referral.ctwa_clid,
+                });
+              }
+
+              // If this is an inbound order, record in whatsapp_orders table
+              let createdOrder: any = null;
+              if (msgType === "order" && customPayloadMetadata.order) {
+                try {
+                  const orderData = customPayloadMetadata.order as any;
+                  createdOrder = await createWhatsAppOrder({
+                    userId,
+                    conversationId: conversation.id,
+                    contactId: contact?.id || null,
+                    wamid: metaMessageId,
+                    customerPhone: `+${cleanSenderPhone}`,
+                    customerName: contact?.name || profileName || null,
+                    catalogId: orderData.catalogId || "",
+                    items: orderData.items || [],
+                    itemCount: orderData.itemCount || 1,
+                    customerNote: orderData.customerNote || null,
+                    totalAmount: orderData.totalAmount || "0.00",
+                    currency: orderData.currency || "USD",
+                    status: "pending",
+                  });
+                  if (createdOrder) {
+                    orderData.orderId = createdOrder.id;
+                    orderData.status = createdOrder.status;
+
+                    WebhookLogger.logPipelineStep("ORDER_RECORDED", metaMessageId, {
+                      orderId: createdOrder.id,
+                      itemCount: orderData.itemCount,
+                      totalAmount: orderData.totalAmount,
+                      currency: orderData.currency,
+                    });
+                  }
+                } catch (orderErr) {
+                  console.warn("[Webhook]: Could not persist WhatsApp order record:", orderErr);
+                }
+              }
+
+              // Save incoming message in database with authoritative timestamp and metaMessageId
               const messageCreatedAt = msg.timestamp
                 ? new Date(Number(msg.timestamp) * 1000)
                 : new Date();
 
-              const savedInbound = await createMessage({
+              const savedMessage = await createMessage({
                 conversationId: conversation.id,
-                contactId: null,
+                contactId: contact?.id || null,
                 businessId: userId,
                 direction: "inbound",
                 messageType: msgType,
                 content: contentText,
+                mediaUrl: mediaUrl || null,
+                mediaMimeType: mediaMimeType || null,
                 metaMessageId: metaMessageId,
                 whatsappMessageId: metaMessageId,
+                metaMediaId: rawMediaId || null,
+                duration: audioDuration || null,
                 status: "delivered",
                 createdAt: messageCreatedAt,
                 metadata: {
                   ...customPayloadMetadata,
-                  isOptOut: true,
+                  referral: msg.referral || undefined,
+                  mediaId: rawMediaId || undefined,
+                  interactiveReply: interactiveReplyMetadata || undefined,
                 },
               });
 
-              await updateConversationLastMessage(
+              WebhookLogger.logPipelineStep("MESSAGE_PERSISTED", metaMessageId, {
+                dbMessageId: savedMessage.id,
+                conversationId: conversation.id,
+                type: msgType,
+              });
+
+              // Update conversation snippet and increment unread count
+              const updatedConversation = await updateConversationLastMessage(
                 conversation.id,
                 contentText,
                 true,
@@ -647,188 +991,121 @@ export async function POST(req: NextRequest) {
                 metaMessageId
               );
 
-              emitNewMessage(userId, conversation.id, savedInbound);
-
-              // 3. Process opt-out: sends professional message & deletes contact from DB
-              await handleInboundOptOut({
-                userId,
-                customerPhoneNumber: cleanSenderPhone,
-                contentText,
-                conversationId: conversation.id,
-                metaMessageId,
-                credential,
-              });
-
-              // Cease further processing & skip downstream flow routing
-              continue;
-            }
-
-            // Find or automatically create Contact
-            let contact = await getContactByUserAndPhone(userId, cleanSenderPhone);
-            const profileName =
-              contactsMap.get(cleanSenderPhone) ||
-              contactsMap.get(senderRawPhone) ||
-              contactsMap.get(`+${cleanSenderPhone}`);
-
-            if (!contact) {
-              const nameToSave = profileName || "WhatsApp User";
-              try {
-                contact = await createContact({
-                  userId,
-                  name: nameToSave,
-                  phoneNumber: `+${cleanSenderPhone}`,
-                  category: "Inbound Lead",
-                });
-                if (contact) {
-                  emitContactCreated(userId, contact);
-                }
-              } catch (contactErr) {
-                console.warn("[Webhook]: Could not create contact (may already exist):", contactErr);
-              }
-            } else {
-              if (profileName && (contact.name === "WhatsApp User" || !contact.name)) {
-                const updated = await updateContact(userId, contact.id, { name: profileName });
-                if (updated) {
-                  emitContactUpdated(userId, updated);
-                }
-                contact.name = profileName;
-              }
-            }
-
-            // Find or create Conversation thread
-            const conversation = await getOrCreateConversation(
-              userId,
-              cleanSenderPhone,
-              contentText
-            );
-
-            // Process Click to WhatsApp (CTWA) Ad Referral if present
-            const referral = msg.referral;
-            if (referral) {
-              const inboundTimestampSec = Number(msg.timestamp) || Math.floor(Date.now() / 1000);
-              const freeWindowExpiresAt = new Date(inboundTimestampSec * 1000 + 72 * 60 * 60 * 1000);
-
-              await updateConversationReferral(conversation.id, {
-                referralSourceId: referral.source_id || null,
-                referralSourceType: referral.source_type || "ad",
-                referralSourceUrl: referral.source_url || null,
-                referralHeadline: referral.headline || null,
-                referralBody: referral.body || null,
-                referralMediaType: referral.media_type || null,
-                referralImageUrl: referral.image_url || null,
-                referralVideoUrl: referral.video_url || null,
-                ctwaClid: referral.ctwa_clid || null,
-                isFreeWindowActive: true,
-                freeWindowExpiresAt,
-              });
-
-              publishRealtimeEvent("conversation:referral", userId, {
-                conversationId: conversation.id,
-                referralHeadline: referral.headline,
-                referralImageUrl: referral.image_url,
-                ctwaClid: referral.ctwa_clid,
-                freeWindowExpiresAt: freeWindowExpiresAt.toISOString(),
-              }).catch(() => {});
-            }
-
-            // Save incoming message in database with authoritative timestamp and metaMessageId
-            const messageCreatedAt = msg.timestamp
-              ? new Date(Number(msg.timestamp) * 1000)
-              : new Date();
-
-            const savedMessage = await createMessage({
-              conversationId: conversation.id,
-              contactId: contact?.id || null,
-              businessId: userId,
-              direction: "inbound",
-              messageType: msgType,
-              content: contentText,
-              mediaUrl: mediaUrl || null,
-              mediaMimeType: mediaMimeType || null,
-              metaMessageId: metaMessageId,
-              whatsappMessageId: metaMessageId,
-              metaMediaId: rawMediaId || null,
-              duration: audioDuration || null,
-              status: "delivered",
-              createdAt: messageCreatedAt,
-              metadata: {
-                ...customPayloadMetadata,
-                referral: msg.referral || undefined,
-                mediaId: rawMediaId || undefined,
-                interactiveReply: interactiveReplyMetadata || undefined,
-              },
-            });
-
-            // Update conversation snippet and increment unread count
-            const updatedConversation = await updateConversationLastMessage(
-              conversation.id,
-              contentText,
-              true,
-              msgType,
-              metaMessageId
-            );
-
-            // Emit real-time updates via Socket.IO & Redis Pub/Sub
-            emitNewMessage(userId, conversation.id, {
-              ...savedMessage,
-              contactName: contact?.name,
-            });
-
-            if (updatedConversation) {
-              emitConversationUpdated(userId, {
-                ...updatedConversation,
+              // Emit real-time updates via Socket.IO & Redis Pub/Sub
+              emitNewMessage(userId, conversation.id, {
+                ...savedMessage,
                 contactName: contact?.name,
               });
-            }
 
-            // Non-blocking asynchronous message routing:
-            // 0. Live Chat Operational Availability (Off-Hours & Welcome Greetings)
-            // 1. Active Flow Session Progression
-            // 2. Start Node Keyword Triggering
-            routeInboundCustomerMessage({
-              userId,
-              conversationId: conversation.id,
-              contactId: contact?.id || null,
-              customerPhoneNumber: cleanSenderPhone,
-              contentText,
-              interactiveReply: interactiveReplyMetadata,
-              referral: msg.referral || null,
-            }).catch((routingErr) => {
-              console.warn("[Webhook]: Inbound message routing error:", routingErr);
-            });
+              if (createdOrder) {
+                emitOrderReceived(userId, {
+                  ...createdOrder,
+                  conversationId: conversation.id,
+                });
+              }
 
-            // Non-blocking async media download in background
-            if (rawMediaId && credential.accessToken) {
-              downloadMetaMedia(rawMediaId, credential.accessToken)
-                .then(async (downloaded) => {
-                  if (downloaded) {
-                    const { db } = await import("@/lib/db");
-                    const { messages } = await import("@/lib/db/schema");
-                    const { eq } = await import("drizzle-orm");
+              if (updatedConversation) {
+                emitConversationUpdated(userId, {
+                  ...updatedConversation,
+                  contactName: contact?.name,
+                });
+              }
 
-                    await db
-                      .update(messages)
-                      .set({
+              WebhookLogger.logPipelineStep("REALTIME_EMITTED", metaMessageId, {
+                conversationId: conversation.id,
+              });
+
+              // Non-blocking asynchronous message routing:
+              // 0. Live Chat Operational Availability (Off-Hours & Welcome Greetings)
+              // 1. Active Flow Session Progression
+              // 2. Start Node Keyword Triggering
+              WebhookLogger.logRoutingWorker("DISPATCHED", metaMessageId, {
+                conversationId: conversation.id,
+                customerPhone: cleanSenderPhone,
+              });
+
+              routeInboundCustomerMessage({
+                userId,
+                conversationId: conversation.id,
+                contactId: contact?.id || null,
+                customerPhoneNumber: cleanSenderPhone,
+                contentText,
+                interactiveReply: interactiveReplyMetadata,
+                referral: msg.referral || null,
+              })
+                .then((outcome) => {
+                  WebhookLogger.logRoutingWorker("SUCCESS", metaMessageId, {
+                    conversationId: conversation.id,
+                    customerPhone: cleanSenderPhone,
+                    outcome,
+                  });
+                })
+                .catch((routingErr) => {
+                  WebhookLogger.logRoutingWorker("FAILED", metaMessageId, {
+                    conversationId: conversation.id,
+                    customerPhone: cleanSenderPhone,
+                    error: routingErr,
+                  });
+                });
+
+              // Non-blocking async media download in background
+              if (rawMediaId && credential.accessToken) {
+                WebhookLogger.logMediaWorker("START", rawMediaId, {
+                  wamid: metaMessageId,
+                  mimeType: mediaMimeType,
+                });
+
+                downloadMetaMedia(rawMediaId, credential.accessToken)
+                  .then(async (downloaded) => {
+                    if (downloaded) {
+                      const { db } = await import("@/lib/db");
+                      const { messages } = await import("@/lib/db/schema");
+                      const { eq } = await import("drizzle-orm");
+
+                      await db
+                        .update(messages)
+                        .set({
+                          mediaUrl: downloaded.url,
+                          mediaMimeType: downloaded.mimeType,
+                          updatedAt: new Date(),
+                        })
+                        .where(eq(messages.id, savedMessage.id));
+
+                      emitNewMessage(userId, conversation.id, {
+                        ...savedMessage,
                         mediaUrl: downloaded.url,
                         mediaMimeType: downloaded.mimeType,
-                        updatedAt: new Date(),
-                      })
-                      .where(eq(messages.id, savedMessage.id));
+                        contactName: contact?.name,
+                      });
 
-                    emitNewMessage(userId, conversation.id, {
-                      ...savedMessage,
-                      mediaUrl: downloaded.url,
-                      mediaMimeType: downloaded.mimeType,
-                      contactName: contact?.name,
+                      WebhookLogger.logMediaWorker("SUCCESS", rawMediaId, {
+                        wamid: metaMessageId,
+                        url: downloaded.url,
+                        mimeType: downloaded.mimeType,
+                      });
+                    }
+                  })
+                  .catch((err) => {
+                    WebhookLogger.logMediaWorker("FAILED", rawMediaId, {
+                      wamid: metaMessageId,
+                      error: err,
                     });
-                  }
-                })
-                .catch((err) => {
-                  console.warn(`[Webhook]: Failed downloading media ID ${rawMediaId}:`, err);
-                });
+                  });
+              }
+            } catch (msgErr) {
+              WebhookLogger.logPipelineError(
+                "INBOUND_MESSAGE_PROCESSING",
+                {
+                  wamid: metaMessageId,
+                  from: cleanSenderPhone || senderRawPhone,
+                  type: msgType,
+                  userId,
+                  phoneNumberId,
+                  wabaId,
+                },
+                msgErr
+              );
             }
-          } catch (msgErr) {
-            console.error(`[Webhook]: Error processing inbound message ${msg?.id}:`, msgErr);
           }
         }
       }
@@ -856,9 +1133,20 @@ export async function POST(req: NextRequest) {
               console.error(`[Webhook Delivery Failure]: Code ${errorCode} - "${errorMessage}"`);
             }
 
+            WebhookLogger.logStatusReceipt(metaMessageId, {
+              status: newStatus,
+              recipientId: statusObj.recipient_id,
+              recipientUserId: statusObj.recipient_user_id,
+              errorCode,
+              errorMessage,
+              pricingCategory: statusObj.pricing?.category,
+              conversationOrigin: statusObj.conversation?.origin?.type,
+            });
+
             const statusMetadata: Record<string, unknown> = {
               statusTimestamp: statusObj.timestamp,
               recipientId: statusObj.recipient_id,
+              recipientUserId: statusObj.recipient_user_id,
               bizOpaqueCallbackData: statusObj.biz_opaque_callback_data,
             };
 
@@ -936,7 +1224,7 @@ export async function POST(req: NextRequest) {
 
     return NextResponse.json({ success: true, received: true }, { status: 200 });
   } catch (err: unknown) {
-    console.error("[Webhook Error]:", err);
+    WebhookLogger.logPipelineError("TOP_LEVEL_POST_HANDLER", {}, err);
     // Meta requires HTTP 200 OK or it retries exponentially and disables the webhook
     return NextResponse.json(
       { success: false, error: "Internal processing error" },

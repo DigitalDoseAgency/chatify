@@ -13,16 +13,18 @@ import {
   IconMessageSquare,
   getInitials,
 } from "@/components/admin/AdminShell";
+import { DeleteUserModal, type DeleteUserTarget } from "@/components/admin/DeleteUserModal";
 
 export default function UserManagementPage() {
   const router = useRouter();
-  const { usersList, metrics, showToast } = useAdmin();
+  const { user, usersList, metrics, showToast, deleteUser } = useAdmin();
 
   // Search & Filter state
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedRole, setSelectedRole] = useState<string>("all");
   const [selectedStatus, setSelectedStatus] = useState<string>("all");
   const [selectedWhatsAppStatus, setSelectedWhatsAppStatus] = useState<string>("all");
+  const [userToDelete, setUserToDelete] = useState<DeleteUserTarget | null>(null);
 
   // Filtered Users List
   const filteredUsers = useMemo(() => {
@@ -391,13 +393,32 @@ export default function UserManagementPage() {
 
                     {/* Actions */}
                     <td className="px-4 py-3 text-right whitespace-nowrap">
-                      <Link
-                        href={`/admin/users/${u.id}`}
-                        onClick={(e) => e.stopPropagation()}
-                        className="px-2.5 py-1 rounded-md border border-slate-200/80 bg-white hover:bg-slate-50 text-slate-700 font-medium text-xs transition cursor-pointer shadow-2xs inline-flex items-center"
-                      >
-                        View Details
-                      </Link>
+                      <div className="inline-flex items-center gap-1.5 justify-end">
+                        <Link
+                          href={`/admin/users/${u.id}`}
+                          onClick={(e) => e.stopPropagation()}
+                          className="px-2.5 py-1 rounded-md border border-slate-200/80 bg-white hover:bg-slate-50 text-slate-700 font-medium text-xs transition cursor-pointer shadow-2xs inline-flex items-center"
+                        >
+                          View Details
+                        </Link>
+                        {user.id !== u.id && (
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setUserToDelete(u);
+                            }}
+                            className="p-1.5 rounded-md border border-slate-200/80 bg-white hover:bg-red-50 hover:border-red-200 hover:text-red-600 text-slate-400 font-medium text-xs transition cursor-pointer shadow-2xs inline-flex items-center"
+                            title="Delete user and all associated data"
+                          >
+                            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="w-3.5 h-3.5">
+                              <path d="M3 6h18" />
+                              <path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6" />
+                              <path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2" />
+                            </svg>
+                          </button>
+                        )}
+                      </div>
                     </td>
                   </tr>
                 ))
@@ -406,6 +427,14 @@ export default function UserManagementPage() {
           </table>
         </div>
       </div>
+
+      {/* Delete User Confirmation Modal */}
+      <DeleteUserModal
+        isOpen={Boolean(userToDelete)}
+        onClose={() => setUserToDelete(null)}
+        user={userToDelete}
+        onConfirm={deleteUser}
+      />
     </div>
   );
 }

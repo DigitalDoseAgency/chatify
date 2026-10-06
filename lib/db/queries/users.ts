@@ -245,11 +245,153 @@ export async function updateUser(
 }
 
 /**
- * Delete a user by ID
+ * Delete a user and cascade delete all associated data across all child tables
+ * within an atomic database transaction.
+ */
+export async function deleteUserWithCascade(id: string): Promise<boolean> {
+  return await db.transaction(async (tx) => {
+    // 1. Delete ticket messages for tickets owned by user or sent by user
+    await tx.execute(sql`
+      DELETE FROM "ticket_messages" 
+      WHERE "sender_id" = ${id}::uuid 
+         OR "ticket_id" IN (SELECT "id" FROM "tickets" WHERE "user_id" = ${id}::uuid);
+    `);
+
+    // 2. Unassign user from any tickets assigned to them
+    await tx.execute(sql`
+      UPDATE "tickets" 
+      SET "assigned_to" = NULL 
+      WHERE "assigned_to" = ${id}::uuid;
+    `);
+
+    // 3. Delete tickets owned by user
+    await tx.execute(sql`
+      DELETE FROM "tickets" 
+      WHERE "user_id" = ${id}::uuid;
+    `);
+
+    // 4. Delete WhatsApp orders
+    await tx.execute(sql`
+      DELETE FROM "whatsapp_orders" 
+      WHERE "user_id" = ${id}::uuid;
+    `);
+
+    // 5. Delete catalog products
+    await tx.execute(sql`
+      DELETE FROM "catalog_products" 
+      WHERE "user_id" = ${id}::uuid 
+         OR "catalog_id" IN (SELECT "id" FROM "catalogs" WHERE "user_id" = ${id}::uuid);
+    `);
+
+    // 6. Delete catalogs
+    await tx.execute(sql`
+      DELETE FROM "catalogs" 
+      WHERE "user_id" = ${id}::uuid;
+    `);
+
+    // 7. Delete flow sessions
+    await tx.execute(sql`
+      DELETE FROM "flow_sessions" 
+      WHERE "user_id" = ${id}::uuid;
+    `);
+
+    // 8. Delete flow nodes and flow edges
+    await tx.execute(sql`
+      DELETE FROM "flow_edges" 
+      WHERE "flow_id" IN (SELECT "id" FROM "flows" WHERE "user_id" = ${id}::uuid);
+    `);
+    await tx.execute(sql`
+      DELETE FROM "flow_nodes" 
+      WHERE "flow_id" IN (SELECT "id" FROM "flows" WHERE "user_id" = ${id}::uuid);
+    `);
+
+    // 9. Delete flows
+    await tx.execute(sql`
+      DELETE FROM "flows" 
+      WHERE "user_id" = ${id}::uuid;
+    `);
+
+    // 10. Delete campaign messages and campaign flows
+    await tx.execute(sql`
+      DELETE FROM "campaign_messages" 
+      WHERE "campaign_id" IN (SELECT "id" FROM "campaigns" WHERE "user_id" = ${id}::uuid);
+    `);
+    await tx.execute(sql`
+      DELETE FROM "campaign_flows" 
+      WHERE "campaign_id" IN (SELECT "id" FROM "campaigns" WHERE "user_id" = ${id}::uuid);
+    `);
+
+    // 11. Delete campaigns
+    await tx.execute(sql`
+      DELETE FROM "campaigns" 
+      WHERE "user_id" = ${id}::uuid;
+    `);
+
+    // 12. Delete live chat messages
+    await tx.execute(sql`
+      DELETE FROM "messages" 
+      WHERE "business_id" = ${id}::uuid;
+    `);
+
+    // 13. Delete conversations
+    await tx.execute(sql`
+      DELETE FROM "conversations" 
+      WHERE "user_id" = ${id}::uuid;
+    `);
+
+    // 14. Delete contacts
+    await tx.execute(sql`
+      DELETE FROM "contacts" 
+      WHERE "user_id" = ${id}::uuid;
+    `);
+
+    // 15. Delete media assets
+    await tx.execute(sql`
+      DELETE FROM "medias" 
+      WHERE "user_id" = ${id}::uuid;
+    `);
+
+    // 16. Delete Meta Ads records
+    await tx.execute(sql`
+      DELETE FROM "meta_ads" 
+      WHERE "user_id" = ${id}::uuid;
+    `);
+
+    // 17. Delete live chat settings
+    await tx.execute(sql`
+      DELETE FROM "live_chat_settings" 
+      WHERE "user_id" = ${id}::uuid;
+    `);
+
+    // 18. Delete business settings
+    await tx.execute(sql`
+      DELETE FROM "business_settings" 
+      WHERE "user_id" = ${id}::uuid;
+    `);
+
+    // 19. Delete business credentials
+    await tx.execute(sql`
+      DELETE FROM "business_credentials" 
+      WHERE "user_id" = ${id}::uuid;
+    `);
+
+    // 20. Delete agents
+    await tx.execute(sql`
+      DELETE FROM "agents" 
+      WHERE "user_id" = ${id}::uuid;
+    `);
+
+    // 21. Delete the user record
+    const deleted = await tx.delete(users).where(eq(users.id, id)).returning();
+    return deleted.length > 0;
+  });
+}
+
+/**
+ * Delete a user by ID (delegates to deleteUserWithCascade)
  */
 export async function deleteUser(id: string): Promise<boolean> {
-  const deleted = await db.delete(users).where(eq(users.id, id)).returning();
-  return deleted.length > 0;
+  return deleteUserWithCascade(id);
 }
 
 // Aliases for profile queries

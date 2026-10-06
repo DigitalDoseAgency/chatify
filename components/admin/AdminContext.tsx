@@ -29,6 +29,7 @@ interface AdminContextValue {
   showToast: (text: string, type?: "success" | "error") => void;
   copiedField: string | null;
   handleCopy: (text: string, label: string) => void;
+  deleteUser: (userId: string) => Promise<boolean>;
 }
 
 const AdminContext = createContext<AdminContextValue | null>(null);
@@ -88,6 +89,25 @@ export function AdminProvider({
     }
   };
 
+  const deleteUser = async (userId: string): Promise<boolean> => {
+    try {
+      const res = await fetch(`/api/admin/users/${userId}`, {
+        method: "DELETE",
+      });
+      const json = await res.json();
+      if (!res.ok || !json.success) {
+        throw new Error(json.error || "Failed to delete user account.");
+      }
+      setUsersList((prev) => prev.filter((u) => u.id !== userId));
+      showToast(json.message || "User account and all associated data deleted successfully.");
+      return true;
+    } catch (err: any) {
+      console.error("[Admin deleteUser] Error:", err);
+      showToast(err.message || "Failed to delete user account.", "error");
+      return false;
+    }
+  };
+
   const metrics: AdminMetrics = useMemo(() => {
     const total = usersList.length;
     const active = usersList.filter((u) => u.status === "active").length;
@@ -125,6 +145,7 @@ export function AdminProvider({
         showToast,
         copiedField,
         handleCopy,
+        deleteUser,
       }}
     >
       {children}

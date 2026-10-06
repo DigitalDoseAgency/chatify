@@ -11,6 +11,7 @@
     "db:migrate": "drizzle-kit migrate",
     "db:migrate-plans": "tsx scripts/migrate-plans.ts",
     "db:migrate-live-chat": "tsx scripts/migrate-live-chat.ts",
+    "db:migrate-catalog": "tsx scripts/migrate-catalog.ts",
     "db:push": "drizzle-kit push",
     "db:studio": "drizzle-kit studio",
     "worker": "tsx scripts/worker.ts"

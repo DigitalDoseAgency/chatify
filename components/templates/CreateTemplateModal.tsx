@@ -96,6 +96,29 @@ const TEMPLATE_PRESETS: Array<{
     ],
   },
   {
+    id: "catalog_showcase",
+    title: "Catalog Product Showcase",
+    category: "MARKETING",
+    iconType: "discount",
+    description: "Invite customers to browse your full WhatsApp catalog storefront with a native View catalog button.",
+    name: "catalog_showcase_v1",
+    language: "en_US",
+    hasHeader: true,
+    headerFormat: "TEXT",
+    headerText: "Seasonal Collection",
+    headerSample: "",
+    bodyText:
+      "Hello {{1}}!\n\nOur new seasonal collection is now available! Browse our complete catalog directly inside WhatsApp to find your favorites.",
+    bodySamples: ["Valued Customer"],
+    footerText: "Tap below to view all items and order.",
+    buttons: [
+      {
+        type: "CATALOG",
+        text: "View catalog",
+      },
+    ],
+  },
+  {
     id: "appointment_reminder",
     title: "Appointment Reminder",
     category: "UTILITY",
@@ -201,7 +224,7 @@ export default function CreateTemplateModal({
   // Buttons State
   const [buttons, setButtons] = useState<
     Array<{
-      type: "QUICK_REPLY" | "URL" | "PHONE_NUMBER" | "COPY_CODE" | "FLOW";
+      type: "QUICK_REPLY" | "URL" | "PHONE_NUMBER" | "COPY_CODE" | "FLOW" | "CATALOG";
       text: string;
       url?: string;
       phone_number?: string;
@@ -323,11 +346,20 @@ export default function CreateTemplateModal({
 
   // Add a button
   const addButton = (
-    type: "QUICK_REPLY" | "URL" | "PHONE_NUMBER" | "COPY_CODE" | "FLOW"
+    type: "QUICK_REPLY" | "URL" | "PHONE_NUMBER" | "COPY_CODE" | "FLOW" | "CATALOG"
   ) => {
     if (buttons.length >= 5) {
       setFormError("Meta supports a maximum of 5 buttons per template.");
       return;
+    }
+    if (type === "CATALOG") {
+      if (buttons.some((b) => b.type === "CATALOG")) {
+        setFormError("Meta allows a maximum of 1 CATALOG button per template.");
+        return;
+      }
+      if (category !== "MARKETING") {
+        setCategory("MARKETING");
+      }
     }
     const defaultLabels: Record<string, string> = {
       QUICK_REPLY: "Quick Reply",
@@ -335,6 +367,7 @@ export default function CreateTemplateModal({
       PHONE_NUMBER: "Call Us",
       COPY_CODE: "Copy Code",
       FLOW: "Open Flow",
+      CATALOG: "View catalog",
     };
     setButtons((prev) => [
       ...prev,
@@ -1254,6 +1287,14 @@ export default function CreateTemplateModal({
                   >
                     <span>+ Copy Code</span>
                   </button>
+                  <button
+                    type="button"
+                    onClick={() => addButton("CATALOG")}
+                    disabled={buttons.length >= 5 || buttons.some((b) => b.type === "CATALOG")}
+                    className="px-2.5 py-1 text-[11px] font-semibold rounded-lg border border-emerald-200 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 transition-colors cursor-pointer disabled:opacity-50 inline-flex items-center gap-1"
+                  >
+                    <span>+ Catalog</span>
+                  </button>
                 </div>
               </div>
 
@@ -1288,21 +1329,33 @@ export default function CreateTemplateModal({
                       </div>
 
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                        <div>
-                          <label className="text-[10px] font-bold text-slate-500 block mb-1">
-                            Button Label (max 25 chars)
-                          </label>
-                          <input
-                            type="text"
-                            maxLength={25}
-                            value={btn.text}
-                            onChange={(e) =>
-                              updateButton(idx, "text", e.target.value)
-                            }
-                            placeholder="e.g. Visit Website"
-                            className="w-full px-2.5 py-1.5 text-xs rounded-lg border border-slate-200 bg-white focus:outline-none focus:ring-1 focus:ring-emerald-500"
-                          />
-                        </div>
+                        {btn.type !== "CATALOG" ? (
+                          <div>
+                            <label className="text-[10px] font-bold text-slate-500 block mb-1">
+                              Button Label (max 25 chars)
+                            </label>
+                            <input
+                              type="text"
+                              maxLength={25}
+                              value={btn.text}
+                              onChange={(e) =>
+                                updateButton(idx, "text", e.target.value)
+                              }
+                              placeholder="e.g. Visit Website"
+                              className="w-full px-2.5 py-1.5 text-xs rounded-lg border border-slate-200 bg-white focus:outline-none focus:ring-1 focus:ring-emerald-500"
+                            />
+                          </div>
+                        ) : (
+                          <div className="sm:col-span-2 p-2.5 bg-emerald-50/70 border border-emerald-200/80 rounded-lg text-xs text-emerald-900 space-y-1">
+                            <div className="font-semibold flex items-center gap-1">
+                              <span>Fixed Button Action:</span>
+                              <span className="font-mono bg-white px-1.5 py-0.5 rounded border border-emerald-200">View catalog</span>
+                            </div>
+                            <p className="text-[11px] text-emerald-700">
+                              Meta automatically localizes this button on the customer&apos;s device to open your active connected catalog storefront.
+                            </p>
+                          </div>
+                        )}
 
                         {btn.type === "URL" && (
                           <div>
@@ -1589,6 +1642,11 @@ export default function CreateTemplateModal({
                               {btn.type === "FLOW" && (
                                 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" className="w-3.5 h-3.5 text-[#008069]">
                                   <path fillRule="evenodd" d="M2 4.75A.75.75 0 0 1 2.75 4h14.5a.75.75 0 0 1 0 1.5H2.75A.75.75 0 0 1 2 4.75ZM2 10a.75.75 0 0 1 .75-.75h14.5a.75.75 0 0 1 0 1.5H2.75A.75.75 0 0 1 2 10Zm0 5.25a.75.75 0 0 1 .75-.75h14.5a.75.75 0 0 1 0 1.5H2.75a.75.75 0 0 1-.75-.75Z" clipRule="evenodd" />
+                                </svg>
+                              )}
+                              {btn.type === "CATALOG" && (
+                                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" className="w-3.5 h-3.5 text-[#008069]">
+                                  <path fillRule="evenodd" d="M6 3.75A2.75 2.75 0 0 1 8.75 1h2.5A2.75 2.75 0 0 1 14 3.75v1.5h2.25c.966 0 1.75.784 1.75 1.75v9.5A2.75 2.75 0 0 1 15.25 19H4.75A2.75 2.75 0 0 1 2 16.25v-9.5C2 5.784 2.784 5 3.75 5H6v-1.5Zm1.5 1.5h5v-1.5a1.25 1.25 0 0 0-1.25-1.25h-2.5A1.25 1.25 0 0 0 7.5 3.75v1.5Z" clipRule="evenodd" />
                                 </svg>
                               )}
                               <span>{btn.text}</span>

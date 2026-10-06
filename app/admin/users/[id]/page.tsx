@@ -21,6 +21,7 @@ import {
 } from "@/components/admin/AdminShell";
 import type { AdminUserCampaign } from "@/lib/db/queries/campaigns";
 import { formatMessagingTier } from "@/lib/meta/constants";
+import { DeleteUserModal } from "@/components/admin/DeleteUserModal";
 
 /* ========================================================================= */
 /* SVG Icons for User Details Page                                           */
@@ -68,8 +69,9 @@ export default function UserDetailPage() {
   const router = useRouter();
   const userId = params?.id as string;
 
-  const { usersList, handleCopy, copiedField, showToast } = useAdmin();
+  const { user, usersList, handleCopy, copiedField, showToast, deleteUser } = useAdmin();
   const [showRawJson, setShowRawJson] = useState(false);
+  const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
 
   // Campaign state and metrics
   const [campaigns, setCampaigns] = useState<AdminUserCampaign[]>([]);
@@ -226,6 +228,21 @@ export default function UserDetailPage() {
             <IconCopy className="w-3.5 h-3.5 text-slate-500" />
             <span>Copy JSON Record</span>
           </button>
+
+          {user.id !== targetUser.id && (
+            <button
+              type="button"
+              onClick={() => setIsDeleteModalOpen(true)}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-red-200 bg-red-50 hover:bg-red-100 text-xs font-semibold text-red-700 transition cursor-pointer shadow-2xs"
+            >
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="w-3.5 h-3.5">
+                <path d="M3 6h18" />
+                <path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6" />
+                <path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2" />
+              </svg>
+              <span>Delete User</span>
+            </button>
+          )}
         </div>
       </div>
 
@@ -1083,6 +1100,41 @@ export default function UserDetailPage() {
         )}
       </div>
 
+      {/* Danger Zone: Permanent Cascade Deletion */}
+      {user.id !== targetUser.id && (
+        <div className="p-6 rounded-xl bg-red-50/40 border border-red-200/80 shadow-xs space-y-4">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div className="space-y-1">
+              <h3 className="text-sm font-bold text-red-900 flex items-center gap-2">
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="w-4 h-4 text-red-600">
+                  <path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z" />
+                  <line x1="12" y1="9" x2="12" y2="13" />
+                  <line x1="12" y1="17" x2="12.01" y2="17" />
+                </svg>
+                <span>Danger Zone: Permanent Account Deletion</span>
+              </h3>
+              <p className="text-xs text-red-700/90 leading-relaxed max-w-2xl">
+                Permanently remove this user account and cascade delete all associated tenant data:
+                WhatsApp Business connections, customer contacts, broadcast campaigns, messages, chatbot flows,
+                catalogs, products, and orders. This action cannot be reversed.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setIsDeleteModalOpen(true)}
+              className="px-4 py-2 rounded-lg bg-red-600 hover:bg-red-700 text-white font-semibold text-xs transition cursor-pointer shadow-sm shrink-0 inline-flex items-center gap-1.5 self-start sm:self-center"
+            >
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="w-4 h-4">
+                <path d="M3 6h18" />
+                <path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6" />
+                <path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2" />
+              </svg>
+              <span>Delete User with Cascade</span>
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* ========================================================================= */}
       {/* CAMPAIGN DEEP INSPECTOR MODAL / SLIDE-OVER                                */}
       {/* ========================================================================= */}
@@ -1432,6 +1484,20 @@ export default function UserDetailPage() {
           </div>
         </div>
       )}
+
+      {/* Delete User Confirmation Modal */}
+      <DeleteUserModal
+        isOpen={isDeleteModalOpen}
+        onClose={() => setIsDeleteModalOpen(false)}
+        user={targetUser}
+        onConfirm={async (id: string) => {
+          const success = await deleteUser(id);
+          if (success) {
+            router.push("/admin/users");
+          }
+          return success;
+        }}
+      />
     </div>
   );
 }

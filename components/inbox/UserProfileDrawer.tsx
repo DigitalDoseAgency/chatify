@@ -276,21 +276,22 @@ export const UserProfileDrawer: React.FC<UserProfileDrawerProps> = ({
 
           {/* Name & Phone */}
           <h2 className="text-base font-bold text-slate-900 leading-tight">
-            {hasContactName ? contactName : "Unsaved Contact"}
+            {hasContactName ? contactName : formattedPhone}
           </h2>
           <div className="flex items-center gap-1.5 mt-1 font-mono text-xs text-slate-500">
-            <span>{formattedPhone}</span>
+            {hasContactName && <span>{formattedPhone}</span>}
             <button
               type="button"
               onClick={handleCopyPhone}
               title={copiedPhone ? "Copied!" : "Copy phone number"}
-              className="p-1 hover:text-slate-800 transition-colors cursor-pointer"
+              className="p-1 hover:text-slate-800 transition-colors cursor-pointer inline-flex items-center gap-1"
             >
               {copiedPhone ? (
                 <CheckIcon className="w-3.5 h-3.5 text-emerald-600" />
               ) : (
                 <DocumentDuplicateIcon className="w-3.5 h-3.5" />
               )}
+              {!hasContactName && <span className="font-sans text-[11px] text-slate-500">Copy</span>}
             </button>
           </div>
 

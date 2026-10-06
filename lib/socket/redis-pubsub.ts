@@ -15,7 +15,9 @@ export type RealtimeEventType =
   | "contact:created"
   | "contact:updated"
   | "contact:deleted"
-  | "campaign:status";
+  | "campaign:status"
+  | "order:received"
+  | "order:updated";
 
 export interface RealtimeEventPayload {
   type: RealtimeEventType;

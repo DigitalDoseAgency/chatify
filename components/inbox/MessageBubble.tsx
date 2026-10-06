@@ -3,7 +3,7 @@
 import React from "react";
 import { MessageItemData } from "./types";
 import { VoiceMessagePlayer } from "./VoiceMessagePlayer";
-import { DocumentTextIcon, LightningIcon } from "./icons";
+import { DocumentTextIcon, LightningIcon, ShoppingBagIcon } from "./icons";
 
 interface MessageBubbleProps {
   message: MessageItemData;
@@ -43,8 +43,40 @@ export const MessageBubble: React.FC<MessageBubbleProps> = ({ message, onRetry }
   const isRead = message.status === "read";
   const isTemplate = message.messageType === "template";
 
+  const interactiveType =
+    (message.metadata?.interactiveType as string) ||
+    ((message.metadata?.interactive as any)?.type as string) ||
+    "";
+  const isProductInteractive =
+    interactiveType === "product" ||
+    interactiveType === "product_list" ||
+    interactiveType === "catalog_message";
+
+  const isOrder = message.messageType === "order" || Boolean(message.metadata?.order);
+  const isLocation = message.messageType === "location" || Boolean(message.metadata?.location);
+  const isContacts = message.messageType === "contacts" || Boolean(message.metadata?.contacts);
+  const isSystem = message.messageType === "system";
+
+  if (isSystem) {
+    return (
+      <div className="flex justify-center my-2 w-full">
+        <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-slate-100 border border-slate-200 text-slate-600 text-xs shadow-2xs">
+          <span>⚙️</span>
+          <span>{message.content}</span>
+        </div>
+      </div>
+    );
+  }
+
   const hasMedia = Boolean(message.mediaUrl);
-  const showTextContent = Boolean(message.content && !isMediaPlaceholder(message.content, hasMedia));
+  const showTextContent = Boolean(
+    message.content &&
+    !isMediaPlaceholder(message.content, hasMedia) &&
+    !isProductInteractive &&
+    !isOrder &&
+    !isLocation &&
+    !isContacts
+  );
 
   return (
     <div
@@ -176,8 +208,16 @@ export const MessageBubble: React.FC<MessageBubbleProps> = ({ message, onRetry }
 
         {/* Media Attachment if available */}
         {message.mediaUrl && (
-          <div className="rounded-xl overflow-hidden mb-1 border border-slate-200/60 bg-slate-100">
-            {message.mediaMimeType?.startsWith("image/") ? (
+          <div className={`overflow-hidden mb-1 ${message.messageType === "sticker" ? "bg-transparent p-1" : "rounded-xl border border-slate-200/60 bg-slate-100"}`}>
+            {message.messageType === "sticker" ? (
+              <div className="flex justify-center p-1">
+                <img
+                  src={message.mediaUrl}
+                  alt="Sticker"
+                  className="max-h-36 max-w-36 object-contain"
+                />
+              </div>
+            ) : message.mediaMimeType?.startsWith("image/") ? (
               <a href={message.mediaUrl} target="_blank" rel="noreferrer" className="block group">
                 <img
                   src={message.mediaUrl}
@@ -224,6 +264,327 @@ export const MessageBubble: React.FC<MessageBubbleProps> = ({ message, onRetry }
             )}
           </div>
         )}
+
+        {/* Interactive Product / Catalog Message Display */}
+        {isProductInteractive && (() => {
+          const meta = message.metadata || {};
+          const interactive = (meta.interactive as any) || {};
+          const action = interactive.action || {};
+
+          if (interactiveType === "product") {
+            const retailerId = action.product_retailer_id;
+            const bodyText = interactive.body?.text;
+            const footerText = interactive.footer?.text;
+            return (
+              <div className="space-y-2 mb-1 min-w-[220px]">
+                <div
+                  className={`inline-flex items-center gap-1.5 text-[10px] font-semibold px-2 py-0.5 rounded-full ${
+                    isOutbound ? "bg-emerald-200/60 text-emerald-900" : "bg-emerald-100 text-emerald-800"
+                  }`}
+                >
+                  <ShoppingBagIcon className="w-3 h-3 shrink-0" />
+                  <span>Product Card</span>
+                </div>
+                {bodyText && <div className="text-sm font-normal text-slate-900">{bodyText}</div>}
+                <div className="bg-white/90 rounded-xl border border-slate-200 p-3 shadow-2xs space-y-2">
+                  <div className="flex items-center gap-2.5">
+                    <div className="w-10 h-10 rounded-lg bg-emerald-50 text-emerald-700 flex items-center justify-center shrink-0 border border-emerald-100">
+                      <ShoppingBagIcon className="w-5 h-5" />
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <div className="text-xs font-bold text-slate-900 truncate">
+                        Product: {retailerId}
+                      </div>
+                      <div className="text-[10px] text-slate-500 truncate">
+                        Catalog: {action.catalog_id || (meta.catalogId as string)}
+                      </div>
+                    </div>
+                  </div>
+                  <div className="w-full py-1.5 bg-slate-100 hover:bg-slate-200 rounded-lg text-center text-xs font-semibold text-emerald-800 flex items-center justify-center gap-1.5 transition-colors">
+                    <ShoppingBagIcon className="w-3.5 h-3.5 text-emerald-700" />
+                    <span>View item</span>
+                  </div>
+                </div>
+                {footerText && <div className="text-[11px] text-slate-500 italic">{footerText}</div>}
+              </div>
+            );
+          }
+
+          if (interactiveType === "product_list") {
+            const headerText = interactive.header?.text;
+            const bodyText = interactive.body?.text;
+            const footerText = interactive.footer?.text;
+            const sections: Array<{ title: string; product_items: Array<{ product_retailer_id: string }> }> = action.sections || [];
+            const totalItems = sections.reduce((acc, s) => acc + (s.product_items?.length || 0), 0);
+
+            return (
+              <div className="space-y-2 mb-1 min-w-[220px]">
+                <div
+                  className={`inline-flex items-center gap-1.5 text-[10px] font-semibold px-2 py-0.5 rounded-full ${
+                    isOutbound ? "bg-emerald-200/60 text-emerald-900" : "bg-emerald-100 text-emerald-800"
+                  }`}
+                >
+                  <ShoppingBagIcon className="w-3 h-3 shrink-0" />
+                  <span>Product List ({totalItems} items)</span>
+                </div>
+                {headerText && <div className="text-xs font-bold text-slate-900">{headerText}</div>}
+                {bodyText && <div className="text-sm font-normal text-slate-900">{bodyText}</div>}
+                <div className="bg-white/90 rounded-xl border border-slate-200 p-2.5 shadow-2xs space-y-2">
+                  {sections.map((sec, idx) => (
+                    <div key={idx} className="space-y-1">
+                      <div className="text-[11px] font-bold text-slate-700 uppercase tracking-wide">
+                        {sec.title}
+                      </div>
+                      <div className="flex flex-wrap gap-1">
+                        {sec.product_items?.map((item, i) => (
+                          <span key={i} className="text-[10px] font-medium bg-slate-100 text-slate-700 px-2 py-0.5 rounded-md border border-slate-200">
+                            {item.product_retailer_id}
+                          </span>
+                        ))}
+                      </div>
+                    </div>
+                  ))}
+                  <div className="w-full py-1.5 bg-slate-100 hover:bg-slate-200 rounded-lg text-center text-xs font-semibold text-emerald-800 flex items-center justify-center gap-1.5 transition-colors">
+                    <ShoppingBagIcon className="w-3.5 h-3.5 text-emerald-700" />
+                    <span>View items ({totalItems})</span>
+                  </div>
+                </div>
+                {footerText && <div className="text-[11px] text-slate-500 italic">{footerText}</div>}
+              </div>
+            );
+          }
+
+          if (interactiveType === "catalog_message") {
+            const bodyText = interactive.body?.text;
+            const footerText = interactive.footer?.text;
+            const thumbnailId = action.parameters?.thumbnail_product_retailer_id;
+
+            return (
+              <div className="space-y-2 mb-1 min-w-[220px]">
+                <div
+                  className={`inline-flex items-center gap-1.5 text-[10px] font-semibold px-2 py-0.5 rounded-full ${
+                    isOutbound ? "bg-emerald-200/60 text-emerald-900" : "bg-emerald-100 text-emerald-800"
+                  }`}
+                >
+                  <ShoppingBagIcon className="w-3 h-3 shrink-0" />
+                  <span>Catalog Storefront</span>
+                </div>
+                {bodyText && <div className="text-sm font-normal text-slate-900">{bodyText}</div>}
+                <div className="bg-white/90 rounded-xl border border-slate-200 p-3 shadow-2xs space-y-2">
+                  <div className="flex items-center gap-2.5">
+                    <div className="w-10 h-10 rounded-lg bg-emerald-50 text-emerald-700 flex items-center justify-center shrink-0 border border-emerald-100">
+                      <ShoppingBagIcon className="w-5 h-5" />
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <div className="text-xs font-bold text-slate-900 truncate">
+                        Full Storefront
+                      </div>
+                      {thumbnailId && (
+                        <div className="text-[10px] text-slate-500 truncate">
+                          Preview: {thumbnailId}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                  <div className="w-full py-1.5 bg-slate-100 hover:bg-slate-200 rounded-lg text-center text-xs font-semibold text-emerald-800 flex items-center justify-center gap-1.5 transition-colors">
+                    <ShoppingBagIcon className="w-3.5 h-3.5 text-emerald-700" />
+                    <span>View catalog</span>
+                  </div>
+                </div>
+                {footerText && <div className="text-[11px] text-slate-500 italic">{footerText}</div>}
+              </div>
+            );
+          }
+
+          return null;
+        })()}
+
+        {/* Inbound Customer Order Card Display */}
+        {isOrder && (() => {
+          const order = (message.metadata?.order as any) || {};
+          const items: Array<{ product_retailer_id: string; quantity: number; item_price: number; currency: string }> =
+            order.items || [];
+          const totalAmount = order.totalAmount || "0.00";
+          const currency = order.currency || "USD";
+          const customerNote = order.customerNote || order.text;
+          const status = order.status || "pending";
+          const orderId = order.orderId;
+
+          return (
+            <div className="space-y-2.5 mb-1.5 min-w-[240px] sm:min-w-[280px]">
+              {/* Card Header & Status */}
+              <div className="flex items-center justify-between gap-2 border-b border-slate-200/80 pb-2">
+                <div className="flex items-center gap-1.5">
+                  <div className="w-6 h-6 rounded-lg bg-emerald-100 text-emerald-800 flex items-center justify-center shrink-0">
+                    <ShoppingBagIcon className="w-3.5 h-3.5" />
+                  </div>
+                  <span className="font-bold text-xs text-slate-900">
+                    {orderId ? `Order #${orderId}` : "WhatsApp Order"}
+                  </span>
+                </div>
+                <span
+                  className={`text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full ${
+                    status === "fulfilled"
+                      ? "bg-emerald-100 text-emerald-800"
+                      : status === "confirmed"
+                      ? "bg-blue-100 text-blue-800"
+                      : status === "cancelled"
+                      ? "bg-rose-100 text-rose-800"
+                      : "bg-amber-100 text-amber-800"
+                  }`}
+                >
+                  {status}
+                </span>
+              </div>
+
+              {/* Line items list */}
+              <div className="space-y-1.5 py-1">
+                {items.length === 0 ? (
+                  <div className="text-xs text-slate-500 italic">No items details provided</div>
+                ) : (
+                  items.map((item, idx) => (
+                    <div key={idx} className="flex items-center justify-between gap-2 text-xs">
+                      <div className="flex items-center gap-1.5 truncate">
+                        <span className="px-1.5 py-0.5 bg-slate-100 text-slate-700 rounded text-[11px] font-bold">
+                          {item.quantity}x
+                        </span>
+                        <span className="font-medium text-slate-800 truncate" title={item.product_retailer_id}>
+                          {item.product_retailer_id}
+                        </span>
+                      </div>
+                      <span className="font-semibold text-slate-900 shrink-0">
+                        {item.currency || currency} {(item.item_price * (item.quantity || 1)).toFixed(2)}
+                      </span>
+                    </div>
+                  ))
+                )}
+              </div>
+
+              {/* Customer Note */}
+              {customerNote && (
+                <div className="p-2 bg-amber-50/80 border border-amber-200/70 rounded-xl text-xs text-amber-900">
+                  <span className="font-semibold text-[10px] uppercase block text-amber-700 tracking-wide mb-0.5">
+                    Customer Note:
+                  </span>
+                  <span>{customerNote}</span>
+                </div>
+              )}
+
+              {/* Total calculation */}
+              <div className="pt-2 border-t border-slate-200/80 flex items-center justify-between">
+                <span className="text-xs font-semibold text-slate-600">Total:</span>
+                <span className="text-sm font-bold text-emerald-700">
+                  {currency} {totalAmount}
+                </span>
+              </div>
+
+              {/* Quick Actions */}
+              <div className="pt-1 flex items-center gap-2">
+                <a
+                  href="/orders"
+                  className="flex-1 py-1.5 px-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-center text-xs font-semibold shadow-2xs transition-colors"
+                >
+                  Manage Order
+                </a>
+              </div>
+            </div>
+          );
+        })()}
+
+        {/* Location Card Display */}
+        {isLocation && (() => {
+          const loc = (message.metadata?.location as any) || {};
+          const lat = loc.latitude;
+          const lng = loc.longitude;
+          const name = loc.name;
+          const address = loc.address;
+          const mapUrl = loc.url || (lat && lng ? `https://www.google.com/maps/search/?api=1&query=${lat},${lng}` : undefined);
+
+          return (
+            <div className="space-y-2 mb-1.5 min-w-[220px]">
+              <div
+                className={`inline-flex items-center gap-1.5 text-[10px] font-semibold px-2 py-0.5 rounded-full ${
+                  isOutbound ? "bg-emerald-200/60 text-emerald-900" : "bg-sky-100 text-sky-800"
+                }`}
+              >
+                <span>📍 Shared Location</span>
+              </div>
+              <div className="bg-white/90 rounded-xl border border-slate-200 p-2.5 shadow-2xs space-y-1.5">
+                {name && <div className="text-xs font-bold text-slate-900">{name}</div>}
+                {address && <div className="text-[11px] text-slate-600">{address}</div>}
+                {lat && lng && (
+                  <div className="text-[10px] text-slate-400 font-mono">
+                    {lat.toFixed(5)}, {lng.toFixed(5)}
+                  </div>
+                )}
+                {mapUrl && (
+                  <a
+                    href={mapUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="mt-1 flex items-center justify-center gap-1.5 w-full py-1.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-xs font-semibold rounded-lg border border-emerald-200 transition-colors"
+                  >
+                    <span>View on Maps</span>
+                    <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14" />
+                    </svg>
+                  </a>
+                )}
+              </div>
+            </div>
+          );
+        })()}
+
+        {/* Contact Card Display */}
+        {isContacts && (() => {
+          const contactList = Array.isArray(message.metadata?.contacts)
+            ? (message.metadata?.contacts as any[])
+            : [];
+          const contact = contactList[0] || {};
+          const name = contact.name?.formatted_name || contact.name?.first_name || "Contact";
+          const phone = contact.phones?.[0]?.phone;
+          const email = contact.emails?.[0]?.email;
+          const org = contact.org?.company;
+
+          return (
+            <div className="space-y-2 mb-1.5 min-w-[220px]">
+              <div
+                className={`inline-flex items-center gap-1.5 text-[10px] font-semibold px-2 py-0.5 rounded-full ${
+                  isOutbound ? "bg-emerald-200/60 text-emerald-900" : "bg-indigo-100 text-indigo-800"
+                }`}
+              >
+                <span>👤 Contact Card</span>
+              </div>
+              <div className="bg-white/90 rounded-xl border border-slate-200 p-3 shadow-2xs space-y-2">
+                <div className="flex items-center gap-2.5">
+                  <div className="w-9 h-9 rounded-full bg-indigo-50 text-indigo-700 flex items-center justify-center font-bold text-sm border border-indigo-200 shrink-0">
+                    {name.charAt(0).toUpperCase()}
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <div className="text-xs font-bold text-slate-900 truncate">{name}</div>
+                    {org && <div className="text-[10px] text-slate-500 truncate">{org}</div>}
+                  </div>
+                </div>
+                {phone && (
+                  <div className="text-xs text-slate-700 flex items-center gap-1.5">
+                    <span className="text-[10px] font-medium text-slate-400">Phone:</span>
+                    <a href={`tel:${phone}`} className="font-semibold text-emerald-700 hover:underline">
+                      {phone}
+                    </a>
+                  </div>
+                )}
+                {email && (
+                  <div className="text-xs text-slate-700 flex items-center gap-1.5">
+                    <span className="text-[10px] font-medium text-slate-400">Email:</span>
+                    <a href={`mailto:${email}`} className="text-slate-600 hover:underline truncate">
+                      {email}
+                    </a>
+                  </div>
+                )}
+              </div>
+            </div>
+          );
+        })()}
 
         {/* Text Message Content */}
         {showTextContent && (
