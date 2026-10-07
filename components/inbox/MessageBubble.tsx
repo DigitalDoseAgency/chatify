@@ -56,6 +56,10 @@ export const MessageBubble: React.FC<MessageBubbleProps> = ({ message, onRetry }
   const isLocation = message.messageType === "location" || Boolean(message.metadata?.location);
   const isContacts = message.messageType === "contacts" || Boolean(message.metadata?.contacts);
   const isSystem = message.messageType === "system";
+  const isUnsupported =
+    message.messageType === "unsupported" ||
+    Boolean((message.metadata as any)?.isUnsupported) ||
+    Boolean(message.content?.startsWith("⚠️ [Unsupported message:"));
 
   if (isSystem) {
     return (
@@ -75,7 +79,8 @@ export const MessageBubble: React.FC<MessageBubbleProps> = ({ message, onRetry }
     !isProductInteractive &&
     !isOrder &&
     !isLocation &&
-    !isContacts
+    !isContacts &&
+    !isUnsupported
   );
 
   return (
@@ -88,6 +93,8 @@ export const MessageBubble: React.FC<MessageBubbleProps> = ({ message, onRetry }
         className={`relative max-w-[85%] sm:max-w-[70%] md:max-w-[58%] rounded-2xl px-3.5 py-2 text-sm transition-all ${
           isFailed
             ? "border border-rose-300 bg-rose-50 text-rose-900 rounded-2xl"
+            : isUnsupported
+            ? "bg-amber-50/50 text-slate-900 border border-amber-200/80 rounded-tl-xs shadow-[0_1px_2px_rgba(0,0,0,0.04)]"
             : isOutbound
             ? "bg-[#dcfce7] text-slate-900 border border-emerald-200/70 rounded-tr-xs shadow-[0_1px_2px_rgba(0,0,0,0.04)]"
             : "bg-white text-slate-800 border border-slate-200/80 rounded-tl-xs shadow-[0_1px_2px_rgba(0,0,0,0.04)]"
@@ -585,6 +592,26 @@ export const MessageBubble: React.FC<MessageBubbleProps> = ({ message, onRetry }
             </div>
           );
         })()}
+
+        {/* Unsupported WhatsApp Message Card */}
+        {isUnsupported && (
+          <div className="space-y-2 mb-1.5 min-w-[240px] sm:min-w-[270px]">
+            <div className="p-3 rounded-xl bg-amber-50/90 border border-amber-200 text-amber-950 text-xs space-y-1.5 shadow-2xs">
+              <div className="flex items-center gap-1.5 font-bold text-amber-800 text-[11px] uppercase tracking-wide">
+                <span>⚠️</span>
+                <span>Unsupported WhatsApp Message</span>
+              </div>
+              <p className="text-slate-800 text-[11px] leading-relaxed">
+                {message.content
+                  ? message.content.replace(/^⚠️\s*\[Unsupported message:\s*/i, "").replace(/\]$/, "")
+                  : "The customer sent an item not supported by Meta Cloud API."}
+              </p>
+              <div className="pt-1.5 border-t border-amber-200/70 text-[10px] text-amber-900/80 leading-normal">
+                💡 <strong>Tip:</strong> Disappearing Messages turned on in the customer&apos;s chat, or Live Location shared. Ask customer to turn off disappearing messages.
+              </div>
+            </div>
+          </div>
+        )}
 
         {/* Text Message Content */}
         {showTextContent && (

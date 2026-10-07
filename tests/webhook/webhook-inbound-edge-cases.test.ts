@@ -275,6 +275,61 @@ describe("Webhook Inbound Edge Cases & Lifecycle Suite (TDD)", () => {
     expect(created.content).toContain("Live location is not supported");
     expect(created.metadata?.errors).toBeDefined();
     expect(created.metadata.errors[0].code).toBe(131051);
+    expect(created.metadata?.isUnsupported).toBe(true);
+  });
+
+  it("translates generic 'Message type unknown' (code 131051) into actionable guidance", async () => {
+    createMsgSpy.mockClear();
+    const genericUnsupportedPayload = {
+      object: "whatsapp_business_account",
+      entry: [
+        {
+          id: "waba-12345",
+          changes: [
+            {
+              field: "messages",
+              value: {
+                messaging_product: "whatsapp",
+                metadata: { phone_number_id: "phone-12345" },
+                messages: [
+                  {
+                    from: "15551112233",
+                    id: "wamid.unsupported.generic",
+                    timestamp: "1726359205",
+                    type: "unsupported",
+                    unsupported: { type: "ephemeral" },
+                    errors: [
+                      {
+                        code: 131051,
+                        title: "Message type unknown",
+                        message: "Message type is currently not supported.",
+                      },
+                    ],
+                  },
+                ],
+              },
+            },
+          ],
+        },
+      ],
+    };
+
+    const req = new NextRequest("http://localhost:3000/api/whatsapp/webhook", {
+      method: "POST",
+      body: JSON.stringify(genericUnsupportedPayload),
+      headers: { "content-type": "application/json" },
+    });
+
+    const response = await POST(req);
+    expect(response.status).toBe(200);
+
+    expect(createMsgSpy).toHaveBeenCalledTimes(1);
+    const created = createMsgSpy.mock.calls[0][0];
+
+    expect(created.content).toContain("Unsupported");
+    expect(created.content).toContain("Disappearing message not supported");
+    expect(created.metadata?.isUnsupported).toBe(true);
+    expect(created.metadata?.unsupportedSubtype).toBe("ephemeral");
   });
 
   // =========================================================================

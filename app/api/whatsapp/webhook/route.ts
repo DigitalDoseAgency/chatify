@@ -746,10 +746,36 @@ export async function POST(req: NextRequest) {
               } else if (msgType === "unsupported") {
                 const errList = Array.isArray(msg.errors) ? msg.errors : [];
                 const firstErr = errList[0];
-                const errDetail = firstErr?.message || firstErr?.title || "Message type not supported";
-                contentText = `⚠️ [Unsupported message: ${errDetail}]`;
+                const unsupportedSubtype = (msg as any)?.unsupported?.type;
+                const rawDetail = firstErr?.message || firstErr?.title || "";
+
+                // Provide clear, actionable diagnostic context instead of generic "Message type unknown"
+                let descriptiveDetail = rawDetail;
+                const normalizedDetail = rawDetail.toLowerCase();
+                if (
+                  !rawDetail ||
+                  normalizedDetail.includes("unknown") ||
+                  normalizedDetail === "message type is currently not supported." ||
+                  normalizedDetail === "unsupported message type"
+                ) {
+                  if (unsupportedSubtype === "ephemeral" || unsupportedSubtype === "disappearing") {
+                    descriptiveDetail = "Disappearing message not supported by WhatsApp Business API";
+                  } else if (unsupportedSubtype === "poll" || unsupportedSubtype === "poll_update") {
+                    descriptiveDetail = "Poll message not supported by WhatsApp Business API";
+                  } else if (unsupportedSubtype === "edit" || unsupportedSubtype === "revoke") {
+                    descriptiveDetail = "Message edit/deletion update";
+                  } else {
+                    descriptiveDetail = "Message format not supported (e.g. Disappearing Message, Live Location, or Poll)";
+                  }
+                }
+
+                contentText = `⚠️ [Unsupported message: ${descriptiveDetail}]`;
                 if (errList.length > 0) {
                   customPayloadMetadata.errors = errList;
+                }
+                customPayloadMetadata.isUnsupported = true;
+                if (unsupportedSubtype) {
+                  customPayloadMetadata.unsupportedSubtype = unsupportedSubtype;
                 }
               } else {
                 contentText = `[${msgType} message]`;
@@ -1057,34 +1083,42 @@ export async function POST(req: NextRequest) {
               // 0. Live Chat Operational Availability (Off-Hours & Welcome Greetings)
               // 1. Active Flow Session Progression
               // 2. Start Node Keyword Triggering
-              WebhookLogger.logRoutingWorker("DISPATCHED", metaMessageId, {
-                conversationId: conversation.id,
-                customerPhone: cleanSenderPhone,
-              });
-
-              routeInboundCustomerMessage({
-                userId,
-                conversationId: conversation.id,
-                contactId: contact?.id || null,
-                customerPhoneNumber: cleanSenderPhone,
-                contentText,
-                interactiveReply: interactiveReplyMetadata,
-                referral: msg.referral || null,
-              })
-                .then((outcome) => {
-                  WebhookLogger.logRoutingWorker("SUCCESS", metaMessageId, {
-                    conversationId: conversation.id,
-                    customerPhone: cleanSenderPhone,
-                    outcome,
-                  });
-                })
-                .catch((routingErr) => {
-                  WebhookLogger.logRoutingWorker("FAILED", metaMessageId, {
-                    conversationId: conversation.id,
-                    customerPhone: cleanSenderPhone,
-                    error: routingErr,
-                  });
+              // NOTE: Skip automated flow routing for unsupported message payloads to avoid confusing bot replies
+              if (msgType !== "unsupported") {
+                WebhookLogger.logRoutingWorker("DISPATCHED", metaMessageId, {
+                  conversationId: conversation.id,
+                  customerPhone: cleanSenderPhone,
                 });
+
+                routeInboundCustomerMessage({
+                  userId,
+                  conversationId: conversation.id,
+                  contactId: contact?.id || null,
+                  customerPhoneNumber: cleanSenderPhone,
+                  contentText,
+                  interactiveReply: interactiveReplyMetadata,
+                  referral: msg.referral || null,
+                })
+                  .then((outcome) => {
+                    WebhookLogger.logRoutingWorker("SUCCESS", metaMessageId, {
+                      conversationId: conversation.id,
+                      customerPhone: cleanSenderPhone,
+                      outcome,
+                    });
+                  })
+                  .catch((routingErr) => {
+                    WebhookLogger.logRoutingWorker("FAILED", metaMessageId, {
+                      conversationId: conversation.id,
+                      customerPhone: cleanSenderPhone,
+                      error: routingErr,
+                    });
+                  });
+              } else {
+                WebhookLogger.logRoutingWorker("SKIPPED", metaMessageId, {
+                  reason: "Unsupported message type skipped from flow bot routing",
+                  conversationId: conversation.id,
+                });
+              }
 
               // Non-blocking async media download in background
               if (rawMediaId && credential.accessToken) {
