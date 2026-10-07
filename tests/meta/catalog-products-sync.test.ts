@@ -9,18 +9,17 @@ let mockCatalogRecord = {
   productCount: 0,
 };
 
+let currentMockUser = {
+  id: "mock-user-123",
+  email: "business@example.com",
+  role: "business",
+  tenantUserId: undefined as string | undefined,
+};
+
 // Mock auth module
 mock.module("@/lib/auth", () => ({
-  getCurrentUser: async () => ({
-    id: "mock-user-123",
-    email: "business@example.com",
-    role: "business",
-  }),
-  requireBusiness: async () => ({
-    id: "mock-user-123",
-    email: "business@example.com",
-    role: "business",
-  }),
+  getCurrentUser: async () => currentMockUser,
+  requireBusiness: async () => currentMockUser,
   getEffectiveUserId: (user: any) =>
     user?.role === "agent" && user?.tenantUserId
       ? user.tenantUserId
@@ -36,7 +35,10 @@ mock.module("@/lib/db/queries/business-credentials", () => ({
     accessToken: "meta_access_token_123",
     metaAdsAccessToken: "meta_ads_token_123",
   }),
+  getBusinessCredentialsByPhoneNumberId: async () => null,
+  getBusinessCredentialsByWabaId: async () => null,
   getEffectiveMetaAdsToken: (cred: any) => cred?.metaAdsAccessToken || cred?.accessToken,
+  updateBusinessCredentials: async () => ({ id: "cred-1" }),
 }));
 
 // Mock catalog queries
@@ -205,5 +207,32 @@ describe("Ticket 03: Catalog Product Inventory Sync and Display API Seam", () =>
     expect(json3.success).toBe(true);
     expect(json3.products.length).toBe(1);
     expect(json3.products[0].availability).toBe("in stock");
+  });
+
+  it("POST /api/catalogs/[catalogId]/sync rejects agents with 403 Forbidden", async () => {
+    currentMockUser = {
+      id: "agent-1",
+      email: "agent@example.com",
+      role: "agent",
+      tenantUserId: "mock-user-123",
+    };
+
+    const { POST } = await import("@/app/api/catalogs/[catalogId]/sync/route");
+    const req = new NextRequest("http://localhost:3000/api/catalogs/cat_999/sync", {
+      method: "POST",
+    });
+    const res = await POST(req, { params: Promise.resolve({ catalogId: "cat_999" }) });
+    const json = await res.json();
+
+    expect(res.status).toBe(403);
+    expect(json.success).toBe(false);
+
+    // Reset user back to business
+    currentMockUser = {
+      id: "mock-user-123",
+      email: "business@example.com",
+      role: "business",
+      tenantUserId: undefined,
+    };
   });
 });

@@ -961,6 +961,25 @@ export async function POST(req: NextRequest) {
                       totalAmount: orderData.totalAmount,
                       currency: orderData.currency,
                     });
+
+                    // Trigger automated confirmation reply message to customer
+                    if (credential?.phoneNumberId && credential?.accessToken) {
+                      try {
+                        const { sendWhatsAppTextMessage } = await import("@/lib/meta/whatsapp-messaging");
+                        const replyText = `Thank you for your order! We have received your order (#${createdOrder.id}) with ${orderData.itemCount} ${orderData.itemCount === 1 ? "item" : "items"} (Total: ${orderData.currency} ${orderData.totalAmount}). Our team is processing it.`;
+                        sendWhatsAppTextMessage({
+                          phoneNumberId: credential.phoneNumberId,
+                          accessToken: credential.accessToken,
+                          to: cleanSenderPhone,
+                          text: replyText,
+                          replyToMessageId: metaMessageId,
+                        }).catch((err) => {
+                          console.warn("[Webhook]: Could not dispatch automated order confirmation:", err);
+                        });
+                      } catch (replyErr) {
+                        console.warn("[Webhook]: Error initiating automated order confirmation:", replyErr);
+                      }
+                    }
                   }
                 } catch (orderErr) {
                   console.warn("[Webhook]: Could not persist WhatsApp order record:", orderErr);

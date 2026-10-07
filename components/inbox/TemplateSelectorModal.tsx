@@ -2,8 +2,7 @@
 
 import React, { useState, useEffect, useMemo } from "react";
 import { getTemplatesAction } from "@/app/(dashboard)/templates/actions";
-import { getMediasAction, uploadMediaAction } from "@/app/(dashboard)/medias/actions";
-import { type Media } from "@/lib/db/schema";
+
 import {
   type MetaTemplate,
   getTemplateHeader,
@@ -39,11 +38,8 @@ export const TemplateSelectorModal: React.FC<TemplateSelectorModalProps> = ({
   const [headerVariables, setHeaderVariables] = useState<Record<string, string>>({});
   const [bodyVariables, setBodyVariables] = useState<Record<string, string>>({});
   const [headerMediaUrl, setHeaderMediaUrl] = useState<string>("");
-  const [userMedias, setUserMedias] = useState<Media[]>([]);
-  const [loadingMedias, setLoadingMedias] = useState(false);
-  const [mediaSearch, setMediaSearch] = useState("");
-  const [mediaTab, setMediaTab] = useState<"library" | "custom">("library");
-  const [selectedMediaId, setSelectedMediaId] = useState<string | null>(null);
+  const [headerFilename, setHeaderFilename] = useState<string>("");
+  const [mediaTab, setMediaTab] = useState<"upload" | "custom">("upload");
   const [uploadingMedia, setUploadingMedia] = useState(false);
   const [mediaUploadError, setMediaUploadError] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
@@ -58,12 +54,8 @@ export const TemplateSelectorModal: React.FC<TemplateSelectorModalProps> = ({
     async function loadInitialData() {
       setLoading(true);
       setError(null);
-      setLoadingMedias(true);
       try {
-        const [templatesRes, mediasRes] = await Promise.all([
-          getTemplatesAction(100),
-          getMediasAction(),
-        ]);
+        const templatesRes = await getTemplatesAction(100);
 
         if (!mounted) return;
 
@@ -79,10 +71,6 @@ export const TemplateSelectorModal: React.FC<TemplateSelectorModalProps> = ({
         } else {
           setError(templatesRes.error || "Failed to load templates.");
         }
-
-        if (mediasRes.success && mediasRes.data) {
-          setUserMedias(mediasRes.data);
-        }
       } catch (err) {
         if (mounted) {
           setError(err instanceof Error ? err.message : "Failed to load data.");
@@ -90,7 +78,6 @@ export const TemplateSelectorModal: React.FC<TemplateSelectorModalProps> = ({
       } finally {
         if (mounted) {
           setLoading(false);
-          setLoadingMedias(false);
         }
       }
     }
@@ -135,7 +122,7 @@ export const TemplateSelectorModal: React.FC<TemplateSelectorModalProps> = ({
       setHeaderVariables({});
       setBodyVariables({});
       setHeaderMediaUrl("");
-      setSelectedMediaId(null);
+      setHeaderFilename("");
       return;
     }
 
@@ -168,65 +155,9 @@ export const TemplateSelectorModal: React.FC<TemplateSelectorModalProps> = ({
       }
     });
     setBodyVariables(initBody);
-
-    // Auto-select available image if header is IMAGE
-    if (header?.format === "IMAGE") {
-      const availableImages = userMedias.filter((m) => m.mimeType.startsWith("image/"));
-      if (availableImages.length > 0) {
-        setSelectedMediaId(availableImages[0].id);
-        setHeaderMediaUrl(`/api/medias/${availableImages[0].filename}`);
-      } else {
-        setSelectedMediaId(null);
-        setHeaderMediaUrl("");
-      }
-    } else if (header?.format === "VIDEO") {
-      const availableVideos = userMedias.filter((m) => m.mimeType.startsWith("video/"));
-      if (availableVideos.length > 0) {
-        setSelectedMediaId(availableVideos[0].id);
-        setHeaderMediaUrl(`/api/medias/${availableVideos[0].filename}`);
-      } else {
-        setSelectedMediaId(null);
-        setHeaderMediaUrl("");
-      }
-    } else if (header?.format === "DOCUMENT") {
-      const availableDocs = userMedias.filter(
-        (m) => !m.mimeType.startsWith("image/") && !m.mimeType.startsWith("video/")
-      );
-      if (availableDocs.length > 0) {
-        setSelectedMediaId(availableDocs[0].id);
-        setHeaderMediaUrl(`/api/medias/${availableDocs[0].filename}`);
-      } else {
-        setSelectedMediaId(null);
-        setHeaderMediaUrl("");
-      }
-    } else {
-      setSelectedMediaId(null);
-      setHeaderMediaUrl("");
-    }
-  }, [selectedTemplate, header, headerVars, body, bodyVars, conversation, userMedias]);
-
-  // If userMedias loads after template selection, auto-select first matching media if not yet set
-  useEffect(() => {
-    if (!header || !header.format || header.format === "TEXT") return;
-    if (headerMediaUrl && selectedMediaId) return;
-
-    if (header.format === "IMAGE") {
-      const availableImages = userMedias.filter((m) => m.mimeType.startsWith("image/"));
-      if (availableImages.length > 0 && !headerMediaUrl) {
-        setSelectedMediaId(availableImages[0].id);
-        setHeaderMediaUrl(`/api/medias/${availableImages[0].filename}`);
-      }
-    }
-  }, [userMedias, header, headerMediaUrl, selectedMediaId]);
-
-  // Format file size helper
-  const formatFileSize = (bytes: number) => {
-    if (!bytes || bytes === 0) return "0 B";
-    const k = 1024;
-    const sizes = ["B", "KB", "MB", "GB"];
-    const i = Math.floor(Math.log(bytes) / Math.log(k));
-    return `${(bytes / Math.pow(k, i)).toFixed(1)} ${sizes[i]}`;
-  };
+    setHeaderMediaUrl("");
+    setHeaderFilename("");
+  }, [selectedTemplate, header, headerVars, body, bodyVars, conversation]);
 
   // Direct upload handler
   const handleDirectUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -240,15 +171,17 @@ export const TemplateSelectorModal: React.FC<TemplateSelectorModalProps> = ({
     formData.append("files", file);
 
     try {
-      const res = await uploadMediaAction(formData);
-      if (res.success && res.data && res.data.length > 0) {
-        const uploaded = res.data[0];
-        setUserMedias((prev) => [uploaded, ...prev]);
-        setSelectedMediaId(uploaded.id);
-        setHeaderMediaUrl(`/api/medias/${uploaded.filename}`);
-        setMediaTab("library");
+      const res = await fetch("/api/medias/upload", {
+        method: "POST",
+        body: formData,
+      });
+      const data = await res.json();
+      if (res.ok && data.success && data.data && data.data.length > 0) {
+        const uploaded = data.data[0];
+        setHeaderMediaUrl(uploaded.url || `/api/medias/${uploaded.filename}`);
+        setHeaderFilename(uploaded.filename);
       } else {
-        setMediaUploadError(res.error || "Failed to upload media file.");
+        setMediaUploadError(data.error || "Failed to upload media file.");
       }
     } catch (err) {
       setMediaUploadError(err instanceof Error ? err.message : "Error uploading file.");
@@ -257,38 +190,6 @@ export const TemplateSelectorModal: React.FC<TemplateSelectorModalProps> = ({
       e.target.value = "";
     }
   };
-
-  // Filter user medias matching current header format and search term
-  const relevantMedias = useMemo(() => {
-    if (!header || !header.format) return [];
-    let items = userMedias;
-    if (header.format === "IMAGE") {
-      items = items.filter((m) => m.mimeType.startsWith("image/"));
-    } else if (header.format === "VIDEO") {
-      items = items.filter((m) => m.mimeType.startsWith("video/"));
-    } else if (header.format === "DOCUMENT") {
-      items = items.filter(
-        (m) => !m.mimeType.startsWith("image/") && !m.mimeType.startsWith("video/")
-      );
-    }
-
-    if (mediaSearch.trim()) {
-      const q = mediaSearch.toLowerCase().trim();
-      items = items.filter((m) => m.filename.toLowerCase().includes(q));
-    }
-    return items;
-  }, [userMedias, header, mediaSearch]);
-
-  const selectedMedia = useMemo(() => {
-    if (selectedMediaId) {
-      return userMedias.find((m) => m.id === selectedMediaId);
-    }
-    if (headerMediaUrl.startsWith("/api/medias/")) {
-      const fname = headerMediaUrl.replace("/api/medias/", "");
-      return userMedias.find((m) => m.filename === fname);
-    }
-    return undefined;
-  }, [userMedias, selectedMediaId, headerMediaUrl]);
 
   if (!isOpen) return null;
 
@@ -372,7 +273,7 @@ export const TemplateSelectorModal: React.FC<TemplateSelectorModalProps> = ({
           ],
         });
       } else if (header?.format === "DOCUMENT" && headerMediaUrl.trim()) {
-        const docFilename = selectedMedia?.filename || "document.pdf";
+        const docFilename = headerFilename || "document.pdf";
         components.push({
           type: "header",
           parameters: [
@@ -612,31 +513,22 @@ export const TemplateSelectorModal: React.FC<TemplateSelectorModalProps> = ({
                           Header {header.format}
                         </span>
                         <span className="text-xs font-bold text-slate-800">
-                          Choose {header.format === "IMAGE" ? "Image" : "Media Asset"}
+                          {header.format === "IMAGE" ? "Upload Image" : `Upload ${header.format}`}
                         </span>
                       </div>
 
-                      {/* Mode Toggle: Media Library vs Custom URL */}
+                      {/* Mode Toggle: Direct Upload vs Custom URL */}
                       <div className="flex bg-slate-100 p-0.5 rounded-xl border border-slate-200 text-xs font-semibold">
                         <button
                           type="button"
-                          onClick={() => setMediaTab("library")}
+                          onClick={() => setMediaTab("upload")}
                           className={`px-3 py-1 rounded-lg transition-all cursor-pointer flex items-center gap-1.5 ${
-                            mediaTab === "library"
+                            mediaTab === "upload"
                               ? "bg-white text-emerald-700 shadow-2xs font-bold"
                               : "text-slate-600 hover:text-slate-900"
                           }`}
                         >
-                          <span>From Medias</span>
-                          <span
-                            className={`px-1.5 py-0.2 rounded-full text-[10px] ${
-                              mediaTab === "library"
-                                ? "bg-emerald-100 text-emerald-800"
-                                : "bg-slate-200 text-slate-600"
-                            }`}
-                          >
-                            {relevantMedias.length}
-                          </span>
+                          <span>Upload File</span>
                         </button>
                         <button
                           type="button"
@@ -652,31 +544,70 @@ export const TemplateSelectorModal: React.FC<TemplateSelectorModalProps> = ({
                       </div>
                     </div>
 
-                    {/* Content for Media Library Tab */}
-                    {mediaTab === "library" && (
+                    {/* Content for Direct Upload Tab */}
+                    {mediaTab === "upload" && (
                       <div className="space-y-2.5">
-                        {/* Search and Upload bar */}
-                        <div className="flex items-center gap-2">
-                          <div className="relative flex-1">
-                            <input
-                              type="text"
-                              placeholder={`Search ${header.format.toLowerCase()}s in media library...`}
-                              value={mediaSearch}
-                              onChange={(e) => setMediaSearch(e.target.value)}
-                              className="w-full pl-7 pr-3 py-1.5 text-xs rounded-xl border border-slate-200 bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 text-slate-800 placeholder:text-slate-400"
-                            />
-                            <svg
-                              className="w-3.5 h-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400"
-                              fill="none"
-                              stroke="currentColor"
-                              viewBox="0 0 24 24"
-                            >
-                              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
-                            </svg>
-                          </div>
+                        {headerMediaUrl ? (
+                          <div className="p-3 rounded-xl border border-emerald-200 bg-white flex items-center justify-between gap-3 shadow-2xs">
+                            <div className="flex items-center gap-3 min-w-0">
+                              <div className="w-12 h-12 rounded-lg bg-slate-900 shrink-0 overflow-hidden flex items-center justify-center">
+                                {header.format === "IMAGE" ? (
+                                  /* eslint-disable-next-line @next/next/no-img-element */
+                                  <img
+                                    src={headerMediaUrl}
+                                    alt="Header asset"
+                                    className="w-full h-full object-cover"
+                                  />
+                                ) : (
+                                  <span className="text-[10px] text-white font-mono font-bold uppercase">
+                                    {header.format}
+                                  </span>
+                                )}
+                              </div>
+                              <div className="min-w-0">
+                                <p className="text-xs font-bold text-slate-800 truncate" title={headerFilename || "Uploaded asset"}>
+                                  {headerFilename || "Uploaded Asset"}
+                                </p>
+                                <span className="text-[10px] text-emerald-600 font-semibold flex items-center gap-1">
+                                  <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M5 13l4 4L19 7" />
+                                  </svg>
+                                  <span>Ready to send</span>
+                                </span>
+                              </div>
+                            </div>
 
-                          {/* Quick Upload Button */}
-                          <label className="shrink-0 flex items-center gap-1.5 px-3 py-1.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 rounded-xl text-xs font-semibold cursor-pointer transition-colors shadow-2xs">
+                            <div className="flex items-center gap-2 shrink-0">
+                              <label className="px-2.5 py-1.5 rounded-lg border border-slate-200 hover:bg-slate-50 text-xs font-semibold text-slate-700 cursor-pointer transition">
+                                <input
+                                  type="file"
+                                  accept={
+                                    header.format === "IMAGE"
+                                      ? "image/*"
+                                      : header.format === "VIDEO"
+                                      ? "video/*"
+                                      : "*/*"
+                                  }
+                                  onChange={handleDirectUpload}
+                                  disabled={uploadingMedia}
+                                  className="hidden"
+                                />
+                                <span>{uploadingMedia ? "Uploading..." : "Replace"}</span>
+                              </label>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setHeaderMediaUrl("");
+                                  setHeaderFilename("");
+                                }}
+                                className="px-2.5 py-1.5 rounded-lg border border-rose-200 hover:bg-rose-50 text-xs font-semibold text-rose-600 cursor-pointer transition"
+                              >
+                                Remove
+                              </button>
+                            </div>
+                          </div>
+                        ) : (
+                          <label className="block p-5 rounded-2xl border-2 border-dashed border-emerald-300 hover:border-emerald-500 bg-white hover:bg-emerald-50/30 text-center cursor-pointer transition-all">
                             <input
                               type="file"
                               accept={
@@ -690,113 +621,30 @@ export const TemplateSelectorModal: React.FC<TemplateSelectorModalProps> = ({
                               disabled={uploadingMedia}
                               className="hidden"
                             />
-                            {uploadingMedia ? (
-                              <>
-                                <div className="w-3.5 h-3.5 border-2 border-emerald-600 border-t-transparent rounded-full animate-spin" />
-                                <span>Uploading...</span>
-                              </>
-                            ) : (
-                              <>
-                                <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
-                                </svg>
-                                <span>Upload New</span>
-                              </>
-                            )}
+                            <div className="space-y-2">
+                              <div className="w-10 h-10 mx-auto rounded-full bg-emerald-100 flex items-center justify-center text-emerald-600">
+                                {uploadingMedia ? (
+                                  <div className="w-5 h-5 border-2 border-emerald-600 border-t-transparent rounded-full animate-spin" />
+                                ) : (
+                                  <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
+                                  </svg>
+                                )}
+                              </div>
+                              <div>
+                                <p className="text-xs font-bold text-slate-800">
+                                  {uploadingMedia ? "Uploading file..." : header.format === "IMAGE" ? "Click to Upload Image" : `Click to Upload ${header.format}`}
+                                </p>
+                                <p className="text-[11px] text-slate-500 mt-0.5">
+                                  {header.format === "IMAGE" ? "JPG, PNG, WebP supported" : "Max 16MB file"}
+                                </p>
+                              </div>
+                            </div>
                           </label>
-                        </div>
+                        )}
 
                         {mediaUploadError && (
                           <p className="text-[11px] text-rose-600 font-medium">{mediaUploadError}</p>
-                        )}
-
-                        {/* Media Grid */}
-                        {loadingMedias ? (
-                          <div className="py-8 text-center text-slate-400 text-xs flex items-center justify-center gap-2">
-                            <div className="w-4 h-4 border-2 border-emerald-600 border-t-transparent rounded-full animate-spin" />
-                            <span>Loading media assets...</span>
-                          </div>
-                        ) : relevantMedias.length === 0 ? (
-                          <div className="p-4 rounded-xl border border-dashed border-slate-300 bg-white text-center space-y-2">
-                            <div className="w-10 h-10 mx-auto rounded-full bg-slate-100 flex items-center justify-center text-slate-400">
-                              <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
-                              </svg>
-                            </div>
-                            <p className="text-xs font-semibold text-slate-700">
-                              No {header.format.toLowerCase()}s found in Medias
-                            </p>
-                            <p className="text-[11px] text-slate-500">
-                              Click &quot;Upload New&quot; above to add an image to your library.
-                            </p>
-                          </div>
-                        ) : (
-                          <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 max-h-52 overflow-y-auto pr-1">
-                            {relevantMedias.map((m) => {
-                              const isSelected =
-                                selectedMediaId === m.id ||
-                                headerMediaUrl === `/api/medias/${m.filename}`;
-                              const fileUrl = `/api/medias/${m.filename}`;
-
-                              return (
-                                <div
-                                  key={m.id}
-                                  onClick={() => {
-                                    setSelectedMediaId(m.id);
-                                    setHeaderMediaUrl(fileUrl);
-                                  }}
-                                  className={`group relative rounded-xl border p-1.5 bg-white transition-all cursor-pointer flex flex-col justify-between ${
-                                    isSelected
-                                      ? "border-emerald-500 ring-2 ring-emerald-500/25 bg-emerald-50/20 shadow-xs"
-                                      : "border-slate-200 hover:border-emerald-300 hover:shadow-2xs"
-                                  }`}
-                                >
-                                  {/* Thumbnail */}
-                                  <div className="relative aspect-video rounded-lg overflow-hidden bg-slate-100 flex items-center justify-center">
-                                    {m.mimeType.startsWith("image/") ? (
-                                      // eslint-disable-next-line @next/next/no-img-element
-                                      <img
-                                        src={fileUrl}
-                                        alt={m.filename}
-                                        className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-200"
-                                      />
-                                    ) : (
-                                      <div className="text-[10px] text-slate-500 font-bold uppercase">
-                                        {m.mimeType.split("/")[1] || "FILE"}
-                                      </div>
-                                    )}
-
-                                    {/* Selected Checkmark Badge */}
-                                    {isSelected && (
-                                      <div className="absolute top-1 right-1 w-5 h-5 rounded-full bg-emerald-600 text-white flex items-center justify-center shadow-xs">
-                                        <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M5 13l4 4L19 7" />
-                                        </svg>
-                                      </div>
-                                    )}
-                                  </div>
-
-                                  {/* Info */}
-                                  <div className="pt-1.5 px-0.5">
-                                    <p
-                                      className={`text-[11px] font-semibold truncate ${
-                                        isSelected ? "text-emerald-950 font-bold" : "text-slate-700"
-                                      }`}
-                                      title={m.filename}
-                                    >
-                                      {m.filename}
-                                    </p>
-                                    <div className="flex items-center justify-between text-[10px] text-slate-400">
-                                      <span>{formatFileSize(m.sizeInBytes)}</span>
-                                      {isSelected && (
-                                        <span className="text-emerald-600 font-bold">Selected</span>
-                                      )}
-                                    </div>
-                                  </div>
-                                </div>
-                              );
-                            })}
-                          </div>
                         )}
                       </div>
                     )}
@@ -809,8 +657,8 @@ export const TemplateSelectorModal: React.FC<TemplateSelectorModalProps> = ({
                           placeholder={`Enter public direct HTTPS ${header.format.toLowerCase()} URL`}
                           value={headerMediaUrl}
                           onChange={(e) => {
-                            setSelectedMediaId(null);
                             setHeaderMediaUrl(e.target.value);
+                            setHeaderFilename("");
                           }}
                           className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 text-slate-800 placeholder:text-slate-400"
                         />
@@ -1029,12 +877,12 @@ export const TemplateSelectorModal: React.FC<TemplateSelectorModalProps> = ({
                                     (e.target as HTMLElement).style.display = "none";
                                   }}
                                 />
-                                {selectedMedia && (
+                                {headerFilename && (
                                   <div className="absolute bottom-1.5 right-1.5 px-2 py-0.5 rounded-md bg-slate-900/75 backdrop-blur-xs text-[10px] text-white font-medium flex items-center gap-1 shadow-xs">
                                     <svg className="w-3 h-3 text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M5 13l4 4L19 7" />
                                     </svg>
-                                    <span className="truncate max-w-[140px]">{selectedMedia.filename}</span>
+                                    <span className="truncate max-w-[140px]">{headerFilename}</span>
                                   </div>
                                 )}
                               </>
@@ -1044,7 +892,7 @@ export const TemplateSelectorModal: React.FC<TemplateSelectorModalProps> = ({
                                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
                                 </svg>
                                 <span className="text-[10px] mt-1 block font-medium">Header Image Preview</span>
-                                <span className="text-[9px] text-slate-400">Select an image from medias</span>
+                                <span className="text-[9px] text-slate-400">Upload an image above</span>
                               </div>
                             )}
                           </div>

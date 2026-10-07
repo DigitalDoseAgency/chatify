@@ -13,7 +13,6 @@ import {
   type Campaign,
   type Contact,
   type BusinessCredential,
-  type Media,
 } from "@/lib/db/schema";
 import { type MetaTemplate } from "@/lib/meta/templates";
 import { type FlowSummary } from "@/lib/types/flows";
@@ -24,7 +23,6 @@ import {
   launchCampaignAction,
   type CampaignInput,
 } from "@/app/(dashboard)/campaigns/actions";
-import { uploadMediaAction } from "@/app/(dashboard)/medias/actions";
 import { PhoneMockupFrame } from "@/components/common/PhoneMockupFrame";
 import {
   RocketIcon,
@@ -58,7 +56,7 @@ export interface CampaignFormProps {
   campaign?: Campaign | null;
   contacts?: Contact[];
   credential?: BusinessCredential | null;
-  medias?: Media[];
+  medias?: unknown[];
   metaTemplates?: MetaTemplate[];
   flows?: FlowSummary[];
 }
@@ -193,11 +191,8 @@ export default function CampaignForm({
   const [newKeyword, setNewKeyword] = useState("");
 
   // Step 2 Media & Template State
-  const [userMedias, setUserMedias] = useState<Media[]>(medias);
   const [isUploadingMedia, setIsUploadingMedia] = useState(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
-  const [isMediaPickerOpen, setIsMediaPickerOpen] = useState(false);
-  const [mediaSearch, setMediaSearch] = useState("");
 
   // Convert Meta templates only (No static/hardcoded presets)
   const allTemplates = useMemo<UnifiedTemplate[]>(() => {
@@ -281,44 +276,20 @@ export default function CampaignForm({
     if (initialTemplateData.headerMediaUrl) {
       return initialTemplateData.headerMediaUrl as string;
     }
-    const firstImg = medias.find((m) => m.mimeType.startsWith("image/"));
-    return firstImg ? `/api/medias/${firstImg.filename}` : "";
+    return "";
   });
   const [headerMediaId, setHeaderMediaId] = useState<string>(() => {
     if (initialTemplateData.headerMediaId) {
       return initialTemplateData.headerMediaId as string;
     }
-    const firstImg = medias.find((m) => m.mimeType.startsWith("image/"));
-    return firstImg ? firstImg.id : "";
+    return "";
   });
   const [headerFilename, setHeaderFilename] = useState<string>(() => {
     if (initialTemplateData.headerFilename) {
       return initialTemplateData.headerFilename as string;
     }
-    const firstImg = medias.find((m) => m.mimeType.startsWith("image/"));
-    return firstImg ? firstImg.filename : "";
+    return "";
   });
-
-  const availableImageMedias = useMemo(() => {
-    return userMedias.filter((m) => m.mimeType.startsWith("image/"));
-  }, [userMedias]);
-
-  const filteredUserMedias = useMemo(() => {
-    let list = userMedias;
-    if (headerType === "image") {
-      list = list.filter((m) => m.mimeType.startsWith("image/"));
-    } else if (headerType === "video") {
-      list = list.filter((m) => m.mimeType.startsWith("video/"));
-    } else if (headerType === "document") {
-      list = list.filter(
-        (m) =>
-          !m.mimeType.startsWith("image/") && !m.mimeType.startsWith("video/"),
-      );
-    }
-    if (!mediaSearch.trim()) return list;
-    const q = mediaSearch.toLowerCase();
-    return list.filter((m) => m.filename.toLowerCase().includes(q));
-  }, [userMedias, mediaSearch, headerType]);
 
   const [templateHeader, setTemplateHeader] = useState(
     (initialTemplateData.header as string) || allTemplates[0]?.header || "",
@@ -573,20 +544,6 @@ export default function CampaignForm({
     setTemplateFooter(template.footer);
     setTemplateButtons([...template.buttons]);
 
-    if (template.headerType === "image") {
-      const currentIsImage = userMedias.some(
-        (m) => m.id === headerMediaId && m.mimeType.startsWith("image/"),
-      );
-      if (!currentIsImage) {
-        const firstImg = userMedias.find((m) => m.mimeType.startsWith("image/"));
-        if (firstImg) {
-          setHeaderMediaId(firstImg.id);
-          setHeaderFilename(firstImg.filename);
-          setHeaderMediaUrl(`/api/medias/${firstImg.filename}`);
-        }
-      }
-    }
-
     const detected = Array.from(
       new Set([
         ...extractVariablesFromText(template.header),
@@ -638,12 +595,6 @@ export default function CampaignForm({
     });
   };
 
-  const handleSelectMediaAsset = (m: Media) => {
-    setHeaderMediaId(m.id);
-    setHeaderFilename(m.filename);
-    setHeaderMediaUrl(`/api/medias/${m.filename}`);
-  };
-
   const handleUploadFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = e.target.files;
     if (!files || files.length === 0) return;
@@ -655,14 +606,18 @@ export default function CampaignForm({
     formData.append("files", files[0]);
 
     try {
-      const res = await uploadMediaAction(formData);
-      if (res.success && res.data && res.data.length > 0) {
-        const uploaded = res.data[0];
-        setUserMedias([uploaded, ...userMedias]);
-        handleSelectMediaAsset(uploaded);
-        setIsMediaPickerOpen(false);
+      const res = await fetch("/api/medias/upload", {
+        method: "POST",
+        body: formData,
+      });
+      const data = await res.json();
+      if (res.ok && data.success && data.data && data.data.length > 0) {
+        const uploaded = data.data[0];
+        setHeaderMediaId(uploaded.filename);
+        setHeaderFilename(uploaded.filename);
+        setHeaderMediaUrl(uploaded.url || `/api/medias/${uploaded.filename}`);
       } else {
-        setUploadError(res.error || "Failed to upload media file.");
+        setUploadError(data.error || "Failed to upload image.");
       }
     } catch (err) {
       setUploadError(
@@ -1629,22 +1584,22 @@ export default function CampaignForm({
               </span>
             </div>
 
-            {/* Header Image Selection Card (from Media Library) */}
+            {/* Header Image Selection Card */}
             {headerType === "image" && (
               <div className="p-4 rounded-2xl border border-slate-200/90 bg-white shadow-xs space-y-3">
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-2">
                     <PhotoIcon className="w-4 h-4 text-emerald-600" />
                     <span className="text-xs font-bold text-slate-900">
-                      Header Image (Media Library)
+                      Header Image
                     </span>
                   </div>
                   <span className="px-2 py-0.5 rounded text-[9px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 font-mono">
-                    MEDIA IMAGE
+                    IMAGE HEADER
                   </span>
                 </div>
 
-                {/* Selected Image Preview Bar */}
+                {/* Selected Image Preview & Direct Upload Bar */}
                 <div className="p-2.5 rounded-xl border border-slate-200 bg-slate-50/80 flex items-center justify-between gap-2.5">
                   <div className="flex items-center gap-2.5 min-w-0">
                     <div className="w-12 h-12 rounded-lg overflow-hidden bg-slate-800 shrink-0 border border-slate-200">
@@ -1666,77 +1621,37 @@ export default function CampaignForm({
                         className="text-xs font-bold text-slate-800 block truncate"
                         title={headerFilename || "Selected image"}
                       >
-                        {headerFilename || (headerMediaUrl ? "Media Image Selected" : "No Image Selected")}
+                        {headerFilename || (headerMediaUrl ? "Image Selected" : "No Image Uploaded")}
                       </span>
                       <span className="text-[10px] text-emerald-600 font-semibold flex items-center gap-1">
                         <CheckIcon className="w-3 h-3" />
-                        <span>Selected from Media Library</span>
+                        <span>Ready for Broadcast</span>
                       </span>
                     </div>
                   </div>
 
+                  <input
+                    ref={fileInputRef}
+                    type="file"
+                    accept="image/*"
+                    className="hidden"
+                    onChange={handleUploadFile}
+                  />
+
                   <button
                     type="button"
-                    onClick={() => setIsMediaPickerOpen(true)}
-                    className="px-3 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-100 text-xs font-semibold text-slate-700 flex items-center gap-1.5 cursor-pointer shadow-2xs shrink-0 transition"
+                    onClick={() => fileInputRef.current?.click()}
+                    disabled={isUploadingMedia}
+                    className="px-3 py-1.5 rounded-lg border border-emerald-600 bg-emerald-50 hover:bg-emerald-100 text-xs font-semibold text-emerald-700 flex items-center gap-1.5 cursor-pointer shadow-2xs shrink-0 transition"
                   >
-                    <FolderIcon className="w-3.5 h-3.5 text-emerald-600" />
-                    <span>Select Media</span>
+                    <svg className="w-3.5 h-3.5 text-emerald-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
+                    </svg>
+                    <span>{isUploadingMedia ? "Uploading..." : "Upload Image"}</span>
                   </button>
                 </div>
-
-                {/* Quick-Pick Horizontal Row of Media Images */}
-                {availableImageMedias.length > 0 && (
-                  <div className="space-y-1.5 pt-0.5">
-                    <div className="flex items-center justify-between text-[11px] text-slate-500">
-                      <span>Select image from medias:</span>
-                      {availableImageMedias.length > 4 && (
-                        <button
-                          type="button"
-                          onClick={() => setIsMediaPickerOpen(true)}
-                          className="text-emerald-600 hover:text-emerald-700 font-semibold cursor-pointer"
-                        >
-                          View all ({availableImageMedias.length})
-                        </button>
-                      )}
-                    </div>
-                    <div className="grid grid-cols-4 gap-2">
-                      {availableImageMedias.slice(0, 4).map((m) => {
-                        const isSelected =
-                          headerMediaId === m.id ||
-                          headerMediaUrl === `/api/medias/${m.filename}`;
-                        return (
-                          <div
-                            key={m.id}
-                            onClick={() => handleSelectMediaAsset(m)}
-                            className={`group relative rounded-xl border p-1 cursor-pointer transition-all overflow-hidden ${
-                              isSelected
-                                ? "border-emerald-600 ring-2 ring-emerald-500/30 bg-emerald-50/50 shadow-xs"
-                                : "border-slate-200 hover:border-slate-300 bg-white"
-                            }`}
-                            title={m.filename}
-                          >
-                            <div className="relative aspect-square rounded-lg overflow-hidden bg-slate-100 flex items-center justify-center">
-                              {/* eslint-disable-next-line @next/next/no-img-element */}
-                              <img
-                                src={`/api/medias/${m.filename}`}
-                                alt={m.filename}
-                                className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-150"
-                              />
-                              {isSelected && (
-                                <div className="absolute top-1 right-1 w-4 h-4 rounded-full bg-emerald-600 text-white flex items-center justify-center shadow-xs">
-                                  <CheckIcon className="w-2.5 h-2.5" />
-                                </div>
-                              )}
-                            </div>
-                            <p className="text-[9px] font-medium text-slate-700 truncate mt-1 text-center">
-                              {m.filename}
-                            </p>
-                          </div>
-                        );
-                      })}
-                    </div>
-                  </div>
+                {uploadError && (
+                  <p className="text-[11px] text-rose-600">{uploadError}</p>
                 )}
               </div>
             )}
@@ -1887,7 +1802,7 @@ export default function CampaignForm({
                       <span>Header IMAGE Asset</span>
                     </span>
                     <span className="px-2 py-0.5 rounded text-[9px] font-bold bg-emerald-50 text-emerald-700 uppercase font-mono border border-emerald-200">
-                      MEDIA LIBRARY
+                      UPLOAD IMAGE
                     </span>
                   </div>
 
@@ -1909,69 +1824,27 @@ export default function CampaignForm({
                       </div>
                       <div>
                         <span className="text-xs font-bold text-slate-900 block truncate max-w-[200px]" title={headerFilename || "Selected image"}>
-                          {headerFilename || (headerMediaUrl ? "Media Image Selected" : "No Media Selected")}
+                          {headerFilename || (headerMediaUrl ? "Image Selected" : "No Image Uploaded")}
                         </span>
                         <span className="text-[11px] text-emerald-600 font-medium flex items-center gap-1">
                           <CheckIcon className="w-3.5 h-3.5" />
-                          <span>Selected from Media Library</span>
+                          <span>Direct Image Upload</span>
                         </span>
                       </div>
                     </div>
 
                     <button
                       type="button"
-                      onClick={() => setIsMediaPickerOpen(true)}
-                      className="px-3.5 py-2 rounded-xl border border-gray-200 bg-white hover:bg-gray-50 text-xs font-semibold text-gray-700 flex items-center gap-1.5 cursor-pointer shadow-2xs"
+                      onClick={() => fileInputRef.current?.click()}
+                      disabled={isUploadingMedia}
+                      className="px-3.5 py-2 rounded-xl border border-emerald-600 bg-emerald-50 hover:bg-emerald-100 text-xs font-semibold text-emerald-700 flex items-center gap-1.5 cursor-pointer shadow-2xs"
                     >
-                      <FolderIcon className="w-3.5 h-3.5 text-emerald-600" />
-                      <span>Select Media Image</span>
+                      <svg className="w-3.5 h-3.5 text-emerald-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
+                      </svg>
+                      <span>{isUploadingMedia ? "Uploading..." : "Upload Image"}</span>
                     </button>
                   </div>
-
-                  {/* Quick-Pick row inside configure modal */}
-                  {availableImageMedias.length > 0 && (
-                    <div className="space-y-1.5 pt-1">
-                      <span className="text-[11px] font-medium text-slate-500 block">
-                        Or click an image below to select:
-                      </span>
-                      <div className="grid grid-cols-4 gap-2">
-                        {availableImageMedias.slice(0, 4).map((m) => {
-                          const isSelected =
-                            headerMediaId === m.id ||
-                            headerMediaUrl === `/api/medias/${m.filename}`;
-                          return (
-                            <div
-                              key={m.id}
-                              onClick={() => handleSelectMediaAsset(m)}
-                              className={`group relative rounded-xl border p-1 cursor-pointer transition-all overflow-hidden ${
-                                isSelected
-                                  ? "border-emerald-600 ring-2 ring-emerald-500/30 bg-emerald-50/50 shadow-xs"
-                                  : "border-slate-200 hover:border-slate-300 bg-white"
-                              }`}
-                              title={m.filename}
-                            >
-                              <div className="relative aspect-square rounded-lg overflow-hidden bg-slate-100 flex items-center justify-center">
-                                {/* eslint-disable-next-line @next/next/no-img-element */}
-                                <img
-                                  src={`/api/medias/${m.filename}`}
-                                  alt={m.filename}
-                                  className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-150"
-                                />
-                                {isSelected && (
-                                  <div className="absolute top-1 right-1 w-4 h-4 rounded-full bg-emerald-600 text-white flex items-center justify-center shadow-xs">
-                                    <CheckIcon className="w-2.5 h-2.5" />
-                                  </div>
-                                )}
-                              </div>
-                              <p className="text-[9px] font-medium text-slate-700 truncate mt-1 text-center">
-                                {m.filename}
-                              </p>
-                            </div>
-                          );
-                        })}
-                      </div>
-                    </div>
-                  )}
                 </div>
 
                 {/* 2. Body Variables Box */}
@@ -2156,183 +2029,7 @@ export default function CampaignForm({
         </div>
       )}
 
-      {/* ========================================================= */}
-      {/* MEDIA SELECTION MODAL (SELECT FROM UPLOADED MEDIAS) */}
-      {/* ========================================================= */}
-      {isMediaPickerOpen && (
-        <div className="fixed inset-0 z-60 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs animate-in fade-in duration-150">
-          <div className="relative w-full max-w-2xl bg-white rounded-3xl border border-gray-200 shadow-2xl overflow-hidden flex flex-col max-h-[85vh]">
-            {/* Header */}
-            <div className="p-5 pb-3 border-b border-gray-100 flex justify-between items-start">
-              <div>
-                <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
-                  <FolderIcon className="w-4 h-4 text-emerald-600" />
-                  <span>
-                    {headerType === "image"
-                      ? "Select Image from Media Library"
-                      : "Select Media from Library"}
-                  </span>
-                </h3>
-                <p className="text-xs text-gray-500 mt-0.5">
-                  {headerType === "image"
-                    ? "Choose an image from your uploaded Media Library to use as the template header."
-                    : "Choose a media file from your uploaded Media Library."}
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setIsMediaPickerOpen(false)}
-                className="w-8 h-8 rounded-full border border-gray-200 hover:bg-gray-100 flex items-center justify-center text-gray-400 hover:text-gray-700 text-sm cursor-pointer"
-              >
-                <XMarkIcon className="w-4 h-4" />
-              </button>
-            </div>
 
-            {/* Action Bar: Search & Count */}
-            <div className="p-4 border-b border-gray-100 bg-gray-50/50 flex items-center justify-between gap-3">
-              <div className="relative flex-1">
-                <input
-                  type="text"
-                  placeholder={
-                    headerType === "image"
-                      ? "Search images by filename..."
-                      : "Search media by filename..."
-                  }
-                  value={mediaSearch}
-                  onChange={(e) => setMediaSearch(e.target.value)}
-                  className="w-full pl-8 pr-3 py-2 rounded-xl border border-gray-200 bg-white text-xs text-slate-900 focus:outline-none focus:border-emerald-500 font-medium"
-                />
-                <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-gray-400">
-                  <MagnifyingGlassIcon className="w-4 h-4" />
-                </span>
-              </div>
-
-              <span className="text-xs font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2.5 py-1 rounded-lg shrink-0">
-                {filteredUserMedias.length} image(s) available
-              </span>
-            </div>
-
-            {uploadError && (
-              <div className="mx-4 mt-3 p-2.5 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs">
-                {uploadError}
-              </div>
-            )}
-
-            {/* Media Grid */}
-            <div className="flex-1 overflow-y-auto p-4">
-              {filteredUserMedias.length === 0 ? (
-                <div className="py-12 text-center space-y-2">
-                  <PhotoIcon className="w-10 h-10 text-gray-300 mx-auto" />
-                  <p className="text-xs font-bold text-slate-700">
-                    {mediaSearch
-                      ? "No matching media files found"
-                      : "No images found in your Media Library"}
-                  </p>
-                  <p className="text-[11px] text-gray-400 max-w-xs mx-auto">
-                    You can manage and upload images in the{" "}
-                    <Link href="/medias" className="text-emerald-600 underline font-semibold">
-                      Medias
-                    </Link>{" "}
-                    section.
-                  </p>
-                </div>
-              ) : (
-                <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-                  {filteredUserMedias.map((m) => {
-                    const isSelected =
-                      headerMediaId === m.id ||
-                      headerMediaUrl === `/api/medias/${m.filename}`;
-                    const isImg = m.mimeType.startsWith("image/");
-                    const isVid = m.mimeType.startsWith("video/");
-
-                    return (
-                      <div
-                        key={m.id}
-                        onClick={() => {
-                          handleSelectMediaAsset(m);
-                          setIsMediaPickerOpen(false);
-                        }}
-                        className={`group relative rounded-2xl border p-2 cursor-pointer transition-all ${
-                          isSelected
-                            ? "border-emerald-600 bg-emerald-50/40 ring-2 ring-emerald-600/20 shadow-xs"
-                            : "border-gray-200 hover:border-emerald-400 bg-white hover:shadow-2xs"
-                        }`}
-                      >
-                        {/* Selected Checkmark Badge */}
-                        {isSelected && (
-                          <div className="absolute top-3 right-3 z-10 w-5 h-5 rounded-full bg-emerald-600 text-white flex items-center justify-center shadow-xs">
-                            <CheckIcon className="w-3 h-3" />
-                          </div>
-                        )}
-
-                        {/* Thumbnail Container */}
-                        <div className="aspect-video w-full rounded-xl overflow-hidden bg-slate-900 flex items-center justify-center mb-2">
-                          {isImg ? (
-                            /* eslint-disable-next-line @next/next/no-img-element */
-                            <img
-                              src={`/api/medias/${m.filename}`}
-                              alt={m.filename}
-                              className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-200"
-                            />
-                          ) : isVid ? (
-                            <div className="flex flex-col items-center text-purple-400">
-                              <VideoCameraIcon className="w-6 h-6" />
-                              <span className="text-[9px] font-mono mt-1">
-                                VIDEO
-                              </span>
-                            </div>
-                          ) : (
-                            <div className="flex flex-col items-center text-blue-400">
-                              <DocumentTextIcon className="w-6 h-6" />
-                              <span className="text-[9px] font-mono mt-1">
-                                DOCUMENT
-                              </span>
-                            </div>
-                          )}
-                        </div>
-
-                        {/* Details */}
-                        <div className="space-y-0.5 px-0.5">
-                          <p
-                            className="text-xs font-semibold text-slate-800 truncate"
-                            title={m.filename}
-                          >
-                            {m.filename}
-                          </p>
-                          <div className="flex items-center justify-between text-[10px] text-gray-400 font-mono">
-                            <span className="uppercase">
-                              {m.mimeType.split("/")[1] || "FILE"}
-                            </span>
-                            <span>{(m.sizeInBytes / 1024).toFixed(0)} KB</span>
-                          </div>
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              )}
-            </div>
-
-            {/* Footer */}
-            <div className="p-3.5 px-5 border-t border-gray-100 bg-gray-50/50 flex items-center justify-between">
-              <span className="text-xs text-gray-500">
-                {headerFilename ? (
-                  <span>Selected: <strong>{headerFilename}</strong></span>
-                ) : (
-                  <span>{filteredUserMedias.length} media file(s) available</span>
-                )}
-              </span>
-              <button
-                type="button"
-                onClick={() => setIsMediaPickerOpen(false)}
-                className="px-4 py-2 rounded-xl border border-gray-200 bg-white hover:bg-gray-100 text-xs font-semibold text-gray-700 cursor-pointer"
-              >
-                Done
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
 
       {/* ========================================================= */}
       {/* STEP 3: AUTOMATION FLOWS */}

@@ -3,7 +3,6 @@ import Link from "next/link";
 import { requireAgent } from "@/lib/auth";
 import { getBusinessCredentialsByUserId } from "@/lib/db/queries/business-credentials";
 import { getContactsByUserId } from "@/lib/db/queries/contacts";
-import { getMediasByUserId } from "@/lib/db/queries/medias";
 import { getFlowsByUserId } from "@/lib/db/queries/flows";
 import { getWabaTemplates, type MetaTemplate } from "@/lib/meta/templates";
 import CampaignForm from "@/components/campaigns/CampaignForm";
@@ -23,21 +22,18 @@ export default async function AgentNewCampaignPage() {
 
   let credential = null;
   let contactsList: any[] = [];
-  let userMedias: any[] = [];
   let flowsData: { flows: any[] } = { flows: [] };
   let metaTemplates: MetaTemplate[] = [];
 
   if (tenantUserId && hasCampaignsPermission) {
     try {
-      const [rawCred, contacts, medias, flows] = await Promise.all([
+      const [rawCred, contacts, flows] = await Promise.all([
         getBusinessCredentialsByUserId(tenantUserId),
         getContactsByUserId(tenantUserId),
-        getMediasByUserId(tenantUserId),
         getFlowsByUserId(tenantUserId, { limit: 100 }),
       ]);
       credential = rawCred ? JSON.parse(JSON.stringify(rawCred)) : null;
       contactsList = contacts || [];
-      userMedias = medias || [];
       flowsData = flows || { flows: [] };
 
       if (credential?.wabaId && credential?.accessToken) {
@@ -111,7 +107,6 @@ export default async function AgentNewCampaignPage() {
             <CampaignForm
               contacts={contactsList}
               credential={credential}
-              medias={userMedias}
               metaTemplates={metaTemplates}
               flows={flowsData.flows}
             />

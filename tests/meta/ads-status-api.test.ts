@@ -57,6 +57,9 @@ mock.module("@/lib/db/queries/business-credentials", () => ({
       null
     );
   },
+  updateBusinessCredentials: async () => ({ id: "mock-cred-123" }),
+  getBusinessCredentialsByPhoneNumberId: async () => null,
+  getBusinessCredentialsByWabaId: async () => null,
 }));
 
 // Mock meta ads query module

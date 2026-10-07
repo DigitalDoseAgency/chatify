@@ -1,133 +1,97 @@
-import { describe, it, expect, mock, beforeEach } from "bun:test";
+import { describe, it, expect, beforeEach, afterEach, spyOn } from "bun:test";
 import { NextRequest } from "next/server";
+import * as auth from "@/lib/auth";
+import * as convQueries from "@/lib/db/queries/conversations";
+import * as credQueries from "@/lib/db/queries/business-credentials";
+import * as msgQueries from "@/lib/db/queries/messages";
+import * as catQueries from "@/lib/db/queries/catalogs";
+import * as socketServer from "@/lib/socket/server";
+import * as waMessaging from "@/lib/meta/whatsapp-messaging";
+import { POST } from "@/app/api/conversations/[id]/messages/product/route";
 
 let dispatchedPayloads: any[] = [];
 const mockMessagesDb: any[] = [];
 
-// Mock auth module
-mock.module("@/lib/auth", () => ({
-  getCurrentUser: async () => ({
-    id: "mock-user-123",
-    email: "business@example.com",
-    role: "business",
-  }),
-  getEffectiveUserId: (user?: any) =>
-    user?.role === "agent" && user?.tenantUserId
-      ? user.tenantUserId
-      : user?.id || "mock-user-123",
-  requireBusiness: async () => ({
-    id: "mock-user-123",
-    email: "business@example.com",
-    role: "business",
-  }),
-}));
-
-// Mock DB queries
-mock.module("@/lib/db/queries", () => ({
-  getConversationById: async (id: number, tenantUserId: string) => {
-    if (id === 101) {
-      return {
-        id: 101,
-        userId: tenantUserId,
-        customerPhone: "+15551234567",
-        phoneNumberId: "phone_12345",
-      };
-    }
-    return null;
-  },
-  getBusinessCredentialsByUserId: async (userId: string) => ({
-    id: "cred-1",
-    userId,
-    wabaId: "waba_12345",
-    phoneNumberId: "phone_12345",
-    accessToken: "meta_access_token_123",
-  }),
-  getEffectiveMetaAdsToken: (cred: any) => cred?.accessToken,
-  createMessage: async (data: any) => {
-    const msg = { ...data, id: mockMessagesDb.length + 1, createdAt: new Date() };
-    mockMessagesDb.push(msg);
-    return msg;
-  },
-  updateConversationLastMessage: async () => true,
-  getLastInboundMessage: async () => null,
-}));
-
-// Mock catalog query for active catalog
-mock.module("@/lib/db/queries/catalogs", () => ({
-  getActiveWabaCatalog: async (userId: string) => ({
-    id: "cat_active_123",
-    userId,
-    name: "Active Storefront",
-    isLinkedToWaba: true,
-  }),
-  getCatalogsByUserId: async () => [],
-  getCatalogById: async () => null,
-  upsertCatalog: async () => ({}),
-  setWabaActiveCatalog: async () => true,
-}));
-
-// Mock socket
-mock.module("@/lib/socket/server", () => ({
-  emitNewMessage: () => {},
-  emitConversationUpdated: () => {},
-}));
-
-// Mock messaging client
-mock.module("@/lib/meta/whatsapp-messaging", () => ({
-  cleanPhoneNumber: (phone: string) => phone.replace(/\D/g, ""),
-  sendWhatsAppInteractiveMessage: async (params: any) => {
-    dispatchedPayloads.push(params);
-    return {
-      success: true,
-      metaMessageId: "wamid.HBgLMTEyMjMzNAA=",
-    };
-  },
-  buildSingleProductMessage: (catalogId: string, productRetailerId: string, bodyText: string, footerText?: string) => ({
-    type: "product",
-    body: { text: bodyText },
-    ...(footerText ? { footer: { text: footerText } } : {}),
-    action: {
-      catalog_id: catalogId,
-      product_retailer_id: productRetailerId,
-    },
-  }),
-  buildMultiProductMessage: (
-    catalogId: string,
-    headerText: string,
-    bodyText: string,
-    sections: any[],
-    footerText?: string
-  ) => ({
-    type: "product_list",
-    header: { type: "text", text: headerText },
-    body: { text: bodyText },
-    ...(footerText ? { footer: { text: footerText } } : {}),
-    action: {
-      catalog_id: catalogId,
-      sections,
-    },
-  }),
-  buildCatalogMessage: (bodyText: string, footerText?: string, thumbnailProductRetailerId?: string) => ({
-    type: "catalog_message",
-    body: { text: bodyText },
-    ...(footerText ? { footer: { text: footerText } } : {}),
-    action: {
-      name: "catalog_message",
-      ...(thumbnailProductRetailerId
-        ? { parameters: { thumbnail_product_retailer_id: thumbnailProductRetailerId } }
-        : {}),
-    },
-  }),
-}));
-
 describe("Ticket 05: Interactive WhatsApp Product Messages API Seam", () => {
+  let spies: any[] = [];
+
   beforeEach(() => {
     dispatchedPayloads.length = 0;
     mockMessagesDb.length = 0;
+    spies = [];
+
+    spies.push(
+      spyOn(auth, "getCurrentUser").mockResolvedValue({
+        id: "mock-user-123",
+        email: "business@example.com",
+        role: "business",
+      } as any)
+    );
+
+    spies.push(spyOn(auth, "getEffectiveUserId").mockReturnValue("mock-user-123"));
+
+    spies.push(
+      spyOn(convQueries, "getConversationById").mockImplementation(async (id: number) => {
+        if (id === 101) {
+          return {
+            id: 101,
+            userId: "mock-user-123",
+            customerPhone: "+15551234567",
+            phoneNumberId: "phone_12345",
+          } as any;
+        }
+        return null;
+      })
+    );
+
+    spies.push(spyOn(convQueries, "updateConversationLastMessage").mockResolvedValue(true as any));
+
+    spies.push(
+      spyOn(credQueries, "getBusinessCredentialsByUserId").mockResolvedValue({
+        id: "cred-1",
+        userId: "mock-user-123",
+        wabaId: "waba_12345",
+        phoneNumberId: "phone_12345",
+        accessToken: "meta_access_token_123",
+      } as any)
+    );
+
+    spies.push(
+      spyOn(msgQueries, "createMessage").mockImplementation(async (data: any) => {
+        const msg = { ...data, id: mockMessagesDb.length + 1, createdAt: new Date() };
+        mockMessagesDb.push(msg);
+        return msg as any;
+      })
+    );
+
+    spies.push(
+      spyOn(catQueries, "getActiveWabaCatalog").mockResolvedValue({
+        id: "cat_active_123",
+        userId: "mock-user-123",
+        name: "Active Storefront",
+        isLinkedToWaba: true,
+      } as any)
+    );
+
+    spies.push(spyOn(socketServer, "emitNewMessage").mockImplementation(() => {}));
+    spies.push(spyOn(socketServer, "emitConversationUpdated").mockImplementation(() => {}));
+
+    spies.push(
+      spyOn(waMessaging, "sendWhatsAppInteractiveMessage").mockImplementation(async (params: any) => {
+        dispatchedPayloads.push(params);
+        return {
+          success: true,
+          metaMessageId: "wamid.HBgLMTEyMjMzNAA=",
+        };
+      })
+    );
+  });
+
+  afterEach(() => {
+    spies.forEach((s) => s?.mockRestore());
   });
 
   it("POST /api/conversations/[id]/messages/product sends Single-Product Message (SPM)", async () => {
-    const { POST } = await import("@/app/api/conversations/[id]/messages/product/route");
     const req = new NextRequest("http://localhost:3000/api/conversations/101/messages/product", {
       method: "POST",
       body: JSON.stringify({
@@ -151,7 +115,6 @@ describe("Ticket 05: Interactive WhatsApp Product Messages API Seam", () => {
   });
 
   it("POST /api/conversations/[id]/messages/product sends Multi-Product Message (MPM)", async () => {
-    const { POST } = await import("@/app/api/conversations/[id]/messages/product/route");
     const req = new NextRequest("http://localhost:3000/api/conversations/101/messages/product", {
       method: "POST",
       body: JSON.stringify({
@@ -181,7 +144,6 @@ describe("Ticket 05: Interactive WhatsApp Product Messages API Seam", () => {
   });
 
   it("POST /api/conversations/[id]/messages/product sends Catalog Message (Storefront)", async () => {
-    const { POST } = await import("@/app/api/conversations/[id]/messages/product/route");
     const req = new NextRequest("http://localhost:3000/api/conversations/101/messages/product", {
       method: "POST",
       body: JSON.stringify({

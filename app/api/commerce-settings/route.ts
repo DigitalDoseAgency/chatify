@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getCurrentUser } from "@/lib/auth";
+import { getCurrentUser, getEffectiveUserId } from "@/lib/auth";
 import {
   getBusinessCredentialsByUserId,
   getEffectiveMetaAdsToken,
@@ -26,14 +26,8 @@ export async function GET() {
       );
     }
 
-    if (user.role === "agent") {
-      return NextResponse.json(
-        { success: false, error: "Forbidden. Business access required." },
-        { status: 403 }
-      );
-    }
-
-    const credential = await getBusinessCredentialsByUserId(user.id);
+    const effectiveUserId = getEffectiveUserId(user);
+    const credential = await getBusinessCredentialsByUserId(effectiveUserId);
     if (!credential || !credential.phoneNumberId) {
       return NextResponse.json(
         {

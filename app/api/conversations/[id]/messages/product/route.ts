@@ -2,10 +2,10 @@ import { NextRequest, NextResponse } from "next/server";
 import { getCurrentUser, getEffectiveUserId } from "@/lib/auth";
 import {
   getConversationById,
-  getBusinessCredentialsByUserId,
-  createMessage,
   updateConversationLastMessage,
-} from "@/lib/db/queries";
+} from "@/lib/db/queries/conversations";
+import { getBusinessCredentialsByUserId } from "@/lib/db/queries/business-credentials";
+import { createMessage } from "@/lib/db/queries/messages";
 import { getActiveWabaCatalog } from "@/lib/db/queries/catalogs";
 import {
   sendWhatsAppInteractiveMessage,

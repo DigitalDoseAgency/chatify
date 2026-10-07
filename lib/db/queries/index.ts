@@ -3,7 +3,6 @@ export * from "./business-credentials";
 export * from "./contacts";
 export * from "./campaigns";
 export * from "./campaign-messages";
-export * from "./medias";
 export * from "./flows";
 export * from "./conversations";
 export * from "./messages";

@@ -614,7 +614,6 @@ Broadcast campaigns are dispatched via BullMQ in [bullmq/queue.ts](file:///g:/Co
 - `/flows`, `/flows/[id]`: Visual drag-and-drop conversational automation canvas with live test simulations.
 - `/ads`: Meta Click to WhatsApp Ads builder, campaign creation wizard, real-time insights sync, and status toggles.
 - `/templates`: WhatsApp Message Templates management, Meta synchronization, template creation, and approval tracking.
-- `/medias`: Media library, asset uploads, MIME type inspection, and permanent storage tracking.
 - `/catalog`: WhatsApp Commerce catalog management and in-chat cart toggling.
 - `/orders`: WhatsApp cart orders received from customers inside conversations.
 - `/agents`: Agent staff management, permission configuration, and conversation delegation.
@@ -632,7 +631,6 @@ Restricted portal interface for operational staff authenticated with the `agent`
 - `/agent/campaigns`: Campaign viewing and execution within granted permissions.
 - `/agent/contacts`: Audience directory access.
 - `/agent/flows`: Flow inspection and testing.
-- `/agent/medias`: Workspace media library access.
 - `/agent/templates`: Approved message template browser.
 
 ### Administration Portal (`app/admin/*`)

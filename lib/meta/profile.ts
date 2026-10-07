@@ -245,7 +245,6 @@ export async function getWhatsAppPhoneDetails(
     "quality_rating",
     "code_verification_status",
     "messaging_limit_tier",
-    "whatsapp_business_account{id,name}",
     "status",
     "name_status",
     "new_display_name",

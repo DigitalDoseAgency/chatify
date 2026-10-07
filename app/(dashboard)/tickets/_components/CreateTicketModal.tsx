@@ -7,7 +7,6 @@ import {
 } from "@/lib/db/schema/enums";
 import { type Ticket } from "@/lib/db/schema/tickets";
 import { createTicketUserAction } from "../_actions/ticket-actions";
-import MediaImagePickerModal from "./MediaImagePickerModal";
 
 interface CreateTicketModalProps {
   isOpen: boolean;
@@ -25,8 +24,10 @@ export default function CreateTicketModal({
   const [category, setCategory] = useState<TicketCategory>("technical");
   const [priority, setPriority] = useState<TicketPriority>("medium");
   const [attachments, setAttachments] = useState<string[]>([]);
-  const [isMediaPickerOpen, setIsMediaPickerOpen] = useState(false);
+  const [isUploading, setIsUploading] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+
+  const fileInputRef = React.useRef<HTMLInputElement | null>(null);
 
   const [isPending, startTransition] = useTransition();
 
@@ -188,14 +189,14 @@ export default function CreateTicketModal({
             />
           </div>
 
-          {/* Attachments Section (Select from Medias, max 2) */}
+          {/* Attachments Section (Upload Images, max 2) */}
           <div>
             <div className="flex items-center justify-between mb-1.5">
               <label className="block text-xs font-semibold text-slate-700">
-                Attachments (Images from Media Library, max 2)
+                Attachments (Upload Images, max 2)
               </label>
               <span className="text-[11px] text-slate-400">
-                {attachments.length}/2 selected
+                {attachments.length}/2 uploaded
               </span>
             </div>
 
@@ -241,38 +242,84 @@ export default function CreateTicketModal({
               </div>
             )}
 
-            {/* Select Button or Max Limit Notice */}
+            <input
+              type="file"
+              ref={fileInputRef}
+              onChange={async (e) => {
+                const files = e.target.files;
+                if (!files || files.length === 0) return;
+                if (attachments.length >= 2) {
+                  setErrorMessage("Maximum 2 images allowed.");
+                  return;
+                }
+                setIsUploading(true);
+                setErrorMessage(null);
+                try {
+                  const remaining = 2 - attachments.length;
+                  const toUpload = Array.from(files).slice(0, remaining);
+                  for (const file of toUpload) {
+                    if (!file.type.startsWith("image/")) {
+                      setErrorMessage("Only image files are supported as attachments.");
+                      continue;
+                    }
+                    const formData = new FormData();
+                    formData.append("file", file);
+                    const res = await fetch("/api/medias/upload", {
+                      method: "POST",
+                      body: formData,
+                    });
+                    const json = await res.json();
+                    if (json.success && json.data?.url) {
+                      setAttachments((prev) => [...prev, json.data.url].slice(0, 2));
+                    } else {
+                      setErrorMessage(json.error || "Failed to upload image.");
+                    }
+                  }
+                } catch {
+                  setErrorMessage("Error uploading image.");
+                } finally {
+                  setIsUploading(false);
+                  if (fileInputRef.current) fileInputRef.current.value = "";
+                }
+              }}
+              accept="image/*"
+              multiple
+              className="hidden"
+            />
+
+            {/* Upload Button or Max Limit Notice */}
             {attachments.length < 2 ? (
               <button
                 type="button"
-                onClick={() => setIsMediaPickerOpen(true)}
-                className="w-full flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl border border-dashed border-slate-300 hover:border-emerald-500 bg-slate-50 hover:bg-emerald-50/50 text-xs font-semibold text-slate-600 hover:text-emerald-700 transition cursor-pointer"
+                disabled={isUploading}
+                onClick={() => fileInputRef.current?.click()}
+                className="w-full flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl border border-dashed border-slate-300 hover:border-emerald-500 bg-slate-50 hover:bg-emerald-50/50 text-xs font-semibold text-slate-600 hover:text-emerald-700 transition cursor-pointer disabled:opacity-50"
               >
-                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="w-4 h-4 text-emerald-600">
-                  <rect width="18" height="18" x="3" y="3" rx="2" ry="2" />
-                  <circle cx="9" cy="9" r="2" />
-                  <path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21" />
-                </svg>
-                <span>
-                  {attachments.length === 0
-                    ? "+ Select Images from Medias (Max 2)"
-                    : "+ Select 1 More Image from Medias"}
-                </span>
+                {isUploading ? (
+                  <>
+                    <div className="w-4 h-4 border-2 border-emerald-600 border-t-transparent rounded-full animate-spin" />
+                    <span>Uploading image...</span>
+                  </>
+                ) : (
+                  <>
+                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="w-4 h-4 text-emerald-600">
+                      <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                      <polyline points="17 8 12 3 7 8" />
+                      <line x1="12" y1="3" x2="12" y2="15" />
+                    </svg>
+                    <span>
+                      {attachments.length === 0
+                        ? "+ Upload Images (Max 2)"
+                        : "+ Upload 1 More Image"}
+                    </span>
+                  </>
+                )}
               </button>
             ) : (
               <div className="p-2 rounded-lg bg-emerald-50 border border-emerald-200 text-center text-xs font-semibold text-emerald-700">
-                ✓ Maximum 2 images selected
+                ✓ Maximum 2 images uploaded
               </div>
             )}
-
-            {/* Media Image Picker Modal */}
-            <MediaImagePickerModal
-              isOpen={isMediaPickerOpen}
-              onClose={() => setIsMediaPickerOpen(false)}
-              selectedUrls={attachments}
-              onConfirm={(urls) => setAttachments(urls.slice(0, 2))}
-              maxSelection={2}
-            />
           </div>
 
           {/* Footer Buttons */}

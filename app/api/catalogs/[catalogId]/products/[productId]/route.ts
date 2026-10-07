@@ -231,6 +231,22 @@ export async function DELETE(
     // Delete locally
     await deleteProductById(productId, user.id);
 
+    // Decrement catalog total count
+    try {
+      const { getCatalogById, upsertCatalog } = await import("@/lib/db/queries/catalogs");
+      const localCatalog = await getCatalogById(catalogId, user.id);
+      if (localCatalog && localCatalog.productCount > 0) {
+        await upsertCatalog({
+          id: catalogId,
+          userId: user.id,
+          name: localCatalog.name,
+          productCount: localCatalog.productCount - 1,
+        });
+      }
+    } catch (e) {
+      console.warn("[Products API]: Could not decrement catalog productCount:", e);
+    }
+
     return NextResponse.json({
       success: true,
       message: "Product deleted successfully from Meta catalog.",

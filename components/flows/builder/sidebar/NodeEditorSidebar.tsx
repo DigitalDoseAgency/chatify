@@ -19,8 +19,7 @@ import {
   type SelectionListItem,
   type AdReferralTriggerNodeData,
 } from "@/lib/types/flows";
-import { type Media } from "@/lib/db/schema";
-import MediaPickerModal from "../MediaPickerModal";
+import MediaPickerModal, { type UploadedMedia } from "../MediaPickerModal";
 import {
   ZapIcon,
   MessageSquareIcon,
@@ -54,11 +53,11 @@ export default function NodeEditorSidebar({
     isOpen: boolean;
     allowedType: "image" | "video" | "document" | "all";
     title: string;
-    onSelect: (media: Media) => void;
+    onSelect: (media: UploadedMedia) => void;
   }>({
     isOpen: false,
     allowedType: "all",
-    title: "Select Media",
+    title: "Upload Media",
     onSelect: () => {},
   });
 
@@ -505,7 +504,7 @@ function ImageEditor({
 }: {
   data: ImageNodeData;
   onChange: (d: Partial<ImageNodeData>) => void;
-  openMediaPicker: (cb: (m: Media) => void) => void;
+  openMediaPicker: (cb: (m: UploadedMedia) => void) => void;
 }) {
   const mediaUrl = data.filename ? `/api/medias/${data.filename}` : data.mediaUrl;
 
@@ -516,7 +515,7 @@ function ImageEditor({
           Image Media <span className="text-rose-500">*</span>
         </label>
         <p className="text-xs text-slate-500 mb-2.5">
-          Select an image from your uploaded media library to send to users.
+          Upload an image to send to users.
         </p>
 
         {mediaUrl ? (
@@ -541,11 +540,11 @@ function ImageEditor({
                     onChange({
                       mediaId: media.id,
                       filename: media.filename,
-                      mediaUrl: `/api/medias/${media.filename}`,
+                      mediaUrl: media.url || `/api/medias/${media.filename}`,
                     });
                   })
                 }
-                className="text-xs font-bold text-amber-600 hover:text-amber-700 shrink-0"
+                className="text-xs font-bold text-amber-600 hover:text-amber-700 shrink-0 cursor-pointer"
               >
                 Change
               </button>
@@ -559,14 +558,14 @@ function ImageEditor({
                 onChange({
                   mediaId: media.id,
                   filename: media.filename,
-                  mediaUrl: `/api/medias/${media.filename}`,
+                  mediaUrl: media.url || `/api/medias/${media.filename}`,
                 });
               })
             }
-            className="w-full py-8 border-2 border-dashed border-slate-300 bg-slate-50/50 hover:bg-slate-100/70 rounded-2xl flex flex-col items-center justify-center gap-2 text-slate-600 transition-colors"
+            className="w-full py-8 border-2 border-dashed border-slate-300 bg-slate-50/50 hover:bg-slate-100/70 rounded-2xl flex flex-col items-center justify-center gap-2 text-slate-600 transition-colors cursor-pointer"
           >
             <ImageIcon className="w-7 h-7 text-slate-400 stroke-[1.5]" />
-            <span className="text-xs font-semibold">Select Image from Media Library</span>
+            <span className="text-xs font-semibold">Upload Image</span>
           </button>
         )}
       </div>
@@ -597,7 +596,7 @@ function VideoEditor({
 }: {
   data: VideoNodeData;
   onChange: (d: Partial<VideoNodeData>) => void;
-  openMediaPicker: (cb: (m: Media) => void) => void;
+  openMediaPicker: (cb: (m: UploadedMedia) => void) => void;
 }) {
   return (
     <div className="space-y-4">
@@ -606,7 +605,7 @@ function VideoEditor({
           Video Media <span className="text-rose-500">*</span>
         </label>
         <p className="text-xs text-slate-500 mb-2.5">
-          Select an MP4/video file from your uploaded media library.
+          Upload an MP4 or video file.
         </p>
 
         {data.filename ? (
@@ -628,11 +627,11 @@ function VideoEditor({
                     onChange({
                       mediaId: media.id,
                       filename: media.filename,
-                      mediaUrl: `/api/medias/${media.filename}`,
+                      mediaUrl: media.url || `/api/medias/${media.filename}`,
                     });
                   })
                 }
-                className="text-xs font-bold text-purple-700 hover:text-purple-800 ml-2"
+                className="text-xs font-bold text-purple-700 hover:text-purple-800 ml-2 cursor-pointer"
               >
                 Change
               </button>
@@ -646,14 +645,14 @@ function VideoEditor({
                 onChange({
                   mediaId: media.id,
                   filename: media.filename,
-                  mediaUrl: `/api/medias/${media.filename}`,
+                  mediaUrl: media.url || `/api/medias/${media.filename}`,
                 });
               })
             }
-            className="w-full py-8 border-2 border-dashed border-slate-300 bg-slate-50/50 hover:bg-slate-100/70 rounded-2xl flex flex-col items-center justify-center gap-2 text-slate-600 transition-colors"
+            className="w-full py-8 border-2 border-dashed border-slate-300 bg-slate-50/50 hover:bg-slate-100/70 rounded-2xl flex flex-col items-center justify-center gap-2 text-slate-600 transition-colors cursor-pointer"
           >
             <VideoIcon className="w-7 h-7 text-slate-400 stroke-[1.5]" />
-            <span className="text-xs font-semibold">Select Video from Media Library</span>
+            <span className="text-xs font-semibold">Upload Video</span>
           </button>
         )}
       </div>
@@ -684,7 +683,7 @@ function DocumentEditor({
 }: {
   data: DocumentNodeData;
   onChange: (d: Partial<DocumentNodeData>) => void;
-  openMediaPicker: (cb: (m: Media) => void) => void;
+  openMediaPicker: (cb: (m: UploadedMedia) => void) => void;
 }) {
   return (
     <div className="space-y-4">
@@ -693,7 +692,7 @@ function DocumentEditor({
           Document File <span className="text-rose-500">*</span>
         </label>
         <p className="text-xs text-slate-500 mb-2.5">
-          Select a PDF or document from your uploaded media library.
+          Upload a PDF or document file.
         </p>
 
         {data.filename ? (
@@ -715,11 +714,11 @@ function DocumentEditor({
                     mediaId: media.id,
                     filename: media.filename,
                     documentName: data.documentName || media.filename,
-                    mediaUrl: `/api/medias/${media.filename}`,
+                    mediaUrl: media.url || `/api/medias/${media.filename}`,
                   });
                 })
               }
-              className="text-xs font-bold text-rose-700 hover:text-rose-800 ml-2"
+              className="text-xs font-bold text-rose-700 hover:text-rose-800 ml-2 cursor-pointer"
             >
               Change
             </button>
@@ -733,14 +732,14 @@ function DocumentEditor({
                   mediaId: media.id,
                   filename: media.filename,
                   documentName: media.filename,
-                  mediaUrl: `/api/medias/${media.filename}`,
+                  mediaUrl: media.url || `/api/medias/${media.filename}`,
                 });
               })
             }
-            className="w-full py-8 border-2 border-dashed border-slate-300 bg-slate-50/50 hover:bg-slate-100/70 rounded-2xl flex flex-col items-center justify-center gap-2 text-slate-600 transition-colors"
+            className="w-full py-8 border-2 border-dashed border-slate-300 bg-slate-50/50 hover:bg-slate-100/70 rounded-2xl flex flex-col items-center justify-center gap-2 text-slate-600 transition-colors cursor-pointer"
           >
             <FileTextIcon className="w-7 h-7 text-slate-400 stroke-[1.5]" />
-            <span className="text-xs font-semibold">Select Document from Media Library</span>
+            <span className="text-xs font-semibold">Upload Document</span>
           </button>
         )}
       </div>
@@ -788,7 +787,7 @@ function CarouselEditor({
 }: {
   data: CarouselNodeData;
   onChange: (d: Partial<CarouselNodeData>) => void;
-  openMediaPicker: (cb: (m: Media) => void) => void;
+  openMediaPicker: (cb: (m: UploadedMedia) => void) => void;
 }) {
   const cards = data.cards || [];
 
@@ -898,11 +897,11 @@ function CarouselEditor({
                             handleUpdateCard(idx, {
                               mediaId: media.id,
                               filename: media.filename,
-                              mediaUrl: `/api/medias/${media.filename}`,
+                              mediaUrl: media.url || `/api/medias/${media.filename}`,
                             });
                           })
                         }
-                        className="text-[11px] font-bold text-indigo-600 hover:text-indigo-700"
+                        className="text-[11px] font-bold text-indigo-600 hover:text-indigo-700 cursor-pointer"
                       >
                         Change Image
                       </button>
@@ -916,14 +915,14 @@ function CarouselEditor({
                         handleUpdateCard(idx, {
                           mediaId: media.id,
                           filename: media.filename,
-                          mediaUrl: `/api/medias/${media.filename}`,
+                          mediaUrl: media.url || `/api/medias/${media.filename}`,
                         });
                       })
                     }
-                    className="w-full py-3 border border-dashed border-slate-300 bg-white rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-50 flex items-center justify-center gap-1.5"
+                    className="w-full py-3 border border-dashed border-slate-300 bg-white rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-50 flex items-center justify-center gap-1.5 cursor-pointer"
                   >
                     <ImageIcon className="w-4 h-4 text-slate-400" />
-                    <span>Choose Image</span>
+                    <span>Upload Image</span>
                   </button>
                 )}
               </div>
@@ -995,7 +994,7 @@ function ButtonsEditor({
   onChange: (d: Partial<ButtonsNodeData>) => void;
   openMediaPicker: (
     type: "image" | "video" | "document",
-    cb: (m: Media) => void
+    cb: (m: UploadedMedia) => void
   ) => void;
 }) {
   const headerType = data.headerType || "none";
@@ -1047,7 +1046,7 @@ function ButtonsEditor({
                         headerType: type,
                         headerMediaId: media.id,
                         headerFilename: media.filename,
-                        headerMediaUrl: `/api/medias/${media.filename}`,
+                        headerMediaUrl: media.url || `/api/medias/${media.filename}`,
                       });
                     });
                   }
@@ -1090,7 +1089,7 @@ function ButtonsEditor({
           headerType === "document") && (
           <div className="p-3 bg-slate-50 border border-slate-200 rounded-xl flex items-center justify-between">
             <span className="text-xs font-medium text-slate-700 truncate pr-2">
-              {data.headerFilename || `No ${headerType} selected`}
+              {data.headerFilename || `No ${headerType} uploaded`}
             </span>
             <button
               type="button"
@@ -1099,13 +1098,13 @@ function ButtonsEditor({
                   onChange({
                     headerMediaId: media.id,
                     headerFilename: media.filename,
-                    headerMediaUrl: `/api/medias/${media.filename}`,
+                    headerMediaUrl: media.url || `/api/medias/${media.filename}`,
                   });
                 })
               }
-              className="text-xs font-bold text-teal-700 hover:text-teal-800 shrink-0"
+              className="text-xs font-bold text-teal-700 hover:text-teal-800 shrink-0 cursor-pointer"
             >
-              Choose Media
+              Upload {headerType.charAt(0).toUpperCase() + headerType.slice(1)}
             </button>
           </div>
         )}

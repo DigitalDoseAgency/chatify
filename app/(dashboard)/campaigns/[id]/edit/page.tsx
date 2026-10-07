@@ -3,7 +3,6 @@ import { requirePermission } from "@/lib/auth";
 import { getBusinessCredentialsByUserId } from "@/lib/db/queries/business-credentials";
 import { getCampaignByIdAndUser } from "@/lib/db/queries/campaigns";
 import { getContactsByUserId } from "@/lib/db/queries/contacts";
-import { getMediasByUserId } from "@/lib/db/queries/medias";
 import { getFlowsByUserId } from "@/lib/db/queries/flows";
 import { getWabaTemplates, type MetaTemplate } from "@/lib/meta/templates";
 import DashboardLayout from "@/components/DashboardLayout";
@@ -20,11 +19,10 @@ export default async function EditCampaignPage({ params }: EditCampaignPageProps
   const { user, tenantUserId } = await requirePermission("campaigns");
   const { id } = await params;
 
-  const [credential, campaign, contactsList, userMedias, flowsData] = await Promise.all([
+  const [credential, campaign, contactsList, flowsData] = await Promise.all([
     getBusinessCredentialsByUserId(tenantUserId),
     getCampaignByIdAndUser(id, tenantUserId),
     getContactsByUserId(tenantUserId),
-    getMediasByUserId(tenantUserId),
     getFlowsByUserId(tenantUserId, { limit: 100 }),
   ]);
 
@@ -56,7 +54,6 @@ export default async function EditCampaignPage({ params }: EditCampaignPageProps
         campaign={campaign}
         contacts={contactsList}
         credential={credential}
-        medias={userMedias}
         metaTemplates={metaTemplates}
         flows={flowsData.flows}
       />

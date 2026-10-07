@@ -329,7 +329,7 @@ export async function getPhoneNumberDetails(
 ): Promise<WhatsAppPhoneNumber | null> {
   // Strategy 1: Full details
   try {
-    const url = `https://graph.facebook.com/${META_API_VERSION}/${phoneNumberId}?fields=id,display_phone_number,verified_name,quality_rating,code_verification_status,messaging_limit_tier,whatsapp_business_account{id,name}`;
+    const url = `https://graph.facebook.com/${META_API_VERSION}/${phoneNumberId}?fields=id,display_phone_number,verified_name,quality_rating,code_verification_status,messaging_limit_tier,status,name_status,new_display_name,new_name_status`;
     const response = await fetch(url, {
       method: "GET",
       headers: {
@@ -346,9 +346,9 @@ export async function getPhoneNumberDetails(
     console.warn("[Meta Phone Details Strategy 1 Error]:", err);
   }
 
-  // Strategy 2: Minimal details with WABA expansion
+  // Strategy 2: Minimal details fallback
   try {
-    const url = `https://graph.facebook.com/${META_API_VERSION}/${phoneNumberId}?fields=id,display_phone_number,verified_name,whatsapp_business_account{id,name}`;
+    const url = `https://graph.facebook.com/${META_API_VERSION}/${phoneNumberId}?fields=id,display_phone_number,verified_name`;
     const response = await fetch(url, {
       method: "GET",
       headers: {

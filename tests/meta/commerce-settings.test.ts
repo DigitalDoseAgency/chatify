@@ -100,4 +100,24 @@ describe("Ticket 02: WhatsApp Phone Number Commerce Settings API Seam", () => {
     expect(mockCredState.isCartEnabled).toBe(true);
     expect(mockCredState.isCatalogVisible).toBe(false);
   });
+
+  it("POST /api/commerce-settings rejects agents with 403 Forbidden", async () => {
+    userSpy.mockResolvedValue({
+      id: "agent-1",
+      email: "agent@example.com",
+      role: "agent",
+      tenantUserId: "mock-user-123",
+    } as any);
+
+    const { POST } = await import("@/app/api/commerce-settings/route");
+    const req = new NextRequest("http://localhost:3000/api/commerce-settings", {
+      method: "POST",
+      body: JSON.stringify({ isCartEnabled: true }),
+    });
+    const res = await POST(req);
+    const json = await res.json();
+
+    expect(res.status).toBe(403);
+    expect(json.success).toBe(false);
+  });
 });

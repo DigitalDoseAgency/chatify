@@ -11,9 +11,8 @@ import {
   updateFlowStatus,
   duplicateFlow,
   deleteFlow,
-  getMediasByUserId,
 } from "@/lib/db/queries";
-import { type FlowStatus, type Media } from "@/lib/db/schema";
+import { type FlowStatus } from "@/lib/db/schema";
 import {
   type FlowFilterOptions,
   type FlowsListResponse,
@@ -365,28 +364,6 @@ export async function deleteFlowAction(
     return {
       success: false,
       error: err instanceof Error ? err.message : "Failed to delete flow",
-    };
-  }
-}
-
-/**
- * Fetch user's uploaded medias for media picker dialog
- */
-export async function getUserMediasAction(): Promise<{
-  success: boolean;
-  data?: Media[];
-  error?: string;
-}> {
-  try {
-    const user = await requireAuth();
-    const effectiveUserId = getEffectiveUserId(user);
-    const mediaList = await getMediasByUserId(effectiveUserId);
-    return { success: true, data: mediaList };
-  } catch (err) {
-    console.error("[getUserMediasAction error]:", err);
-    return {
-      success: false,
-      error: err instanceof Error ? err.message : "Failed to load media files",
     };
   }
 }

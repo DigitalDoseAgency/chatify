@@ -150,6 +150,26 @@ export async function POST(
     const cleanCurrency = String(currency).trim().toUpperCase();
     const cleanImageUrl = imageUrl.trim();
 
+    if (!cleanImageUrl.startsWith("https://")) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: "Invalid image URL: Meta requires a secure, publicly accessible HTTPS image URL.",
+        },
+        { status: 400 }
+      );
+    }
+
+    if (!/^[A-Z]{3}$/.test(cleanCurrency)) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: "Invalid currency code: Must be a valid 3-letter ISO 4217 code (e.g. USD, INR, EUR).",
+        },
+        { status: 400 }
+      );
+    }
+
     // Call Meta Items Batch API (v26.0)
     const batchResult = await dispatchItemsBatch(catalogId, token, [
       {
@@ -200,6 +220,22 @@ export async function POST(
     };
 
     await upsertCatalogProductsBatch([newProduct]);
+
+    // Update catalog total count
+    try {
+      const { getCatalogById, upsertCatalog } = await import("@/lib/db/queries/catalogs");
+      const localCatalog = await getCatalogById(catalogId, user.id);
+      if (localCatalog) {
+        await upsertCatalog({
+          id: catalogId,
+          userId: user.id,
+          name: localCatalog.name,
+          productCount: (localCatalog.productCount || 0) + 1,
+        });
+      }
+    } catch (e) {
+      console.warn("[Products API]: Could not update catalog productCount:", e);
+    }
 
     return NextResponse.json({
       success: true,

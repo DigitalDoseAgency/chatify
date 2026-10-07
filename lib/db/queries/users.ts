@@ -345,12 +345,6 @@ export async function deleteUserWithCascade(id: string): Promise<boolean> {
       WHERE "user_id" = ${id}::uuid;
     `);
 
-    // 15. Delete media assets
-    await tx.execute(sql`
-      DELETE FROM "medias" 
-      WHERE "user_id" = ${id}::uuid;
-    `);
-
     // 16. Delete Meta Ads records
     await tx.execute(sql`
       DELETE FROM "meta_ads" 

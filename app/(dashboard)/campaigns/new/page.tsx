@@ -1,7 +1,6 @@
 import { requirePermission } from "@/lib/auth";
 import { getBusinessCredentialsByUserId } from "@/lib/db/queries/business-credentials";
 import { getContactsByUserId } from "@/lib/db/queries/contacts";
-import { getMediasByUserId } from "@/lib/db/queries/medias";
 import { getFlowsByUserId } from "@/lib/db/queries/flows";
 import { getWabaTemplates, type MetaTemplate } from "@/lib/meta/templates";
 import DashboardLayout from "@/components/DashboardLayout";
@@ -12,10 +11,9 @@ export const revalidate = 0;
 
 export default async function NewCampaignPage() {
   const { user, tenantUserId } = await requirePermission("campaigns");
-  const [credential, contactsList, userMedias, flowsData] = await Promise.all([
+  const [credential, contactsList, flowsData] = await Promise.all([
     getBusinessCredentialsByUserId(tenantUserId),
     getContactsByUserId(tenantUserId),
-    getMediasByUserId(tenantUserId),
     getFlowsByUserId(tenantUserId, { limit: 100 }),
   ]);
 
@@ -42,7 +40,6 @@ export default async function NewCampaignPage() {
       <CampaignForm
         contacts={contactsList}
         credential={credential}
-        medias={userMedias}
         metaTemplates={metaTemplates}
         flows={flowsData.flows}
       />

@@ -161,7 +161,7 @@ describe("deleteUserWithCascade database function", () => {
 
     expect(result).toBe(true);
     expect(txSpy).toHaveBeenCalled();
-    expect(executedSqlQueries.length).toBe(22);
+    expect(executedSqlQueries.length).toBe(21);
     expect(deleteUserCalled).toBe(true);
 
     txSpy.mockRestore();

@@ -31,6 +31,8 @@ mock.module("@/lib/db/queries/business-credentials", () => ({
     isCartEnabled: true,
     isCatalogVisible: true,
   }),
+  getBusinessCredentialsByPhoneNumberId: async () => null,
+  getBusinessCredentialsByWabaId: async () => null,
   getEffectiveMetaAdsToken: (cred: any) => cred?.metaAdsAccessToken || cred?.accessToken,
   updateBusinessCredentials: async () => ({ id: "cred-1" }),
 }));
@@ -58,6 +60,15 @@ mock.module("@/lib/db/queries/catalogs", () => ({
       if (c.userId === userId) {
         c.isLinkedToWaba = c.id === catalogId;
         if (c.isLinkedToWaba) c.wabaId = wabaId;
+      }
+    }
+    return true;
+  },
+  unlinkWabaCatalog: async (userId: string, catalogId: string) => {
+    for (const c of mockCatalogsDb) {
+      if (c.userId === userId && c.id === catalogId) {
+        c.isLinkedToWaba = false;
+        c.wabaId = null;
       }
     }
     return true;
@@ -152,5 +163,29 @@ describe("Ticket 01: Catalog Discovery & WABA Linking API Seam", () => {
     expect(json.success).toBe(true);
     expect(json.catalogId).toBe("cat_999");
     expect(mockCatalogsDb.some((c) => c.id === "cat_999" && c.isLinkedToWaba)).toBe(true);
+  });
+
+  it("POST /api/catalogs/disconnect unlinks catalog from WABA", async () => {
+    // First ensure cat_999 is connected
+    mockCatalogsDb.push({
+      id: "cat_999",
+      userId: "mock-user-123",
+      name: "Acme Main Catalog",
+      isLinkedToWaba: true,
+      wabaId: "waba_12345",
+    });
+
+    const { POST } = await import("@/app/api/catalogs/disconnect/route");
+    const req = new NextRequest("http://localhost:3000/api/catalogs/disconnect", {
+      method: "POST",
+      body: JSON.stringify({ catalogId: "cat_999" }),
+    });
+    const res = await POST(req);
+    const json = await res.json();
+
+    expect(res.status).toBe(200);
+    expect(json.success).toBe(true);
+    expect(json.catalogId).toBe("cat_999");
+    expect(mockCatalogsDb.find((c) => c.id === "cat_999")?.isLinkedToWaba).toBe(false);
   });
 });

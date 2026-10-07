@@ -5,7 +5,6 @@ export * from "./contacts";
 export * from "./campaigns";
 export * from "./campaign-flows";
 export * from "./campaign-messages";
-export * from "./medias";
 export * from "./flows";
 export * from "./flow-nodes";
 export * from "./flow-edges";

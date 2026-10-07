@@ -36,7 +36,10 @@ mock.module("@/lib/db/queries/business-credentials", () => ({
     accessToken: "meta_access_token_123",
     metaAdsAccessToken: "meta_ads_token_123",
   }),
+  getBusinessCredentialsByPhoneNumberId: async () => null,
+  getBusinessCredentialsByWabaId: async () => null,
   getEffectiveMetaAdsToken: (cred: any) => cred?.metaAdsAccessToken || cred?.accessToken,
+  updateBusinessCredentials: async () => ({ id: "cred-1" }),
 }));
 
 // Mock catalog queries
@@ -177,5 +180,68 @@ describe("Ticket 04: Product CRUD via Meta Items Batch API", () => {
     expect(json.success).toBe(true);
     expect(mockProductsDb.some((p) => p.id === "prod_1")).toBe(false);
     expect(mockCatalogRecord.productCount).toBe(0);
+  });
+
+  it("POST /api/catalogs/[catalogId]/products rejects non-HTTPS image URL", async () => {
+    const { POST } = await import("@/app/api/catalogs/[catalogId]/products/route");
+    const req = new NextRequest("http://localhost:3000/api/catalogs/cat_999/products", {
+      method: "POST",
+      body: JSON.stringify({
+        retailerId: "SKU-TEST-002",
+        name: "Test Product",
+        price: "29.99",
+        currency: "USD",
+        imageUrl: "http://insecure.example.com/test.jpg", // Non-HTTPS
+      }),
+    });
+    const res = await POST(req, { params: Promise.resolve({ catalogId: "cat_999" }) });
+    const json = await res.json();
+
+    expect(res.status).toBe(400);
+    expect(json.success).toBe(false);
+    expect(json.error).toContain("HTTPS");
+  });
+
+  it("POST /api/catalogs/[catalogId]/products rejects invalid currency code", async () => {
+    const { POST } = await import("@/app/api/catalogs/[catalogId]/products/route");
+    const req = new NextRequest("http://localhost:3000/api/catalogs/cat_999/products", {
+      method: "POST",
+      body: JSON.stringify({
+        retailerId: "SKU-TEST-003",
+        name: "Test Product",
+        price: "29.99",
+        currency: "USDD", // 4 letters
+        imageUrl: "https://example.com/test.jpg",
+      }),
+    });
+    const res = await POST(req, { params: Promise.resolve({ catalogId: "cat_999" }) });
+    const json = await res.json();
+
+    expect(res.status).toBe(400);
+    expect(json.success).toBe(false);
+    expect(json.error).toContain("currency code");
+  });
+
+  it("PATCH /api/catalogs/[catalogId]/products/[productId] updates product via items_batch", async () => {
+    const { PATCH } = await import("@/app/api/catalogs/[catalogId]/products/[productId]/route");
+    const req = new NextRequest("http://localhost:3000/api/catalogs/cat_999/products/prod_1", {
+      method: "PATCH",
+      body: JSON.stringify({
+        price: "19.99",
+        availability: "out of stock",
+      }),
+    });
+    const res = await PATCH(req, {
+      params: Promise.resolve({ catalogId: "cat_999", productId: "prod_1" }),
+    });
+    const json = await res.json();
+
+    expect(res.status).toBe(200);
+    expect(json.success).toBe(true);
+    expect(json.product.price).toBe("19.99");
+    expect(json.product.availability).toBe("out of stock");
+    const updated = mockProductsDb.find((p) => p.id === "prod_1");
+    expect(updated?.price).toBe("19.99");
+    expect(updated?.availability).toBe("out of stock");
   });
 });

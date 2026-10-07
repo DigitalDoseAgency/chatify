@@ -34,6 +34,9 @@ mock.module("@/lib/db/queries/business-credentials", () => ({
   }),
   getEffectiveMetaAdsToken: (cred?: any) =>
     cred?.metaAdsAccessToken?.trim() || cred?.accessToken?.trim() || null,
+  updateBusinessCredentials: async () => ({ id: "mock-cred-123" }),
+  getBusinessCredentialsByPhoneNumberId: async () => null,
+  getBusinessCredentialsByWabaId: async () => null,
 }));
 
 describe("Meta Targeting Search & Geolocation Helpers (Unit & API Tests)", () => {

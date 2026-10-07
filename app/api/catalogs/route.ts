@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getCurrentUser } from "@/lib/auth";
+import { getCurrentUser, getEffectiveUserId } from "@/lib/auth";
 import {
   getBusinessCredentialsByUserId,
   getEffectiveMetaAdsToken,
@@ -31,14 +31,8 @@ export async function GET(request: NextRequest) {
       );
     }
 
-    if (user.role === "agent") {
-      return NextResponse.json(
-        { success: false, error: "Forbidden. Business access required.", catalogs: [] },
-        { status: 403 }
-      );
-    }
-
-    const credential = await getBusinessCredentialsByUserId(user.id);
+    const effectiveUserId = getEffectiveUserId(user);
+    const credential = await getBusinessCredentialsByUserId(effectiveUserId);
     if (!credential) {
       return NextResponse.json(
         {
@@ -73,7 +67,7 @@ export async function GET(request: NextRequest) {
 
     // If no direct WABA response, fallback to local DB active record
     if (!connectedCatalogId) {
-      const localActive = await getActiveWabaCatalog(user.id);
+      const localActive = await getActiveWabaCatalog(effectiveUserId);
       if (localActive) {
         connectedCatalogId = localActive.id;
       }
@@ -91,7 +85,7 @@ export async function GET(request: NextRequest) {
     }
 
     // Also fetch local DB catalogs
-    const localCatalogs = await getCatalogsByUserId(user.id);
+    const localCatalogs = await getCatalogsByUserId(effectiveUserId);
 
     // Merge meta catalogs with local records and upsert new ones
     const catalogMap = new Map<string, any>();
@@ -119,7 +113,7 @@ export async function GET(request: NextRequest) {
       // Cache / persist discovered catalog
       await upsertCatalog({
         id: mc.id,
-        userId: user.id,
+        userId: effectiveUserId,
         businessId: businessId || null,
         name: mc.name,
         vertical: mc.vertical || "commerce",

@@ -47,9 +47,6 @@ export default function AgentNavbar({
     if (pathname?.startsWith("/agent/templates")) {
       return { title: "Message Templates", section: "Content" };
     }
-    if (pathname?.startsWith("/agent/media") || pathname?.startsWith("/agent/medias")) {
-      return { title: "Media Library", section: "Assets" };
-    }
     if (pathname?.startsWith("/agent/flows")) {
       return { title: "Automation Flows", section: "Chatbots" };
     }
