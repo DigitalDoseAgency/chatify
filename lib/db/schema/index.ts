@@ -20,4 +20,4 @@ export * from "./live-chat-settings";
 export * from "./catalogs";
 export * from "./catalog-products";
 export * from "./orders";
-
+export * from "./medias";
