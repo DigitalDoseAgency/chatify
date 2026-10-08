@@ -10,11 +10,13 @@ export interface WhatsAppAccountCardProps {
   credential?: BusinessCredential | null;
   phoneDetails?: WhatsAppPhoneDetailsData | null;
   isTokenExpired?: boolean;
+  catalogName?: string | null;
 }
 
 export default function WhatsAppAccountCard({
   credential,
   phoneDetails,
+  catalogName,
 }: WhatsAppAccountCardProps) {
   const [isDisconnecting, startDisconnectTransition] = useTransition();
 
@@ -115,8 +117,8 @@ export default function WhatsAppAccountCard({
         </button>
       </div>
 
-      {/* 4 Information Boxes */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 pt-1">
+      {/* 5 Information Boxes */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4 pt-1">
         {/* Box 1: WABA ID */}
         <div className="border border-slate-200/70 rounded-xl p-3 bg-slate-50/30">
           <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-400 block">
@@ -173,6 +175,27 @@ export default function WhatsAppAccountCard({
               </svg>
               <span>{qualityBadge.text}</span>
             </span>
+          </div>
+        </div>
+
+        {/* Box 5: Commerce Catalogue */}
+        <div className="border border-slate-200/70 rounded-xl p-3 bg-slate-50/30">
+          <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-400 block">
+            Commerce Catalogue
+          </span>
+          <div className="mt-1">
+            {catalogName ? (
+              <div className="flex items-center gap-1.5 min-w-0">
+                <span className="w-2 h-2 rounded-full bg-emerald-500 shrink-0"></span>
+                <span className="text-xs font-bold text-slate-900 truncate" title={catalogName}>
+                  {catalogName}
+                </span>
+              </div>
+            ) : (
+              <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-medium bg-amber-50 text-amber-700 border border-amber-200/60">
+                No Catalogue
+              </span>
+            )}
           </div>
         </div>
       </div>

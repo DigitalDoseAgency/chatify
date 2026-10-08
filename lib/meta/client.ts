@@ -114,16 +114,18 @@ export async function exchangeCodeForAccessToken(
   }
 
   const finalRedirectUri =
-    redirectUri ||
-    process.env.META_REDIRECT_URI ||
-    `${getAppUrl()}/api/whatsapp/callback`;
+    redirectUri !== undefined
+      ? redirectUri
+      : process.env.META_REDIRECT_URI || `${getAppUrl()}/api/whatsapp/callback`;
 
   const url = new URL(
     `https://graph.facebook.com/${META_API_VERSION}/oauth/access_token`,
   );
   url.searchParams.set("client_id", appId);
   url.searchParams.set("client_secret", appSecret);
-  url.searchParams.set("redirect_uri", finalRedirectUri);
+  if (finalRedirectUri) {
+    url.searchParams.set("redirect_uri", finalRedirectUri);
+  }
   url.searchParams.set("code", code);
 
   const response = await fetch(url.toString(), {
@@ -613,7 +615,8 @@ export async function fetchActualWhatsAppAccountData(
  */
 export async function subscribeWabaToApp(
   wabaId: string,
-  accessToken: string
+  accessToken: string,
+  subscribedFields: string[] = ["messages"]
 ): Promise<{ success: boolean; error?: string }> {
   try {
     const url = `https://graph.facebook.com/${META_API_VERSION}/${wabaId}/subscribed_apps`;
@@ -625,6 +628,7 @@ export async function subscribeWabaToApp(
         "Content-Type": "application/json",
         Accept: "application/json",
       },
+      body: JSON.stringify({ subscribed_fields: subscribedFields }),
     });
 
     const data = await response.json();

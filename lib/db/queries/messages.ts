@@ -88,6 +88,21 @@ export async function createMessage(data: NewMessage): Promise<Message> {
     whatsappMessageId: metaId,
   };
 
+  if (metaId) {
+    const [inserted] = await db
+      .insert(messages)
+      .values(payload)
+      .onConflictDoNothing({ target: messages.metaMessageId })
+      .returning();
+
+    if (!inserted) {
+      // Message already existed (idempotent collision)
+      const existing = await getMessageByMetaId(metaId);
+      if (existing) return existing;
+    }
+    if (inserted) return inserted;
+  }
+
   const [inserted] = await db.insert(messages).values(payload).returning();
   return inserted;
 }
@@ -123,6 +138,25 @@ export async function updateMessageStatus(
   const newRank = STATUS_RANKS[status] ?? 0;
 
   // 2. Prevent status regressions:
+  // Check event epoch timestamp if provided to handle asynchronous network out-of-order delivery
+  const existingMetadata = (existing.metadata as Record<string, unknown>) || {};
+  const prevTimestamp = Number(existingMetadata.statusTimestamp);
+  const newTimestamp = statusMetadata?.statusTimestamp
+    ? Number(statusMetadata.statusTimestamp)
+    : undefined;
+
+  // If new event has an older epoch timestamp than existing status, do not downgrade
+  if (
+    newTimestamp !== undefined &&
+    !isNaN(newTimestamp) &&
+    !isNaN(prevTimestamp) &&
+    prevTimestamp > 0 &&
+    newTimestamp < prevTimestamp &&
+    currentRank >= newRank
+  ) {
+    return existing;
+  }
+
   // If current status is 'read', ignore 'delivered' or 'sent'
   if (currentRank >= 3 && newRank < 3 && newRank > 0) {
     return existing;
@@ -140,7 +174,6 @@ export async function updateMessageStatus(
     effectiveStatus = currentStatus;
   }
 
-  const existingMetadata = (existing.metadata as Record<string, unknown>) || {};
   const mergedMetadata = {
     ...existingMetadata,
     ...(statusMetadata || {}),

@@ -36,7 +36,7 @@ export default async function CatalogPage() {
           wabaId={credential?.wabaId}
           phoneNumberId={credential?.phoneNumberId}
           initialCatalogs={initialCatalogs}
-          initialConnectedCatalogId={activeLinked?.id || null}
+          initialConnectedCatalogId={activeLinked?.id || (initialCatalogs.length > 0 ? initialCatalogs[0].id : null)}
           initialCartEnabled={credential?.isCartEnabled ?? false}
           initialCatalogVisible={credential?.isCatalogVisible ?? false}
         />

@@ -10,6 +10,7 @@ import {
 } from "@/lib/meta/actions";
 import Sidebar from "@/components/Sidebar";
 import Navbar from "@/components/Navbar";
+import FacebookSdk from "@/components/meta/FacebookSdk";
 import { useAuthStore } from "@/lib/store";
 
 export interface DashboardLayoutProps {
@@ -298,6 +299,8 @@ export default function DashboardLayout({
           {children}
         </main>
       </div>
+
+      <FacebookSdk />
     </div>
   );
 }

@@ -20,6 +20,7 @@ export interface DashboardClientProps {
   phoneDetails?: WhatsAppPhoneDetailsData | null;
   isTokenExpired?: boolean;
   dashboardData: UserDashboardData;
+  catalogName?: string | null;
 }
 
 export default function DashboardClient({
@@ -28,6 +29,7 @@ export default function DashboardClient({
   phoneDetails,
   isTokenExpired = false,
   dashboardData,
+  catalogName,
 }: DashboardClientProps) {
   const isConnected = Boolean(
     credential &&
@@ -153,6 +155,7 @@ export default function DashboardClient({
         credential={credential}
         phoneDetails={phoneDetails}
         isTokenExpired={isTokenExpired}
+        catalogName={catalogName}
       />
     </div>
   );

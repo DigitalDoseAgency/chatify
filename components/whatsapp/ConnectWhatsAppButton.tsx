@@ -1,24 +1,97 @@
 "use client";
 
-import { useTransition } from "react";
+import React, { useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
 import { connectWhatsAppWithFacebookAction } from "@/lib/meta/actions";
+import {
+  launchWhatsAppEmbeddedSignup,
+  submitEmbeddedSignupCredentials,
+} from "@/lib/meta/embedded-signup";
+import { isFacebookSdkReady } from "@/lib/meta/facebook-sdk";
 
 interface ConnectWhatsAppButtonProps {
   className?: string;
   variant?: "primary" | "secondary" | "link";
   children?: React.ReactNode;
+  onSuccess?: () => void;
+  onError?: (error: string) => void;
 }
 
 export default function ConnectWhatsAppButton({
   className = "",
   variant = "primary",
   children,
+  onSuccess,
+  onError,
 }: ConnectWhatsAppButtonProps) {
+  const router = useRouter();
   const [isPending, startTransition] = useTransition();
+  const [statusMessage, setStatusMessage] = useState<string | null>(null);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   const handleConnect = () => {
+    setErrorMessage(null);
+
+    // If Facebook JS SDK is ready, launch Embedded Signup popup dialog
+    if (isFacebookSdkReady()) {
+      setStatusMessage("Connecting with WhatsApp...");
+      startTransition(async () => {
+        try {
+          // 1. Launch in-page modal flow
+          const signupResult = await launchWhatsAppEmbeddedSignup({
+            onStepChange: (step) => {
+              setStatusMessage(`Setting up (${step})...`);
+            },
+          });
+
+          setStatusMessage("Verifying account & linking webhooks...");
+
+          // 2. Submit credentials to backend API
+          const submitRes = await submitEmbeddedSignupCredentials({
+            code: signupResult.code,
+            wabaId: signupResult.wabaId,
+            phoneNumberId: signupResult.phoneNumberId,
+          });
+
+          if (!submitRes.success) {
+            const err = submitRes.error || "Failed to finalize WhatsApp connection.";
+            setErrorMessage(err);
+            onError?.(err);
+            return;
+          }
+
+          setStatusMessage(null);
+          onSuccess?.();
+          router.push("/dashboard?status=connected");
+          router.refresh();
+        } catch (err: unknown) {
+          const errText =
+            err instanceof Error ? err.message : "WhatsApp setup could not be completed.";
+          // Only show error if not simply user cancellation
+          if (!errText.toLowerCase().includes("cancelled") && !errText.toLowerCase().includes("closed")) {
+            setErrorMessage(errText);
+            onError?.(errText);
+          }
+        } finally {
+          setStatusMessage(null);
+        }
+      });
+      return;
+    }
+
+    // Fallback: If Facebook JS SDK is not loaded yet, use server-side OAuth redirect
+    setStatusMessage("Redirecting to Facebook...");
     startTransition(async () => {
-      await connectWhatsAppWithFacebookAction();
+      try {
+        await connectWhatsAppWithFacebookAction();
+      } catch (err: unknown) {
+        const errText =
+          err instanceof Error ? err.message : "Redirect to Facebook failed.";
+        setErrorMessage(errText);
+        onError?.(errText);
+      } finally {
+        setStatusMessage(null);
+      }
     });
   };
 
@@ -34,63 +107,70 @@ export default function ConnectWhatsAppButton({
   };
 
   return (
-    <button
-      type="button"
-      onClick={handleConnect}
-      disabled={isPending}
-      className={`${baseStyles} ${variants[variant]} ${className}`}
-    >
-      {isPending ? (
-        <>
-          <svg
-            className="h-5 w-5 animate-spin text-white"
-            xmlns="http://www.w3.org/2000/svg"
-            fill="none"
-            viewBox="0 0 24 24"
-          >
-            <circle
-              className="opacity-25"
-              cx="12"
-              cy="12"
-              r="10"
-              stroke="currentColor"
-              strokeWidth="4"
-            />
-            <path
-              className="opacity-75"
+    <div className="inline-flex flex-col items-start gap-1">
+      <button
+        type="button"
+        onClick={handleConnect}
+        disabled={isPending}
+        className={`${baseStyles} ${variants[variant]} ${className}`}
+      >
+        {isPending ? (
+          <>
+            <svg
+              className="h-5 w-5 animate-spin text-white"
+              xmlns="http://www.w3.org/2000/svg"
+              fill="none"
+              viewBox="0 0 24 24"
+            >
+              <circle
+                className="opacity-25"
+                cx="12"
+                cy="12"
+                r="10"
+                stroke="currentColor"
+                strokeWidth="4"
+              />
+              <path
+                className="opacity-75"
+                fill="currentColor"
+                d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
+              />
+            </svg>
+            <span>{statusMessage || "Processing..."}</span>
+          </>
+        ) : children ? (
+          children
+        ) : (
+          <>
+            <svg
+              xmlns="http://www.w3.org/2000/svg"
+              viewBox="0 0 24 24"
               fill="currentColor"
-              d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
-            />
-          </svg>
-          <span>Redirecting to Facebook...</span>
-        </>
-      ) : children ? (
-        children
-      ) : (
-        <>
-          <svg
-            xmlns="http://www.w3.org/2000/svg"
-            viewBox="0 0 24 24"
-            fill="currentColor"
-            className="w-5 h-5"
-          >
-            <path d="M.057 24l1.687-6.163c-1.041-1.804-1.588-3.849-1.587-5.946.003-6.556 5.338-11.891 11.893-11.891 3.181.001 6.167 1.24 8.413 3.488 2.245 2.248 3.481 5.236 3.48 8.414-.003 6.557-5.338 11.892-11.893 11.892-1.99-.001-3.951-.5-5.688-1.448l-6.305 1.654zm6.597-3.807c1.676.995 3.276 1.591 5.392 1.592 5.448 0 9.886-4.434 9.889-9.885.002-5.462-4.415-9.89-9.881-9.892-5.452 0-9.887 4.434-9.889 9.884-.001 2.225.651 3.891 1.746 5.634l-.999 3.648 3.742-.981z" />
-          </svg>
-          <span>Connect with WhatsApp</span>
-          <svg
-            xmlns="http://www.w3.org/2000/svg"
-            viewBox="0 0 20 20"
-            fill="currentColor"
-            className="w-5 h-5 transition-transform group-hover:translate-x-1"
-          >
-            <path
-              fillRule="evenodd"
-              d="M3 10a.75.75 0 01.75-.75h10.638L10.23 5.29a.75.75 0 111.04-1.08l5.5 5.25a.75.75 0 010 1.08l-5.5 5.25a.75.75 0 11-1.04-1.08l4.158-3.96H3.75A.75.75 0 013 10z"
-              clipRule="evenodd"
-            />
-          </svg>
-        </>
+              className="w-5 h-5"
+            >
+              <path d="M.057 24l1.687-6.163c-1.041-1.804-1.588-3.849-1.587-5.946.003-6.556 5.338-11.891 11.893-11.891 3.181.001 6.167 1.24 8.413 3.488 2.245 2.248 3.481 5.236 3.48 8.414-.003 6.557-5.338 11.892-11.893 11.892-1.99-.001-3.951-.5-5.688-1.448l-6.305 1.654zm6.597-3.807c1.676.995 3.276 1.591 5.392 1.592 5.448 0 9.886-4.434 9.889-9.885.002-5.462-4.415-9.89-9.881-9.892-5.452 0-9.887 4.434-9.889 9.884-.001 2.225.651 3.891 1.746 5.634l-.999 3.648 3.742-.981z" />
+            </svg>
+            <span>Connect with WhatsApp</span>
+            <svg
+              xmlns="http://www.w3.org/2000/svg"
+              viewBox="0 0 20 20"
+              fill="currentColor"
+              className="w-5 h-5 transition-transform group-hover:translate-x-1"
+            >
+              <path
+                fillRule="evenodd"
+                d="M3 10a.75.75 0 01.75-.75h10.638L10.23 5.29a.75.75 0 111.04-1.08l5.5 5.25a.75.75 0 010 1.08l-5.5 5.25a.75.75 0 11-1.04-1.08l4.158-3.96H3.75A.75.75 0 013 10z"
+                clipRule="evenodd"
+              />
+            </svg>
+          </>
+        )}
+      </button>
+      {errorMessage && (
+        <p className="text-xs text-rose-600 font-medium mt-1 max-w-sm">
+          {errorMessage}
+        </p>
       )}
-    </button>
+    </div>
   );
 }

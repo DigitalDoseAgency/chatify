@@ -182,11 +182,12 @@ export class WebhookLogger {
    * Log async flow router worker dispatch and outcome
    */
   public static logRoutingWorker(
-    status: "DISPATCHED" | "SUCCESS" | "FAILED",
+    status: "DISPATCHED" | "SUCCESS" | "FAILED" | "SKIPPED",
     wamid: string,
     details: {
       conversationId: number;
-      customerPhone: string;
+      customerPhone?: string;
+      reason?: string;
       outcome?: any;
       error?: unknown;
     }
@@ -195,7 +196,12 @@ export class WebhookLogger {
     if (status === "DISPATCHED") {
       console.log(
         `[${time}] [Meta Webhook Worker:Routing] Dispatched downstream flow routing for WAMID: ${wamid} ` +
-        `(Conv ID: ${details.conversationId}, Phone: ${details.customerPhone})`
+        `(Conv ID: ${details.conversationId}, Phone: ${details.customerPhone || "N/A"})`
+      );
+    } else if (status === "SKIPPED") {
+      console.log(
+        `[${time}] [Meta Webhook Worker:Routing SKIPPED] WAMID: ${wamid} ` +
+        `(Conv ID: ${details.conversationId}, Reason: ${details.reason || "Skipped"})`
       );
     } else if (status === "SUCCESS") {
       console.log(

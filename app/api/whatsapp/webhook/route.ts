@@ -37,6 +37,7 @@ import {
   DEFAULT_OPT_OUT_KEYWORDS,
 } from "@/lib/opt-out/opt-out-service";
 import { WebhookLogger } from "@/lib/meta/webhook-logger";
+import { scheduleBackgroundTask } from "@/lib/meta/background-worker";
 
 export const dynamic = "force-dynamic";
 
@@ -172,20 +173,6 @@ export async function POST(req: NextRequest) {
 
         if (!credential && cleanWabaId) {
           credential = await getBusinessCredentialsByWabaId(cleanWabaId);
-        }
-
-        // Fallback: If not found by ID, match to the active connected business credential
-        if (!credential) {
-          try {
-            const { businessCredentials } = await import("@/lib/db/schema");
-            const { db } = await import("@/lib/db");
-            const [singleCred] = await db.select().from(businessCredentials).limit(1);
-            if (singleCred) {
-              credential = singleCred;
-            }
-          } catch (fallbackErr) {
-            console.warn("[Webhook]: Could not query fallback businessCredentials:", fallbackErr);
-          }
         }
 
         const displayPhone =
@@ -988,23 +975,29 @@ export async function POST(req: NextRequest) {
                       currency: orderData.currency,
                     });
 
-                    // Trigger automated confirmation reply message to customer
+                    // Trigger automated confirmation reply message to customer via guaranteed background task
                     if (credential?.phoneNumberId && credential?.accessToken) {
-                      try {
-                        const { sendWhatsAppTextMessage } = await import("@/lib/meta/whatsapp-messaging");
-                        const replyText = `Thank you for your order! We have received your order (#${createdOrder.id}) with ${orderData.itemCount} ${orderData.itemCount === 1 ? "item" : "items"} (Total: ${orderData.currency} ${orderData.totalAmount}). Our team is processing it.`;
-                        sendWhatsAppTextMessage({
-                          phoneNumberId: credential.phoneNumberId,
-                          accessToken: credential.accessToken,
-                          to: cleanSenderPhone,
-                          text: replyText,
-                          replyToMessageId: metaMessageId,
-                        }).catch((err) => {
+                      const credPhoneId = credential.phoneNumberId;
+                      const credToken = credential.accessToken;
+                      const orderId = createdOrder.id;
+                      const itemCount = orderData.itemCount;
+                      const orderCurrency = orderData.currency;
+                      const orderAmount = orderData.totalAmount;
+                      scheduleBackgroundTask(`order-reply-${orderId}`, async () => {
+                        try {
+                          const { sendWhatsAppTextMessage } = await import("@/lib/meta/whatsapp-messaging");
+                          const replyText = `Thank you for your order! We have received your order (#${orderId}) with ${itemCount} ${itemCount === 1 ? "item" : "items"} (Total: ${orderCurrency} ${orderAmount}). Our team is processing it.`;
+                          await sendWhatsAppTextMessage({
+                            phoneNumberId: credPhoneId,
+                            accessToken: credToken,
+                            to: cleanSenderPhone,
+                            text: replyText,
+                            replyToMessageId: metaMessageId,
+                          });
+                        } catch (err) {
                           console.warn("[Webhook]: Could not dispatch automated order confirmation:", err);
-                        });
-                      } catch (replyErr) {
-                        console.warn("[Webhook]: Error initiating automated order confirmation:", replyErr);
-                      }
+                        }
+                      });
                     }
                   }
                 } catch (orderErr) {
@@ -1079,40 +1072,37 @@ export async function POST(req: NextRequest) {
                 conversationId: conversation.id,
               });
 
-              // Non-blocking asynchronous message routing:
-              // 0. Live Chat Operational Availability (Off-Hours & Welcome Greetings)
-              // 1. Active Flow Session Progression
-              // 2. Start Node Keyword Triggering
-              // NOTE: Skip automated flow routing for unsupported message payloads to avoid confusing bot replies
+              // Non-blocking asynchronous message routing via guaranteed execution context
               if (msgType !== "unsupported") {
                 WebhookLogger.logRoutingWorker("DISPATCHED", metaMessageId, {
                   conversationId: conversation.id,
                   customerPhone: cleanSenderPhone,
                 });
 
-                routeInboundCustomerMessage({
-                  userId,
-                  conversationId: conversation.id,
-                  contactId: contact?.id || null,
-                  customerPhoneNumber: cleanSenderPhone,
-                  contentText,
-                  interactiveReply: interactiveReplyMetadata,
-                  referral: msg.referral || null,
-                })
-                  .then((outcome) => {
+                scheduleBackgroundTask(`flow-routing-${metaMessageId}`, async () => {
+                  try {
+                    const outcome = await routeInboundCustomerMessage({
+                      userId,
+                      conversationId: conversation.id,
+                      contactId: contact?.id || null,
+                      customerPhoneNumber: cleanSenderPhone,
+                      contentText,
+                      interactiveReply: interactiveReplyMetadata,
+                      referral: msg.referral || null,
+                    });
                     WebhookLogger.logRoutingWorker("SUCCESS", metaMessageId, {
                       conversationId: conversation.id,
                       customerPhone: cleanSenderPhone,
                       outcome,
                     });
-                  })
-                  .catch((routingErr) => {
+                  } catch (routingErr) {
                     WebhookLogger.logRoutingWorker("FAILED", metaMessageId, {
                       conversationId: conversation.id,
                       customerPhone: cleanSenderPhone,
                       error: routingErr,
                     });
-                  });
+                  }
+                });
               } else {
                 WebhookLogger.logRoutingWorker("SKIPPED", metaMessageId, {
                   reason: "Unsupported message type skipped from flow bot routing",
@@ -1120,15 +1110,19 @@ export async function POST(req: NextRequest) {
                 });
               }
 
-              // Non-blocking async media download in background
+              // Non-blocking async media download in guaranteed background worker
               if (rawMediaId && credential.accessToken) {
+                const mediaToken = credential.accessToken;
+                const savedMsgId = savedMessage.id;
+                const contactDisplayName = contact?.name;
                 WebhookLogger.logMediaWorker("START", rawMediaId, {
                   wamid: metaMessageId,
                   mimeType: mediaMimeType,
                 });
 
-                downloadMetaMedia(rawMediaId, credential.accessToken)
-                  .then(async (downloaded) => {
+                scheduleBackgroundTask(`media-download-${rawMediaId}`, async () => {
+                  try {
+                    const downloaded = await downloadMetaMedia(rawMediaId, mediaToken);
                     if (downloaded) {
                       const { db } = await import("@/lib/db");
                       const { messages } = await import("@/lib/db/schema");
@@ -1141,13 +1135,13 @@ export async function POST(req: NextRequest) {
                           mediaMimeType: downloaded.mimeType,
                           updatedAt: new Date(),
                         })
-                        .where(eq(messages.id, savedMessage.id));
+                        .where(eq(messages.id, savedMsgId));
 
                       emitNewMessage(userId, conversation.id, {
                         ...savedMessage,
                         mediaUrl: downloaded.url,
                         mediaMimeType: downloaded.mimeType,
-                        contactName: contact?.name,
+                        contactName: contactDisplayName,
                       });
 
                       WebhookLogger.logMediaWorker("SUCCESS", rawMediaId, {
@@ -1156,13 +1150,13 @@ export async function POST(req: NextRequest) {
                         mimeType: downloaded.mimeType,
                       });
                     }
-                  })
-                  .catch((err) => {
+                  } catch (err) {
                     WebhookLogger.logMediaWorker("FAILED", rawMediaId, {
                       wamid: metaMessageId,
                       error: err,
                     });
-                  });
+                  }
+                });
               }
             } catch (msgErr) {
               WebhookLogger.logPipelineError(
@@ -1185,110 +1179,112 @@ export async function POST(req: NextRequest) {
         // CASE 3: Process Message Status Delivery Receipts (sent, delivered, read, failed, deleted)
         // =========================================================================
         if (Array.isArray(value.statuses) && value.statuses.length > 0) {
-          for (const statusObj of value.statuses) {
-            const metaMessageId = statusObj.id;
-            const newStatus = statusObj.status;
+          await Promise.all(
+            value.statuses.map(async (statusObj: any) => {
+              const metaMessageId = statusObj.id;
+              const newStatus = statusObj.status;
 
-            if (!metaMessageId || !newStatus) continue;
+              if (!metaMessageId || !newStatus) return;
 
-            let errorCode: string | undefined = undefined;
-            let errorMessage: string | undefined = undefined;
+              let errorCode: string | undefined = undefined;
+              let errorMessage: string | undefined = undefined;
 
-            if (newStatus === "failed" && Array.isArray(statusObj.errors) && statusObj.errors.length > 0) {
-              const firstErr = statusObj.errors[0];
-              errorCode = String(firstErr.code || "");
-              const details = firstErr.error_data?.details;
-              errorMessage = details
-                ? `${firstErr.title || firstErr.message || "Delivery failed"}: ${details}`
-                : firstErr.message || firstErr.title || "Failed to deliver message";
-              console.error(`[Webhook Delivery Failure]: Code ${errorCode} - "${errorMessage}"`);
-            }
+              if (newStatus === "failed" && Array.isArray(statusObj.errors) && statusObj.errors.length > 0) {
+                const firstErr = statusObj.errors[0];
+                errorCode = String(firstErr.code || "");
+                const details = firstErr.error_data?.details;
+                errorMessage = details
+                  ? `${firstErr.title || firstErr.message || "Delivery failed"}: ${details}`
+                  : firstErr.message || firstErr.title || "Failed to deliver message";
+                console.error(`[Webhook Delivery Failure]: Code ${errorCode} - "${errorMessage}"`);
+              }
 
-            WebhookLogger.logStatusReceipt(metaMessageId, {
-              status: newStatus,
-              recipientId: statusObj.recipient_id,
-              recipientUserId: statusObj.recipient_user_id,
-              errorCode,
-              errorMessage,
-              pricingCategory: statusObj.pricing?.category,
-              conversationOrigin: statusObj.conversation?.origin?.type,
-            });
-
-            const statusMetadata: Record<string, unknown> = {
-              statusTimestamp: statusObj.timestamp,
-              recipientId: statusObj.recipient_id,
-              recipientUserId: statusObj.recipient_user_id,
-              bizOpaqueCallbackData: statusObj.biz_opaque_callback_data,
-            };
-
-            if (statusObj.conversation) {
-              statusMetadata.conversation = {
-                metaConversationId: statusObj.conversation.id,
-                expirationTimestamp: statusObj.conversation.expiration_timestamp,
-                originType: statusObj.conversation.origin?.type,
-              };
-            }
-
-            if (statusObj.pricing) {
-              statusMetadata.pricing = {
-                billable: statusObj.pricing.billable,
-                pricingModel: statusObj.pricing.pricing_model,
-                category: statusObj.pricing.category,
-              };
-            }
-
-            // 1. Update Conversation Messages (with monotonic status state machine)
-            const updatedMsg = await updateMessageStatus(
-              metaMessageId,
-              newStatus,
-              errorCode,
-              errorMessage,
-              Object.keys(statusMetadata).length > 0 ? statusMetadata : undefined
-            );
-
-            if (updatedMsg) {
-              emitMessageStatus(
-                userId,
-                updatedMsg.conversationId,
-                metaMessageId,
-                updatedMsg.status,
-                errorCode,
-                errorMessage
-              );
-            }
-
-            // 2. Also update Broadcast Campaign Messages if this wamid belongs to a campaign
-            const campMsg = await getCampaignMessageByMetaId(metaMessageId);
-            if (campMsg) {
-              const timestampKey =
-                newStatus === "sent" ? "sentAt"
-                : newStatus === "delivered" ? "deliveredAt"
-                : newStatus === "read" ? "readAt"
-                : newStatus === "failed" ? "failedAt"
-                : undefined;
-
-              const eventTimestamp = statusObj.timestamp
-                ? new Date(Number(statusObj.timestamp) * 1000)
-                : new Date();
-
-              await updateCampaignMessageStatusByMetaId(
-                metaMessageId,
-                newStatus as any,
-                timestampKey,
-                errorMessage,
-                eventTimestamp
-              );
-
-              publishRealtimeEvent("campaign:status", userId, {
-                campaignId: campMsg.campaignId,
-                campaignMessageId: campMsg.id,
+              WebhookLogger.logStatusReceipt(metaMessageId, {
                 status: newStatus,
-                metaMessageId,
+                recipientId: statusObj.recipient_id,
+                recipientUserId: statusObj.recipient_user_id,
                 errorCode,
                 errorMessage,
-              }).catch(() => {});
-            }
-          }
+                pricingCategory: statusObj.pricing?.category,
+                conversationOrigin: statusObj.conversation?.origin?.type,
+              });
+
+              const statusMetadata: Record<string, unknown> = {
+                statusTimestamp: statusObj.timestamp,
+                recipientId: statusObj.recipient_id,
+                recipientUserId: statusObj.recipient_user_id,
+                bizOpaqueCallbackData: statusObj.biz_opaque_callback_data,
+              };
+
+              if (statusObj.conversation) {
+                statusMetadata.conversation = {
+                  metaConversationId: statusObj.conversation.id,
+                  expirationTimestamp: statusObj.conversation.expiration_timestamp,
+                  originType: statusObj.conversation.origin?.type,
+                };
+              }
+
+              if (statusObj.pricing) {
+                statusMetadata.pricing = {
+                  billable: statusObj.pricing.billable,
+                  pricingModel: statusObj.pricing.pricing_model,
+                  category: statusObj.pricing.category,
+                };
+              }
+
+              // 1. Update Conversation Messages (with monotonic status state machine)
+              const updatedMsg = await updateMessageStatus(
+                metaMessageId,
+                newStatus,
+                errorCode,
+                errorMessage,
+                Object.keys(statusMetadata).length > 0 ? statusMetadata : undefined
+              );
+
+              if (updatedMsg) {
+                emitMessageStatus(
+                  userId,
+                  updatedMsg.conversationId,
+                  metaMessageId,
+                  updatedMsg.status,
+                  errorCode,
+                  errorMessage
+                );
+              }
+
+              // 2. Also update Broadcast Campaign Messages if this wamid belongs to a campaign
+              const campMsg = await getCampaignMessageByMetaId(metaMessageId);
+              if (campMsg) {
+                const timestampKey =
+                  newStatus === "sent" ? "sentAt"
+                  : newStatus === "delivered" ? "deliveredAt"
+                  : newStatus === "read" ? "readAt"
+                  : newStatus === "failed" ? "failedAt"
+                  : undefined;
+
+                const eventTimestamp = statusObj.timestamp
+                  ? new Date(Number(statusObj.timestamp) * 1000)
+                  : new Date();
+
+                await updateCampaignMessageStatusByMetaId(
+                  metaMessageId,
+                  newStatus as any,
+                  timestampKey,
+                  errorMessage,
+                  eventTimestamp
+                );
+
+                publishRealtimeEvent("campaign:status", userId, {
+                  campaignId: campMsg.campaignId,
+                  campaignMessageId: campMsg.id,
+                  status: newStatus,
+                  metaMessageId,
+                  errorCode,
+                  errorMessage,
+                }).catch(() => {});
+              }
+            })
+          );
         }
       }
     }

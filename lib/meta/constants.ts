@@ -5,12 +5,40 @@
 export const META_API_VERSION = process.env.META_API_VERSION || "v26.0";
 
 /**
+ * Meta Login Configuration ID for WhatsApp Embedded Signup
+ */
+export const DEFAULT_META_CONFIG_ID = "1058126053726374";
+
+/**
+ * Retrieve the Meta App ID configured in environment
+ */
+export function getMetaAppId(): string {
+  return (
+    process.env.NEXT_PUBLIC_META_APP_ID ||
+    process.env.META_APP_ID ||
+    ""
+  );
+}
+
+/**
+ * Retrieve the Meta Login Configuration ID configured in environment
+ */
+export function getMetaConfigId(): string {
+  return (
+    process.env.NEXT_PUBLIC_META_CONFIG_ID ||
+    process.env.META_CONFIG_ID ||
+    DEFAULT_META_CONFIG_ID
+  );
+}
+
+/**
  * Default WhatsApp Cloud API / Business Scopes (strictly for WhatsApp messaging & management)
  */
 export const WHATSAPP_SCOPES = [
   "whatsapp_business_management",
   "whatsapp_business_messaging",
   "public_profile",
+  "business_management",
 ];
 
 /**
