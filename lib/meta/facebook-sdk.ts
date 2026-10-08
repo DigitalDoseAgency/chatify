@@ -106,14 +106,21 @@ export async function waitForFacebookSdk(timeoutMs = 10000): Promise<FacebookSDK
   }
 
   return new Promise((resolve, reject) => {
-    const timer = setTimeout(() => {
+    let interval: ReturnType<typeof setInterval> | null = null;
+
+    const cleanup = () => {
+      if (timer) clearTimeout(timer);
+      if (interval) clearInterval(interval);
       window.removeEventListener("facebook-sdk:ready", onReady);
+    };
+
+    const timer = setTimeout(() => {
+      cleanup();
       reject(new Error(`[Facebook SDK]: Timed out after ${timeoutMs}ms waiting for Facebook SDK.`));
     }, timeoutMs);
 
     const onReady = () => {
-      clearTimeout(timer);
-      window.removeEventListener("facebook-sdk:ready", onReady);
+      cleanup();
       if (window.FB) {
         resolve(window.FB);
       } else {
@@ -122,5 +129,12 @@ export async function waitForFacebookSdk(timeoutMs = 10000): Promise<FacebookSDK
     };
 
     window.addEventListener("facebook-sdk:ready", onReady);
+
+    interval = setInterval(() => {
+      if (window.FB) {
+        cleanup();
+        resolve(window.FB);
+      }
+    }, 100);
   });
 }

@@ -56,7 +56,6 @@ export interface CampaignFormProps {
   campaign?: Campaign | null;
   contacts?: Contact[];
   credential?: BusinessCredential | null;
-  medias?: unknown[];
   metaTemplates?: MetaTemplate[];
   flows?: FlowSummary[];
 }
@@ -106,7 +105,6 @@ export default function CampaignForm({
   campaign,
   contacts = [],
   credential,
-  medias = [],
   metaTemplates = [],
   flows = [],
 }: CampaignFormProps) {

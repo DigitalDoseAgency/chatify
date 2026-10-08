@@ -15,7 +15,7 @@ The **Digital Dose WhatsApp Portal** is a production-grade SaaS and CRM platform
 - **💬 Real-Time Live Chat Desk**: Omnichannel agent inbox powered by **Socket.IO** and **Redis Pub/Sub** for instant multi-instance message synchronization, typing indicators, read receipts, and conversation assignment.
 - **🚀 High-Throughput Campaign Engine**: Asynchronous broadcast engine utilizing **BullMQ** worker queues and Redis. Handles audience segmentation, template parameter interpolation, messaging tier pacing (Tier 1 to Unlimited), and failure retries.
 - **🎨 Visual Conversational Flow Builder**: Node-based interactive chatbot flow builder powered by `@xyflow/react` for creating automated conversational paths, interactive button menus, and list selections.
-- **👥 Multi-Tenant & Agent Workspace**: Multi-tenant isolation with granular role-based permissions (`live_chats`, `contacts`, `campaigns`, `templates`, `medias`, `flows`) and a dedicated Agent Portal (`/agent`).
+- **👥 Multi-Tenant & Agent Workspace**: Multi-tenant isolation with granular role-based permissions (`live_chats`, `contacts`, `campaigns`, `templates`, `flows`) and a dedicated Agent Portal (`/agent`).
 - **🛡️ Production Hardening & Health Monitoring**: Deep diagnostics endpoint (`/api/admin/health`) monitoring PostgreSQL query latency, live Redis connectivity, Meta token validity, and memory telemetry.
 
 ---
@@ -109,7 +109,6 @@ The **Digital Dose WhatsApp Portal** is a production-grade SaaS and CRM platform
 ├── scripts/                      # Operational daemons and maintenance scripts
 │   ├── worker.ts                 # Standalone BullMQ broadcast campaign worker daemon
 │   └── ...                       # Database migration and utility scripts
-├── tests/                        # Automated test suites (Bun test runner)
 ├── proxy.ts                      # Next.js 16 Edge proxy / request middleware
 └── drizzle.config.ts             # Drizzle Kit migration configuration
 ```

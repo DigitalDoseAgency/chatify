@@ -181,8 +181,6 @@ export default function Navbar({
         return "Campaign Manager";
       case "templates":
         return "Message Templates";
-      case "medias":
-        return "Media Library";
       case "messages":
         return "Messages Center";
       case "agents":
@@ -207,8 +205,6 @@ export default function Navbar({
         return "Create and track broadcast WhatsApp marketing campaigns";
       case "templates":
         return "Manage and preview WhatsApp message templates";
-      case "medias":
-        return "Upload and manage media files for WhatsApp campaigns";
       case "messages":
         return "Send and manage WhatsApp business conversations";
       case "agents":

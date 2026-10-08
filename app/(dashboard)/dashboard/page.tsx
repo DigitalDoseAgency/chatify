@@ -5,7 +5,6 @@ import {
   updateBusinessCredentials,
 } from "@/lib/db/queries/business-credentials";
 import { getUserDashboardData } from "@/lib/db/queries/dashboard";
-import { getActiveWabaCatalog } from "@/lib/db/queries/catalogs";
 import {
   getWhatsAppPhoneDetails,
   parseMetaError,
@@ -24,11 +23,10 @@ export default async function DashboardPage() {
     redirect("/admin");
   }
 
-  // Fetch business credentials, aggregated dashboard metrics, and active catalog in parallel
-  const [credential, dashboardData, activeCatalog] = await Promise.all([
+  // Fetch business credentials and aggregated dashboard metrics in parallel
+  const [credential, dashboardData] = await Promise.all([
     getBusinessCredentialsByUserId(user.id),
     getUserDashboardData(user.id),
-    getActiveWabaCatalog(user.id),
   ]);
 
   const isConnected = Boolean(
@@ -104,7 +102,6 @@ export default async function DashboardPage() {
         phoneDetails={phoneDetails}
         isTokenExpired={isTokenExpired}
         dashboardData={dashboardData}
-        catalogName={activeCatalog?.name || null}
       />
     </DashboardLayout>
   );

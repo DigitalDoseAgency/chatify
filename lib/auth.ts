@@ -140,7 +140,6 @@ export type PortalPermission =
   | "contacts"
   | "campaigns"
   | "templates"
-  | "medias"
   | "flows";
 
 /**

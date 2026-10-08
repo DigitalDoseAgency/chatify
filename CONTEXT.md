@@ -614,13 +614,11 @@ Broadcast campaigns are dispatched via BullMQ in [bullmq/queue.ts](file:///g:/Co
 - `/flows`, `/flows/[id]`: Visual drag-and-drop conversational automation canvas with live test simulations.
 - `/ads`: Meta Click to WhatsApp Ads builder, campaign creation wizard, real-time insights sync, and status toggles.
 - `/templates`: WhatsApp Message Templates management, Meta synchronization, template creation, and approval tracking.
-- `/catalog`: WhatsApp Commerce catalog management and in-chat cart toggling.
 - `/orders`: WhatsApp cart orders received from customers inside conversations.
 - `/agents`: Agent staff management, permission configuration, and conversation delegation.
 - `/manage`: Dedicated Business Settings & Operational Management console (working hours schedules, timezone, welcome greeting & off-hours auto-responses, profile verification, staff overview, plan quotas).
 - `/plans`: Subscription Tiers & Plans page displaying active subscription, usage vs resource capacities (contacts, campaigns, team members, WhatsApp numbers, messages), and public plan options.
 - `/tickets`: Customer Support Ticket Management portal where tenants/agents can submit and track support issues across categories (technical, billing, whatsapp_api, campaigns, etc.) with priority levels, threaded conversations, and attachments.
-- `/sms`: SMS Gateway & Integration Prototype Studio (evaluating 5 distinct UI architectures: Variant A-E).
 - `/profile`: Business tenant profile settings.
 - `/whatsapp/profile`: WhatsApp Business Profile sync, display name verification, profile picture upload, and two-step verification registration.
 

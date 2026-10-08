@@ -276,20 +276,7 @@ export async function deleteUserWithCascade(id: string): Promise<boolean> {
       WHERE "user_id" = ${id}::uuid;
     `);
 
-    // 5. Delete catalog products
-    await tx.execute(sql`
-      DELETE FROM "catalog_products" 
-      WHERE "user_id" = ${id}::uuid 
-         OR "catalog_id" IN (SELECT "id" FROM "catalogs" WHERE "user_id" = ${id}::uuid);
-    `);
-
-    // 6. Delete catalogs
-    await tx.execute(sql`
-      DELETE FROM "catalogs" 
-      WHERE "user_id" = ${id}::uuid;
-    `);
-
-    // 7. Delete flow sessions
+    // 5. Delete flow sessions
     await tx.execute(sql`
       DELETE FROM "flow_sessions" 
       WHERE "user_id" = ${id}::uuid;

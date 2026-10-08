@@ -35,10 +35,16 @@ export interface EmbeddedSignupResult {
  * Validates whether an incoming postMessage event originated from trusted Meta/Facebook origins.
  */
 export function isValidMetaOrigin(origin: string): boolean {
-  return (
-    origin === "https://www.facebook.com" ||
-    origin === "https://web.facebook.com"
-  );
+  try {
+    const url = new URL(origin);
+    return (
+      url.protocol === "https:" &&
+      (url.hostname === "facebook.com" ||
+        url.hostname.endsWith(".facebook.com"))
+    );
+  } catch {
+    return false;
+  }
 }
 
 /**
@@ -74,12 +80,6 @@ export async function launchWhatsAppEmbeddedSignup(
   const configId = options.configId || getMetaConfigId();
   const sessionInfoVersion = options.sessionInfoVersion || "3";
   const timeoutMs = options.timeoutMs || 300000; // 5 minute max dialog timeout
-
-  if (!configId) {
-    throw new Error(
-      "[Embedded Signup]: Meta Login Configuration ID (config_id) is not configured."
-    );
-  }
 
   // Ensure Facebook SDK is ready before triggering popup
   const fb = await waitForFacebookSdk();
@@ -142,20 +142,33 @@ export async function launchWhatsAppEmbeddedSignup(
       const payload = parseMetaSessionMessage(event.data);
       if (!payload) return;
 
-      if (payload.event === "FINISH") {
-        const phoneId = payload.data.phone_number_id || payload.data.phoneNumberId;
-        const wabaId = payload.data.waba_id || payload.data.wabaId;
+      const eventName = String(payload.event || "").toUpperCase();
+
+      if (eventName === "FINISH" || eventName.startsWith("FINISH")) {
+        const phoneId =
+          payload.data.phone_number_id ||
+          payload.data.phoneNumberId ||
+          payload.data.phone_id ||
+          payload.data.phoneId;
+
+        const wabaId =
+          payload.data.waba_id ||
+          payload.data.wabaId ||
+          payload.data.business_account_id ||
+          payload.data.businessAccountId ||
+          payload.data.whatsapp_business_account_id;
+
         const step = payload.data.current_step || payload.data.currentStep;
 
         resolvedSession = {
-          phoneNumberId: phoneId ? String(phoneId) : undefined,
-          wabaId: wabaId ? String(wabaId) : undefined,
+          phoneNumberId: phoneId ? String(phoneId).trim() : undefined,
+          wabaId: wabaId ? String(wabaId).trim() : undefined,
           currentStep: step,
         };
 
         options.onSessionFinish?.(resolvedSession);
         tryFinalize();
-      } else if (payload.event === "CANCEL") {
+      } else if (eventName === "CANCEL" || eventName.startsWith("CANCEL")) {
         const step = payload.data.current_step || payload.data.currentStep;
         options.onCancel?.(step);
         if (!isSettled && !resolvedCode) {
@@ -163,7 +176,7 @@ export async function launchWhatsAppEmbeddedSignup(
           cleanup();
           reject(new Error("WhatsApp Embedded Signup was cancelled by user."));
         }
-      } else if (payload.event === "ERROR") {
+      } else if (eventName === "ERROR" || eventName.startsWith("ERROR")) {
         const errorMsg =
           payload.data.error_message ||
           payload.data.error ||
@@ -205,6 +218,19 @@ export async function launchWhatsAppEmbeddedSignup(
       loginExtras.setup = options.setup;
     }
 
+    const loginParams: Record<string, any> = configId
+      ? {
+          config_id: configId,
+          response_type: "code",
+          override_default_response_type: true,
+          extras: loginExtras,
+        }
+      : {
+          scope: "whatsapp_business_management,whatsapp_business_messaging,business_management,public_profile",
+          response_type: "code",
+          override_default_response_type: true,
+        };
+
     fb.login(
       (response: FbLoginResponse) => {
         if (response.authResponse?.code) {
@@ -221,12 +247,7 @@ export async function launchWhatsAppEmbeddedSignup(
           }
         }
       },
-      {
-        config_id: configId,
-        response_type: "code",
-        override_default_response_type: true,
-        extras: loginExtras,
-      }
+      loginParams
     );
   });
 }

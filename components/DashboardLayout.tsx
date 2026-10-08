@@ -299,8 +299,6 @@ export default function DashboardLayout({
           {children}
         </main>
       </div>
-
-      <FacebookSdk />
     </div>
   );
 }

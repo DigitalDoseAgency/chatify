@@ -37,19 +37,20 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const { code, wabaId: inputWabaId, phoneNumberId: inputPhoneId } = body;
+    const cleanCode = body.code.trim();
+    const { wabaId: inputWabaId, phoneNumberId: inputPhoneId } = body;
 
     // 1. Exchange short-lived authorization code for access token
     // For Embedded Signup via JS SDK, redirect_uri is omitted (empty string)
     let tokenData;
     try {
-      tokenData = await exchangeCodeForAccessToken(code, "");
+      tokenData = await exchangeCodeForAccessToken(cleanCode, "");
     } catch (err: unknown) {
       const errorMsg = err instanceof Error ? err.message : String(err);
       console.warn(
         `[Embedded Signup]: Token exchange with empty redirect_uri failed (${errorMsg}), retrying with default redirect URI...`
       );
-      tokenData = await exchangeCodeForAccessToken(code);
+      tokenData = await exchangeCodeForAccessToken(cleanCode);
     }
 
     // 2. Upgrade to 60-day long-lived access token
@@ -61,11 +62,14 @@ export async function POST(request: NextRequest) {
     let finalPhoneId = inputPhoneId ? String(inputPhoneId).trim() : "";
     let messageLimit: string | undefined = undefined;
 
-    // If either is missing, query Meta Graph API to discover them
-    if (!finalWabaId || !finalPhoneId) {
-      const discovered = await fetchActualWhatsAppAccountData(accessToken);
-      if (!finalWabaId) finalWabaId = discovered.wabaId;
-      if (!finalPhoneId) finalPhoneId = discovered.phoneNumberId;
+    // If either is missing, or both IDs are mistakenly identical, discover & disambiguate them
+    if (!finalWabaId || !finalPhoneId || finalWabaId === finalPhoneId) {
+      const discovered = await fetchActualWhatsAppAccountData(accessToken, {
+        wabaId: finalWabaId !== finalPhoneId ? finalWabaId : undefined,
+        phoneNumberId: finalPhoneId,
+      });
+      finalWabaId = discovered.wabaId;
+      finalPhoneId = discovered.phoneNumberId;
       messageLimit = discovered.messageLimitByMeta;
     }
 
@@ -105,21 +109,15 @@ export async function POST(request: NextRequest) {
     }
 
     // 6. Upsert resolved credentials into business_credentials for authenticated tenant
-    const upsertFn =
-      credQueries.upsertBusinessCredentials ||
-      (credQueries as any).saveBusinessCredentialsForUser ||
-      (credQueries as any).updateBusinessCredentials;
-    if (typeof upsertFn === "function") {
-      await upsertFn({
-        userId: user.id,
-        wabaId: finalWabaId,
-        phoneNumberId: finalPhoneId,
-        accessToken,
-        isCartEnabled: false,
-        isCatalogVisible: false,
-        messageLimitByMeta: messageLimit || "TIER_250",
-      });
-    }
+    await credQueries.upsertBusinessCredentials({
+      userId: user.id,
+      wabaId: finalWabaId,
+      phoneNumberId: finalPhoneId,
+      accessToken,
+      isCartEnabled: false,
+      isCatalogVisible: false,
+      messageLimitByMeta: messageLimit || "TIER_250",
+    });
 
     console.log(
       `[Embedded Signup]: Successfully connected WhatsApp account for user ${user.id} (WABA: ${finalWabaId}, Phone: ${finalPhoneId})`

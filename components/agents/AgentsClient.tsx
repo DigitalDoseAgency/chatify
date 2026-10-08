@@ -19,7 +19,6 @@ export const AVAILABLE_PERMISSIONS = [
   { id: "contacts", label: "Contacts" },
   { id: "campaigns", label: "Campaigns" },
   { id: "templates", label: "Templates" },
-  { id: "medias", label: "Media Library" },
   { id: "flows", label: "Automation Flows" },
 ];
 

@@ -12,7 +12,6 @@ import { MessageList } from "./MessageList";
 import { MessageComposer } from "./MessageComposer";
 import { TemplateSelectorModal } from "./TemplateSelectorModal";
 import { FlowSelectorModal } from "./FlowSelectorModal";
-import { ProductSelectorModal } from "./ProductSelectorModal";
 
 interface ChatWindowProps {
   conversation: ConversationItemData;
@@ -55,7 +54,6 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
 }) => {
   const [templateModalOpen, setTemplateModalOpen] = useState(false);
   const [flowModalOpen, setFlowModalOpen] = useState(false);
-  const [productModalOpen, setProductModalOpen] = useState(false);
 
   return (
     <div className="flex-1 flex flex-col h-full bg-[#f8fafc] relative overflow-hidden">
@@ -84,7 +82,6 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
         onSendMessage={onSendMessage}
         onOpenTemplates={() => setTemplateModalOpen(true)}
         onOpenFlows={() => setFlowModalOpen(true)}
-        onOpenCatalog={() => setProductModalOpen(true)}
         serviceWindow={serviceWindow}
         sending={sending}
       />
@@ -103,14 +100,6 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
         onClose={() => setFlowModalOpen(false)}
         conversation={conversation}
         onFlowStarted={onRefreshMessages}
-      />
-
-      {/* Product / Catalog Selector Modal */}
-      <ProductSelectorModal
-        isOpen={productModalOpen}
-        onClose={() => setProductModalOpen(false)}
-        conversation={conversation}
-        onMessageSent={onRefreshMessages}
       />
     </div>
   );

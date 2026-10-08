@@ -107,8 +107,8 @@ export function generateFacebookAuthUrl(options: FacebookOAuthOptions): {
     url.searchParams.set("scope", scopes.join(","));
   }
 
-  // Include WhatsApp Embedded Signup parameters if enabled
-  if (options.includeEmbeddedSignup) {
+  // Include WhatsApp Embedded Signup parameters if enabled and config_id is available
+  if (options.includeEmbeddedSignup && configId) {
     url.searchParams.set(
       "extras",
       JSON.stringify({

@@ -26,60 +26,74 @@ export default function ConnectWhatsAppButton({
 }: ConnectWhatsAppButtonProps) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
+  const [isConnecting, setIsConnecting] = useState(false);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
-  const handleConnect = () => {
+  const handleConnect = async () => {
     setErrorMessage(null);
 
+    // Check if Facebook JS SDK is ready, or wait a short moment for it to load
+    let sdkReady = isFacebookSdkReady();
+    if (!sdkReady) {
+      setStatusMessage("Loading Meta SDK...");
+      try {
+        const { waitForFacebookSdk } = await import("@/lib/meta/facebook-sdk");
+        await waitForFacebookSdk(3000);
+        sdkReady = true;
+      } catch {
+        sdkReady = false;
+      }
+    }
+
     // If Facebook JS SDK is ready, launch Embedded Signup popup dialog
-    if (isFacebookSdkReady()) {
+    if (sdkReady) {
+      setIsConnecting(true);
       setStatusMessage("Connecting with WhatsApp...");
-      startTransition(async () => {
-        try {
-          // 1. Launch in-page modal flow
-          const signupResult = await launchWhatsAppEmbeddedSignup({
-            onStepChange: (step) => {
-              setStatusMessage(`Setting up (${step})...`);
-            },
-          });
+      try {
+        // 1. Launch in-page modal flow
+        const signupResult = await launchWhatsAppEmbeddedSignup({
+          onStepChange: (step) => {
+            setStatusMessage(`Setting up (${step})...`);
+          },
+        });
 
-          setStatusMessage("Verifying account & linking webhooks...");
+        setStatusMessage("Verifying account & linking webhooks...");
 
-          // 2. Submit credentials to backend API
-          const submitRes = await submitEmbeddedSignupCredentials({
-            code: signupResult.code,
-            wabaId: signupResult.wabaId,
-            phoneNumberId: signupResult.phoneNumberId,
-          });
+        // 2. Submit credentials to backend API
+        const submitRes = await submitEmbeddedSignupCredentials({
+          code: signupResult.code,
+          wabaId: signupResult.wabaId,
+          phoneNumberId: signupResult.phoneNumberId,
+        });
 
-          if (!submitRes.success) {
-            const err = submitRes.error || "Failed to finalize WhatsApp connection.";
-            setErrorMessage(err);
-            onError?.(err);
-            return;
-          }
-
-          setStatusMessage(null);
-          onSuccess?.();
-          router.push("/dashboard?status=connected");
-          router.refresh();
-        } catch (err: unknown) {
-          const errText =
-            err instanceof Error ? err.message : "WhatsApp setup could not be completed.";
-          // Only show error if not simply user cancellation
-          if (!errText.toLowerCase().includes("cancelled") && !errText.toLowerCase().includes("closed")) {
-            setErrorMessage(errText);
-            onError?.(errText);
-          }
-        } finally {
-          setStatusMessage(null);
+        if (!submitRes.success) {
+          const err = submitRes.error || "Failed to finalize WhatsApp connection.";
+          setErrorMessage(err);
+          onError?.(err);
+          return;
         }
-      });
+
+        setStatusMessage(null);
+        onSuccess?.();
+        router.push("/dashboard?status=connected");
+        router.refresh();
+      } catch (err: unknown) {
+        const errText =
+          err instanceof Error ? err.message : "WhatsApp setup could not be completed.";
+        // Only show error if not simply user cancellation
+        if (!errText.toLowerCase().includes("cancelled") && !errText.toLowerCase().includes("closed")) {
+          setErrorMessage(errText);
+          onError?.(errText);
+        }
+      } finally {
+        setIsConnecting(false);
+        setStatusMessage(null);
+      }
       return;
     }
 
-    // Fallback: If Facebook JS SDK is not loaded yet, use server-side OAuth redirect
+    // Fallback: If Facebook JS SDK could not load (e.g. adblocker), use server-side OAuth redirect
     setStatusMessage("Redirecting to Facebook...");
     startTransition(async () => {
       try {
@@ -106,15 +120,17 @@ export default function ConnectWhatsAppButton({
     link: "text-[#25D366] hover:text-[#20bd5a] text-sm font-semibold underline-offset-4 hover:underline",
   };
 
+  const isLoading = isPending || isConnecting;
+
   return (
     <div className="inline-flex flex-col items-start gap-1">
       <button
         type="button"
         onClick={handleConnect}
-        disabled={isPending}
+        disabled={isLoading}
         className={`${baseStyles} ${variants[variant]} ${className}`}
       >
-        {isPending ? (
+        {isLoading ? (
           <>
             <svg
               className="h-5 w-5 animate-spin text-white"

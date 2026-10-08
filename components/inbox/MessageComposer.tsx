@@ -14,7 +14,6 @@ import {
   XMarkIcon,
   DocumentTextIcon,
   SpinnerIcon,
-  ShoppingBagIcon,
 } from "./icons";
 
 // Dynamically import EmojiPicker to avoid SSR issues
@@ -31,7 +30,6 @@ interface MessageComposerProps {
   onSendMessage: (text: string, media?: MediaAttachment) => Promise<void>;
   onOpenTemplates: () => void;
   onOpenFlows?: () => void;
-  onOpenCatalog?: () => void;
   serviceWindow?: CustomerServiceWindowState;
   sending?: boolean;
 }
@@ -40,7 +38,6 @@ export const MessageComposer: React.FC<MessageComposerProps> = ({
   onSendMessage,
   onOpenTemplates,
   onOpenFlows,
-  onOpenCatalog,
   serviceWindow,
   sending = false,
 }) => {
@@ -396,24 +393,6 @@ export const MessageComposer: React.FC<MessageComposerProps> = ({
               >
                 <LightningIcon className="w-3.5 h-3.5 text-indigo-600" />
                 <span className="hidden xl:inline">Flows</span>
-              </button>
-            )}
-
-            {/* Catalog / Products Trigger Button */}
-            {onOpenCatalog && (
-              <button
-                type="button"
-                disabled={uploading || sending || !isWindowActive}
-                onClick={onOpenCatalog}
-                title="Send Interactive Product / Catalog Message"
-                className={`h-[42px] px-2.5 rounded-xl border transition-colors shrink-0 cursor-pointer flex items-center gap-1.5 text-xs font-semibold ${
-                  !isWindowActive
-                    ? "border-slate-200 text-slate-400 opacity-40 cursor-not-allowed"
-                    : "border-slate-200 text-slate-600 hover:text-emerald-700 hover:border-emerald-200 hover:bg-emerald-50/60"
-                }`}
-              >
-                <ShoppingBagIcon className="w-3.5 h-3.5 text-emerald-600" />
-                <span className="hidden xl:inline">Catalog</span>
               </button>
             )}
 

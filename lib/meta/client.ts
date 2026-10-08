@@ -459,53 +459,117 @@ export async function getMeWhatsAppBusinessAccounts(
  */
 export async function fetchActualWhatsAppAccountData(
   accessToken: string,
+  hints?: { wabaId?: string; phoneNumberId?: string },
 ): Promise<ActualWhatsAppAccountData> {
-  let discoveredWabaId = "";
-  let discoveredPhoneId = "";
+  let discoveredWabaId = hints?.wabaId ? String(hints.wabaId).trim() : "";
+  let discoveredPhoneId = hints?.phoneNumberId ? String(hints.phoneNumberId).trim() : "";
   let discoveredPhoneDetails: WhatsAppPhoneNumber | null = null;
   let discoveredWabaName: string | undefined = undefined;
 
-  // 1. First inspect debug_token to check granular_scopes
-  try {
-    const debugInfo = await debugAccessToken(accessToken);
-    const granularScopes = debugInfo.data.granular_scopes || [];
-
-    // WhatsApp Business Management scope target IDs are always WABA IDs
-    const wabaScope = granularScopes.find(
-      (s) => s.scope === "whatsapp_business_management",
-    );
-    if (wabaScope?.target_ids && wabaScope.target_ids.length > 0) {
-      discoveredWabaId = wabaScope.target_ids[0];
-    }
-
-    // WhatsApp Business Messaging scope target IDs can be WABA ID or Phone Number ID
-    const messagingScope = granularScopes.find(
-      (s) => s.scope === "whatsapp_business_messaging",
-    );
-    if (messagingScope?.target_ids && messagingScope.target_ids.length > 0) {
-      const targetId = messagingScope.target_ids[0];
-      if (!discoveredWabaId) {
-        discoveredWabaId = targetId;
+  // Disambiguate if both passed IDs are mistakenly identical
+  if (discoveredPhoneId && discoveredWabaId && discoveredPhoneId === discoveredWabaId) {
+    const testPhone = await getPhoneNumberDetails(discoveredPhoneId, accessToken);
+    if (testPhone && testPhone.id) {
+      discoveredPhoneDetails = testPhone;
+      discoveredPhoneId = testPhone.id;
+      if (testPhone.whatsapp_business_account?.id) {
+        discoveredWabaId = testPhone.whatsapp_business_account.id;
+        discoveredWabaName = testPhone.whatsapp_business_account.name;
+      } else {
+        discoveredWabaId = "";
       }
+    } else {
+      // It was likely a WABA ID
+      discoveredPhoneId = "";
     }
-  } catch (err) {
-    console.warn("[Meta Debug Token Inspection Warning]:", err);
   }
 
-  // 2. If WABA ID is known, query all Phone Numbers registered under this WABA
-  if (discoveredWabaId) {
+  // 1. If Phone Number ID is already known, fetch verified details and parent WABA ID
+  if (discoveredPhoneId && !discoveredPhoneDetails) {
+    const details = await getPhoneNumberDetails(discoveredPhoneId, accessToken);
+    if (details) {
+      discoveredPhoneDetails = details;
+      if (!discoveredWabaId && details.whatsapp_business_account?.id) {
+        discoveredWabaId = details.whatsapp_business_account.id;
+        discoveredWabaName = details.whatsapp_business_account.name;
+      }
+    }
+  }
+
+  // 2. If WABA ID is known, query phone numbers registered under this WABA
+  if (discoveredWabaId && !discoveredPhoneId) {
     const phoneNumbers = await getWabaPhoneNumbers(
       discoveredWabaId,
       accessToken,
     );
     if (phoneNumbers.length > 0) {
-      discoveredPhoneDetails = phoneNumbers[0];
+      discoveredPhoneDetails =
+        phoneNumbers.find((p) => p.code_verification_status === "VERIFIED") ||
+        phoneNumbers[0];
       discoveredPhoneId = discoveredPhoneDetails.id;
     }
   }
 
-  // 3. If Phone Number ID is still not found, query /me/whatsapp_business_accounts & /me/businesses
-  if (!discoveredPhoneId) {
+  // 3. Inspect debug_token granular_scopes if either ID is still missing
+  if (!discoveredWabaId || !discoveredPhoneId) {
+    try {
+      const debugInfo = await debugAccessToken(accessToken);
+      const granularScopes = debugInfo.data.granular_scopes || [];
+
+      // WhatsApp Business Management scope target IDs are always WABA IDs
+      const wabaScope = granularScopes.find(
+        (s) => s.scope === "whatsapp_business_management",
+      );
+      if (wabaScope?.target_ids && wabaScope.target_ids.length > 0) {
+        if (!discoveredWabaId) {
+          discoveredWabaId = wabaScope.target_ids[0];
+        }
+      }
+
+      // WhatsApp Business Messaging scope target IDs can be Phone ID or WABA ID
+      const messagingScope = granularScopes.find(
+        (s) => s.scope === "whatsapp_business_messaging",
+      );
+      if (messagingScope?.target_ids && messagingScope.target_ids.length > 0) {
+        for (const targetId of messagingScope.target_ids) {
+          if (!discoveredPhoneId) {
+            const phoneTest = await getPhoneNumberDetails(targetId, accessToken);
+            if (phoneTest && phoneTest.id) {
+              discoveredPhoneId = phoneTest.id;
+              discoveredPhoneDetails = phoneTest;
+              if (!discoveredWabaId && phoneTest.whatsapp_business_account?.id) {
+                discoveredWabaId = phoneTest.whatsapp_business_account.id;
+                discoveredWabaName = phoneTest.whatsapp_business_account.name;
+              }
+              break;
+            }
+          }
+          if (!discoveredWabaId && targetId !== discoveredPhoneId) {
+            discoveredWabaId = targetId;
+          }
+        }
+      }
+    } catch (err) {
+      console.warn("[Meta Debug Token Inspection Warning]:", err);
+    }
+  }
+
+  // 4. If WABA ID is now known but Phone ID still missing, query phone numbers
+  if (discoveredWabaId && !discoveredPhoneId) {
+    const phoneNumbers = await getWabaPhoneNumbers(
+      discoveredWabaId,
+      accessToken,
+    );
+    if (phoneNumbers.length > 0) {
+      discoveredPhoneDetails =
+        phoneNumbers.find((p) => p.code_verification_status === "VERIFIED") ||
+        phoneNumbers[0];
+      discoveredPhoneId = discoveredPhoneDetails.id;
+    }
+  }
+
+  // 5. Query /me/whatsapp_business_accounts & /me/businesses if still not resolved
+  if (!discoveredPhoneId || !discoveredWabaId) {
     const wabaAccounts = await getMeWhatsAppBusinessAccounts(accessToken);
     for (const primaryWaba of wabaAccounts) {
       if (!discoveredWabaId) {
@@ -536,7 +600,7 @@ export async function fetchActualWhatsAppAccountData(
     }
   }
 
-  // 4. If we have a Phone ID and need full details (like messaging limit tier), fetch them
+  // 6. If we have a Phone ID and need full details (like messaging limit tier), fetch them
   if (
     discoveredPhoneId &&
     (!discoveredPhoneDetails ||
@@ -553,20 +617,20 @@ export async function fetchActualWhatsAppAccountData(
     }
   }
 
-  // 5. Final Safety Check: ensure Phone Number ID is NOT mistakenly equal to WABA ID
+  // 7. Safety check: ensure Phone Number ID is NOT mistakenly equal to WABA ID
   if (discoveredPhoneId && discoveredPhoneId === discoveredWabaId) {
-    // If they are equal, query phone numbers under the WABA
     const phoneNumbers = await getWabaPhoneNumbers(
       discoveredWabaId,
       accessToken,
     );
-    if (phoneNumbers.length > 0) {
-      discoveredPhoneDetails = phoneNumbers[0];
-      discoveredPhoneId = discoveredPhoneDetails.id;
+    const validPhone = phoneNumbers.find((p) => p.id !== discoveredWabaId);
+    if (validPhone) {
+      discoveredPhoneDetails = validPhone;
+      discoveredPhoneId = validPhone.id;
     }
   }
 
-  // 6. Validate that we actually fetched real Meta IDs
+  // 8. Validate that we actually fetched real Meta IDs
   if (!discoveredWabaId) {
     throw new Error(
       "No WhatsApp Business Account (WABA) found for this Meta user. Please ensure a WhatsApp Business Account is created and linked in Meta Business Manager.",

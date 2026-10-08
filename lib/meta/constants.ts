@@ -6,8 +6,9 @@ export const META_API_VERSION = process.env.META_API_VERSION || "v26.0";
 
 /**
  * Meta Login Configuration ID for WhatsApp Embedded Signup
+ * Empty by default unless configured by the tenant application.
  */
-export const DEFAULT_META_CONFIG_ID = "1058126053726374";
+export const DEFAULT_META_CONFIG_ID = "";
 
 /**
  * Retrieve the Meta App ID configured in environment

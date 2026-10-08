@@ -52,7 +52,7 @@ export async function GET(
  * DELETE /api/admin/users/[id]
  * Permanently deletes a user and cascades deletion across all associated records:
  * WhatsApp credentials, contacts, messages, conversations, campaigns, media,
- * flows, chatbot sessions, catalogs, products, orders, and support tickets.
+ * flows, chatbot sessions, orders, and support tickets.
  */
 export async function DELETE(
   _req: NextRequest,

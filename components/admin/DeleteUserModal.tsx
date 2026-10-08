@@ -182,7 +182,6 @@ export function DeleteUserModal({
               <li>Broadcast campaigns</li>
               <li>Chatbot flows & sessions</li>
               <li>Uploaded media assets</li>
-              <li>Catalogs & products</li>
               <li>WhatsApp orders</li>
               <li>Assigned support tickets</li>
               <li>Team agent accounts</li>

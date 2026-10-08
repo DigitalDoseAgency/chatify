@@ -1116,7 +1116,7 @@ export default function UserDetailPage() {
               <p className="text-xs text-red-700/90 leading-relaxed max-w-2xl">
                 Permanently remove this user account and cascade delete all associated tenant data:
                 WhatsApp Business connections, customer contacts, broadcast campaigns, messages, chatbot flows,
-                catalogs, products, and orders. This action cannot be reversed.
+                and orders. This action cannot be reversed.
               </p>
             </div>
             <button

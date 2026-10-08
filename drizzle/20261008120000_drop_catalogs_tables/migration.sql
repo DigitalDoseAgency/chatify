@@ -1,0 +1,2 @@
+DROP TABLE IF EXISTS "catalog_products" CASCADE;
+DROP TABLE IF EXISTS "catalogs" CASCADE;
