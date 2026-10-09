@@ -10,6 +10,8 @@ interface MessageListProps {
   hasMoreOlder?: boolean;
   onLoadOlder?: () => void;
   onRetryMessage?: (msg: MessageItemData) => void;
+  onReplyMessage?: (msg: MessageItemData) => void;
+  onScrollToMessage?: (messageId: string) => void;
 }
 
 function formatDateHeader(dateVal: string | Date): string {
@@ -48,10 +50,32 @@ export const MessageList: React.FC<MessageListProps> = ({
   hasMoreOlder = false,
   onLoadOlder,
   onRetryMessage,
+  onReplyMessage,
+  onScrollToMessage,
 }) => {
   const bottomRef = useRef<HTMLDivElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const prevMessagesLengthRef = useRef(messages.length);
+
+  // Smooth scroll to message with emerald highlight pulse
+  const handleScrollToMessage = (targetId: string) => {
+    if (!targetId) return;
+    if (onScrollToMessage) {
+      onScrollToMessage(targetId);
+      return;
+    }
+    let el = document.getElementById(`msg-${targetId}`);
+    if (!el) {
+      el = document.querySelector(`[data-meta-id="${targetId}"]`) as HTMLElement;
+    }
+    if (el) {
+      el.scrollIntoView({ behavior: "smooth", block: "center" });
+      el.classList.add("ring-2", "ring-emerald-500", "ring-offset-2", "bg-emerald-50/50");
+      setTimeout(() => {
+        el?.classList.remove("ring-2", "ring-emerald-500", "ring-offset-2", "bg-emerald-50/50");
+      }, 2000);
+    }
+  };
 
   // Auto-scroll to bottom on new messages (unless user is viewing older messages)
   useEffect(() => {
@@ -162,6 +186,8 @@ export const MessageList: React.FC<MessageListProps> = ({
                 key={msg.id}
                 message={msg}
                 onRetry={onRetryMessage}
+                onReply={onReplyMessage}
+                onScrollToMessage={handleScrollToMessage}
               />
             ))}
           </div>

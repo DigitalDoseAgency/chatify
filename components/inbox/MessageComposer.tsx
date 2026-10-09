@@ -2,7 +2,7 @@
 
 import React, { useState, useRef, useEffect } from "react";
 import dynamic from "next/dynamic";
-import { CustomerServiceWindowState, MediaAttachment } from "./types";
+import { CustomerServiceWindowState, MediaAttachment, MessageItemData } from "./types";
 import { VoiceRecorder } from "./VoiceRecorder";
 import { EmojiClickData, Theme } from "emoji-picker-react";
 import {
@@ -27,21 +27,28 @@ const EmojiPicker = dynamic(() => import("emoji-picker-react"), {
 });
 
 interface MessageComposerProps {
-  onSendMessage: (text: string, media?: MediaAttachment) => Promise<void>;
+  conversationId?: number;
+  onSendMessage: (text: string, media?: MediaAttachment, replyToMessageId?: string) => Promise<void>;
   onOpenTemplates: () => void;
   onOpenFlows?: () => void;
   serviceWindow?: CustomerServiceWindowState;
   sending?: boolean;
+  replyingTo?: MessageItemData | null;
+  onCancelReply?: () => void;
 }
 
 export const MessageComposer: React.FC<MessageComposerProps> = ({
+  conversationId,
   onSendMessage,
   onOpenTemplates,
   onOpenFlows,
   serviceWindow,
   sending = false,
+  replyingTo,
+  onCancelReply,
 }) => {
   const [text, setText] = useState("");
+
   const [attachedFile, setAttachedFile] = useState<{
     url: string;
     filename: string;
@@ -59,7 +66,30 @@ export const MessageComposer: React.FC<MessageComposerProps> = ({
 
   const isWindowActive = serviceWindow?.isActive ?? true;
 
+  // Throttled typing indicator (20s cooldown) to respect Meta 25s auto-expiration
+  const lastTypingSentRef = useRef<number>(0);
+
+  const triggerTypingIndicator = () => {
+    if (!conversationId || !isWindowActive) return;
+    const now = Date.now();
+    const COOLDOWN_MS = 20000; // 20 seconds
+    if (now - lastTypingSentRef.current > COOLDOWN_MS) {
+      lastTypingSentRef.current = now;
+      fetch(`/api/conversations/${conversationId}/typing`, {
+        method: "POST",
+      }).catch((err) => {
+        console.debug("[Typing Trigger Ignored]:", err);
+      });
+    }
+  };
+
+  // Reset typing throttle when switching conversations
+  useEffect(() => {
+    lastTypingSentRef.current = 0;
+  }, [conversationId]);
+
   const getMediaType = (mime: string): "image" | "video" | "audio" | "document" => {
+
     if (mime.startsWith("image/")) return "image";
     if (mime.startsWith("video/")) return "video";
     if (mime.startsWith("audio/")) return "audio";
@@ -198,6 +228,13 @@ export const MessageComposer: React.FC<MessageComposerProps> = ({
     }
   };
 
+  // Auto-focus textarea when quoting a message
+  useEffect(() => {
+    if (replyingTo && textareaRef.current) {
+      textareaRef.current.focus();
+    }
+  }, [replyingTo]);
+
   const handleSubmit = async (e?: React.FormEvent) => {
     if (e) e.preventDefault();
     if (sending || uploading) return;
@@ -211,13 +248,16 @@ export const MessageComposer: React.FC<MessageComposerProps> = ({
 
     const messageToSend = text;
     const currentAttachment = attachedFile;
+    const replyMetaId = replyingTo?.metaMessageId || replyingTo?.whatsappMessageId || undefined;
 
     setText("");
     setAttachedFile(null);
     setShowEmojiPicker(false);
+    lastTypingSentRef.current = 0;
     if (textareaRef.current) {
       textareaRef.current.style.height = "auto";
     }
+
 
     try {
       await onSendMessage(
@@ -229,8 +269,10 @@ export const MessageComposer: React.FC<MessageComposerProps> = ({
               mediaMimeType: currentAttachment.mimeType,
               filename: currentAttachment.originalName,
             }
-          : undefined
+          : undefined,
+        replyMetaId
       );
+      if (onCancelReply) onCancelReply();
     } catch {
       // Restore text & attachment if failed
       setText(messageToSend);
@@ -239,6 +281,11 @@ export const MessageComposer: React.FC<MessageComposerProps> = ({
   };
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
+    if (e.key === "Escape" && replyingTo && onCancelReply) {
+      e.preventDefault();
+      onCancelReply();
+      return;
+    }
     if (e.key === "Enter" && !e.shiftKey) {
       e.preventDefault();
       handleSubmit();
@@ -262,6 +309,38 @@ export const MessageComposer: React.FC<MessageComposerProps> = ({
             className="px-3 py-1 bg-amber-700 hover:bg-amber-800 text-white font-semibold rounded-lg shrink-0 transition-colors cursor-pointer text-xs shadow-2xs"
           >
             Choose Template
+          </button>
+        </div>
+      )}
+
+      {/* Active Contextual Reply Banner */}
+      {replyingTo && (
+        <div className="flex items-center justify-between gap-3 px-3.5 py-2 bg-emerald-50 border border-emerald-300/80 rounded-xl text-xs text-slate-800 animate-in fade-in slide-in-from-bottom-1 shadow-2xs">
+          <div className="flex items-center gap-2.5 min-w-0 flex-1">
+            <div className="w-1 h-7 bg-emerald-600 rounded-full shrink-0" />
+            <div className="min-w-0 flex-1">
+              <div className="flex items-center gap-1.5">
+                <span className="font-bold text-emerald-900 text-[11px]">
+                  Replying to {replyingTo.direction === "outbound" ? "You" : "Customer"}
+                </span>
+                {replyingTo.messageType && replyingTo.messageType !== "text" && (
+                  <span className="text-[10px] uppercase font-bold text-slate-500 bg-white/70 px-1 py-0.2 rounded border border-slate-200">
+                    {replyingTo.messageType}
+                  </span>
+                )}
+              </div>
+              <p className="line-clamp-1 text-slate-600 text-[11px] italic truncate">
+                {replyingTo.content || `[${replyingTo.messageType}]`}
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={onCancelReply}
+            className="text-slate-400 hover:text-slate-600 p-1 rounded-full hover:bg-emerald-100 transition-colors cursor-pointer shrink-0"
+            title="Cancel reply (Esc)"
+          >
+            <XMarkIcon className="w-4 h-4" />
           </button>
         </div>
       )}
@@ -423,8 +502,15 @@ export const MessageComposer: React.FC<MessageComposerProps> = ({
               rows={1}
               value={text}
               disabled={sending || uploading}
-              onChange={(e) => setText(e.target.value)}
+              onChange={(e) => {
+                const val = e.target.value;
+                setText(val);
+                if (val.trim()) {
+                  triggerTypingIndicator();
+                }
+              }}
               onKeyDown={handleKeyDown}
+
               placeholder={
                 isWindowActive
                   ? "Type a message... (Press Enter to send, Shift+Enter for newline)"

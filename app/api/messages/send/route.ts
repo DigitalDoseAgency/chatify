@@ -6,6 +6,7 @@ import {
   createMessage,
   updateConversationLastMessage,
   getLastInboundMessage,
+  getMessageByMetaId,
 } from "@/lib/db/queries";
 import {
   sendWhatsAppTextMessage,
@@ -157,6 +158,41 @@ export async function POST(req: NextRequest) {
     let messageContent = "";
     let messageType = "text";
     let metaMediaId: string | undefined = undefined;
+    // Resolve Quoted Message Context for Outbound Contextual Reply
+    let outboundReplyContext: any = null;
+    if (replyToMessageId && !isTemplate && !reactionData) {
+      try {
+        const parentMsg = await getMessageByMetaId(replyToMessageId);
+        if (parentMsg) {
+          outboundReplyContext = {
+            metaMessageId: replyToMessageId,
+            dbMessageId: parentMsg.id,
+            senderName: parentMsg.direction === "outbound" ? "You" : (conversation.contactName || "Customer"),
+            snippet: parentMsg.content?.slice(0, 140) || `[${parentMsg.messageType || "Message"}]`,
+            messageType: parentMsg.messageType || "text",
+            mediaUrl: parentMsg.mediaUrl || null,
+          };
+        } else {
+          outboundReplyContext = {
+            metaMessageId: replyToMessageId,
+            senderName: conversation.contactName || "Customer",
+            snippet: "Quoted message",
+            messageType: "text",
+          };
+        }
+      } catch (lookupErr) {
+        console.warn("[POST /api/messages/send]: Could not lookup parent quoted message:", lookupErr);
+        outboundReplyContext = {
+          metaMessageId: replyToMessageId,
+          senderName: conversation.contactName || "Customer",
+          snippet: "Quoted message",
+          messageType: "text",
+        };
+      }
+    } else if (isTemplate || reactionData) {
+      // Meta strictly forbids context on template and reaction messages
+      replyToMessageId = undefined;
+    }
 
     if (isTemplate) {
       messageType = "template";
@@ -298,8 +334,23 @@ export async function POST(req: NextRequest) {
       console.error(`[POST /api/messages/send] Meta Cloud API Failed: Code ${metaResult.errorCode} - ${metaResult.error}`);
     }
 
-    // 5. Save message in database
+    // Assemble composite metadata preserving reply context, audio duration, and interactive payloads
     const audioDurationVal = duration ? parseInt(String(duration), 10) : null;
+    const messageMetadata: Record<string, unknown> = {};
+    if (isTemplate) messageMetadata.template = templateData;
+    if (interactiveData) messageMetadata.interactive = interactiveData;
+    if (locationData) messageMetadata.location = locationData;
+    if (contactsData) messageMetadata.contacts = contactsData;
+    if (reactionData) messageMetadata.reaction = reactionData;
+    if (messageType === "audio" || (mediaType === "audio")) {
+      messageMetadata.duration = audioDurationVal;
+      messageMetadata.voice = true;
+    }
+    if (outboundReplyContext) {
+      messageMetadata.replyTo = outboundReplyContext;
+      messageMetadata.context = { repliedToMetaId: replyToMessageId };
+    }
+
     const savedMessage = await createMessage({
       conversationId: convId,
       contactId: null,
@@ -315,21 +366,7 @@ export async function POST(req: NextRequest) {
       status: messageStatus,
       errorCode: metaResult.errorCode ? String(metaResult.errorCode) : null,
       errorMessage: metaResult.error || null,
-      metadata: isTemplate
-        ? { template: templateData }
-        : interactiveData
-        ? { interactive: interactiveData }
-        : locationData
-        ? { location: locationData }
-        : contactsData
-        ? { contacts: contactsData }
-        : reactionData
-        ? { reaction: reactionData }
-        : replyToMessageId
-        ? { context: { repliedToMetaId: replyToMessageId } }
-        : messageType === "audio"
-        ? { duration: audioDurationVal, voice: true }
-        : undefined,
+      metadata: Object.keys(messageMetadata).length > 0 ? messageMetadata : undefined,
     });
 
     // 6. Update conversation last message timestamp & snippet

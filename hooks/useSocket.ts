@@ -28,6 +28,11 @@ export interface UseSocketOptions {
     metaMessageId: string;
     reactions: any[];
   }) => void;
+  onAgentTyping?: (data: {
+    conversationId: number;
+    agentName: string;
+    timestamp: number;
+  }) => void;
 }
 
 export function useSocket({
@@ -41,8 +46,10 @@ export function useSocket({
   onContactCreated,
   onContactUpdated,
   onContactDeleted,
+  onAgentTyping,
 }: UseSocketOptions = {}) {
   const [status, setStatus] = useState<SocketStatus>("connecting");
+
   const socketRef = useRef<Socket | null>(null);
 
   // Store current handlers in refs to avoid re-subscribing on every render
@@ -54,6 +61,7 @@ export function useSocket({
   const onContactCreatedRef = useRef(onContactCreated);
   const onContactUpdatedRef = useRef(onContactUpdated);
   const onContactDeletedRef = useRef(onContactDeleted);
+  const onAgentTypingRef = useRef(onAgentTyping);
   const conversationIdRef = useRef(conversationId);
   const userIdRef = useRef(userId);
 
@@ -66,6 +74,7 @@ export function useSocket({
     onContactCreatedRef.current = onContactCreated;
     onContactUpdatedRef.current = onContactUpdated;
     onContactDeletedRef.current = onContactDeleted;
+    onAgentTypingRef.current = onAgentTyping;
   }, [
     onNewMessage,
     onMessageStatus,
@@ -75,7 +84,9 @@ export function useSocket({
     onContactCreated,
     onContactUpdated,
     onContactDeleted,
+    onAgentTyping,
   ]);
+
 
   useEffect(() => {
     conversationIdRef.current = conversationId;
@@ -155,6 +166,10 @@ export function useSocket({
       onMessageReactionRef.current?.(data);
     };
 
+    const handleAgentTyping = (data: any) => {
+      onAgentTypingRef.current?.(data);
+    };
+
     async function init() {
       try {
         const socket = await getSocketClient({ userId });
@@ -183,6 +198,7 @@ export function useSocket({
         socket.on("contact:created", handleContactCreated);
         socket.on("contact:updated", handleContactUpdated);
         socket.on("contact:deleted", handleContactDeleted);
+        socket.on("agent:typing", handleAgentTyping);
       } catch (err) {
         console.error("[Socket.IO Client Error]:", err);
         if (mounted) setStatus("disconnected");
@@ -209,8 +225,10 @@ export function useSocket({
         socket.off("contact:created", handleContactCreated);
         socket.off("contact:updated", handleContactUpdated);
         socket.off("contact:deleted", handleContactDeleted);
+        socket.off("agent:typing", handleAgentTyping);
       }
     };
+
   }, [userId]);
 
   // Manage conversation room joining and leaving

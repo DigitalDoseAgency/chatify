@@ -34,7 +34,7 @@ export interface MetaSendResult {
  * Outside this window, only approved templates can be dispatched.
  */
 export function isCustomerServiceWindowActive(
-  lastInboundAt?: Date | string | null
+  lastInboundAt?: Date | string | null,
 ): { isActive: boolean; hoursRemaining: number } {
   if (!lastInboundAt) {
     return { isActive: false, hoursRemaining: 0 };
@@ -54,7 +54,10 @@ export function isCustomerServiceWindowActive(
   }
 
   const msRemaining = windowDurationMs - elapsedMs;
-  const hoursRemaining = Math.max(0, Math.round((msRemaining / (1000 * 60 * 60)) * 10) / 10);
+  const hoursRemaining = Math.max(
+    0,
+    Math.round((msRemaining / (1000 * 60 * 60)) * 10) / 10,
+  );
 
   return { isActive: true, hoursRemaining };
 }
@@ -65,14 +68,16 @@ export function isCustomerServiceWindowActive(
 export function verifyMetaWebhookSignature(
   rawBody: string,
   signatureHeader: string | null,
-  appSecret: string
+  appSecret: string,
 ): boolean {
   const cleanSecret = (appSecret || "").trim().replace(/^["']|["']$/g, "");
 
   if (!signatureHeader || !cleanSecret) {
     // If no secret configured in dev, pass with warning
     if (process.env.NODE_ENV !== "production" && !cleanSecret) {
-      console.warn("[Meta Signature]: META_APP_SECRET is not configured. Skipping HMAC verification.");
+      console.warn(
+        "[Meta Signature]: META_APP_SECRET is not configured. Skipping HMAC verification.",
+      );
       return true;
     }
     return false;
@@ -100,14 +105,15 @@ export function verifyMetaWebhookSignature(
  * Send an outbound free-form text message via Meta WhatsApp Cloud API
  */
 export async function sendWhatsAppTextMessage(
-  params: SendTextMessageParams
+  params: SendTextMessageParams,
 ): Promise<MetaSendResult> {
   const { phoneNumberId, accessToken, to, text, replyToMessageId } = params;
 
   if (!phoneNumberId || !accessToken) {
     return {
       success: false,
-      error: "WhatsApp business credentials missing (Phone Number ID or Access Token).",
+      error:
+        "WhatsApp business credentials missing (Phone Number ID or Access Token).",
     };
   }
 
@@ -133,7 +139,7 @@ export async function sendWhatsAppTextMessage(
     to: cleanPhone,
     type: "text",
     text: {
-      preview_url: false,
+      preview_url: true,
       body: text.trim(),
     },
     ...(replyToMessageId ? { context: { message_id: replyToMessageId } } : {}),
@@ -156,7 +162,8 @@ export async function sendWhatsAppTextMessage(
       const err = data.error || {};
       const code = err.code || response.status;
       const subcode = err.error_subcode;
-      const message = err.message || `Meta API request failed with status ${response.status}`;
+      const message =
+        err.message || `Meta API request failed with status ${response.status}`;
 
       console.error(`[Meta WhatsApp Send Error ${code}]:`, message);
 
@@ -178,7 +185,10 @@ export async function sendWhatsAppTextMessage(
       metaMessageId,
     };
   } catch (err: unknown) {
-    const errorMsg = err instanceof Error ? err.message : "Network error contacting Meta Cloud API.";
+    const errorMsg =
+      err instanceof Error
+        ? err.message
+        : "Network error contacting Meta Cloud API.";
     console.error("[Meta WhatsApp Network Error]:", errorMsg);
     return {
       success: false,
@@ -191,14 +201,22 @@ export async function sendWhatsAppTextMessage(
  * Send an approved WhatsApp template message via Meta WhatsApp Cloud API
  */
 export async function sendWhatsAppTemplateMessage(
-  params: SendTemplateMessageParams
+  params: SendTemplateMessageParams,
 ): Promise<MetaSendResult> {
-  const { phoneNumberId, accessToken, to, templateName, languageCode = "en_US", components } = params;
+  const {
+    phoneNumberId,
+    accessToken,
+    to,
+    templateName,
+    languageCode = "en_US",
+    components,
+  } = params;
 
   if (!phoneNumberId || !accessToken) {
     return {
       success: false,
-      error: "WhatsApp business credentials missing (Phone Number ID or Access Token).",
+      error:
+        "WhatsApp business credentials missing (Phone Number ID or Access Token).",
     };
   }
 
@@ -222,16 +240,37 @@ export async function sendWhatsAppTemplateMessage(
         parameters: rawComp.parameters.map((param: Record<string, unknown>) => {
           const p = { ...param };
           const img = p.image as { link?: string } | undefined;
-          if (img?.link && typeof img.link === "string" && img.link.startsWith("/")) {
-            p.image = { ...img, link: `${appUrl.replace(/\/$/, "")}${img.link}` };
+          if (
+            img?.link &&
+            typeof img.link === "string" &&
+            img.link.startsWith("/")
+          ) {
+            p.image = {
+              ...img,
+              link: `${appUrl.replace(/\/$/, "")}${img.link}`,
+            };
           }
           const vid = p.video as { link?: string } | undefined;
-          if (vid?.link && typeof vid.link === "string" && vid.link.startsWith("/")) {
-            p.video = { ...vid, link: `${appUrl.replace(/\/$/, "")}${vid.link}` };
+          if (
+            vid?.link &&
+            typeof vid.link === "string" &&
+            vid.link.startsWith("/")
+          ) {
+            p.video = {
+              ...vid,
+              link: `${appUrl.replace(/\/$/, "")}${vid.link}`,
+            };
           }
           const doc = p.document as { link?: string } | undefined;
-          if (doc?.link && typeof doc.link === "string" && doc.link.startsWith("/")) {
-            p.document = { ...doc, link: `${appUrl.replace(/\/$/, "")}${doc.link}` };
+          if (
+            doc?.link &&
+            typeof doc.link === "string" &&
+            doc.link.startsWith("/")
+          ) {
+            p.document = {
+              ...doc,
+              link: `${appUrl.replace(/\/$/, "")}${doc.link}`,
+            };
           }
           return p;
         }),
@@ -248,7 +287,9 @@ export async function sendWhatsAppTemplateMessage(
     template: {
       name: templateName,
       language: { code: languageCode },
-      ...(normalizedComponents && normalizedComponents.length > 0 ? { components: normalizedComponents } : {}),
+      ...(normalizedComponents && normalizedComponents.length > 0
+        ? { components: normalizedComponents }
+        : {}),
     },
   };
 
@@ -269,7 +310,8 @@ export async function sendWhatsAppTemplateMessage(
       const err = data.error || {};
       const code = err.code || response.status;
       const subcode = err.error_subcode;
-      const message = err.message || `Meta API template dispatch failed (${response.status})`;
+      const message =
+        err.message || `Meta API template dispatch failed (${response.status})`;
 
       console.error(`[Meta Template Error ${code}]:`, message);
 
@@ -291,7 +333,10 @@ export async function sendWhatsAppTemplateMessage(
       metaMessageId,
     };
   } catch (err: unknown) {
-    const errorMsg = err instanceof Error ? err.message : "Network error contacting Meta Cloud API.";
+    const errorMsg =
+      err instanceof Error
+        ? err.message
+        : "Network error contacting Meta Cloud API.";
     console.error("[Meta WhatsApp Network Error]:", errorMsg);
     return {
       success: false,
@@ -316,7 +361,8 @@ const EXTENSION_MAP: Record<string, string> = {
   "application/pdf": "pdf",
   "text/plain": "txt",
   "application/msword": "doc",
-  "application/vnd.openxmlformats-officedocument.wordprocessingml.document": "docx",
+  "application/vnd.openxmlformats-officedocument.wordprocessingml.document":
+    "docx",
 };
 
 export interface SendMediaMessageParams {
@@ -424,6 +470,13 @@ export interface MarkMessageReadParams {
   messageId: string;
 }
 
+export interface SendTypingIndicatorParams {
+  phoneNumberId: string;
+  accessToken: string;
+  messageId: string;
+}
+
+
 export interface UploadMediaParams {
   phoneNumberId: string;
   accessToken: string;
@@ -436,7 +489,7 @@ export interface UploadMediaParams {
  * Upload Media directly to Meta WhatsApp Cloud API
  */
 export async function uploadMediaToMeta(
-  params: UploadMediaParams
+  params: UploadMediaParams,
 ): Promise<{ success: boolean; mediaId?: string; error?: string }> {
   const { phoneNumberId, accessToken, fileBuffer, mimeType, filename } = params;
 
@@ -455,7 +508,7 @@ export async function uploadMediaToMeta(
   formData.append(
     "file",
     new Blob([new Uint8Array(fileBuffer)], { type: normalizedMimeType }),
-    filename
+    filename,
   );
   formData.append("type", normalizedMimeType);
   formData.append("messaging_product", "whatsapp");
@@ -473,7 +526,10 @@ export async function uploadMediaToMeta(
     if (!res.ok || data.error) {
       const err = data.error || {};
       const msg = err.message || `Meta media upload failed (${res.status})`;
-      console.error(`[Meta Media Upload Error ${err.code || res.status}]:`, msg);
+      console.error(
+        `[Meta Media Upload Error ${err.code || res.status}]:`,
+        msg,
+      );
       return { success: false, error: msg };
     }
 
@@ -482,7 +538,10 @@ export async function uploadMediaToMeta(
       mediaId: data.id,
     };
   } catch (err) {
-    const errorMsg = err instanceof Error ? err.message : "Network error uploading media to Meta.";
+    const errorMsg =
+      err instanceof Error
+        ? err.message
+        : "Network error uploading media to Meta.";
     console.error("[uploadMediaToMeta Network Error]:", errorMsg);
     return { success: false, error: errorMsg };
   }
@@ -493,7 +552,7 @@ export async function uploadMediaToMeta(
  */
 export async function downloadMetaMedia(
   mediaId: string,
-  accessToken: string
+  accessToken: string,
 ): Promise<{ filename: string; mimeType: string; url: string } | null> {
   try {
     // Step 1: Query Meta Graph API for temporary CDN URL and mime_type
@@ -503,7 +562,9 @@ export async function downloadMetaMedia(
     });
 
     if (!metaRes.ok) {
-      console.warn(`[downloadMetaMedia] Failed to get media URL for ${mediaId} (${metaRes.status})`);
+      console.warn(
+        `[downloadMetaMedia] Failed to get media URL for ${mediaId} (${metaRes.status})`,
+      );
       return null;
     }
 
@@ -512,7 +573,9 @@ export async function downloadMetaMedia(
     const mimeType = metaData.mime_type || "application/octet-stream";
 
     if (!cdnUrl) {
-      console.warn(`[downloadMetaMedia] No CDN url in Meta response for ${mediaId}`);
+      console.warn(
+        `[downloadMetaMedia] No CDN url in Meta response for ${mediaId}`,
+      );
       return null;
     }
 
@@ -522,7 +585,9 @@ export async function downloadMetaMedia(
     });
 
     if (!fileRes.ok) {
-      console.warn(`[downloadMetaMedia] Failed to fetch binary from CDN (${fileRes.status})`);
+      console.warn(
+        `[downloadMetaMedia] Failed to fetch binary from CDN (${fileRes.status})`,
+      );
       return null;
     }
 
@@ -531,7 +596,8 @@ export async function downloadMetaMedia(
 
     // Determine extension
     const baseMime = mimeType.split(";")[0].trim().toLowerCase();
-    const ext = EXTENSION_MAP[baseMime] || EXTENSION_MAP[mimeType.toLowerCase()] || "bin";
+    const ext =
+      EXTENSION_MAP[baseMime] || EXTENSION_MAP[mimeType.toLowerCase()] || "bin";
     const filename = `wa_${mediaId}_${Date.now()}.${ext}`;
 
     await saveMediaFile(buffer, filename);
@@ -551,14 +617,26 @@ export async function downloadMetaMedia(
  * Send an outbound media message via Meta WhatsApp Cloud API
  */
 export async function sendWhatsAppMediaMessage(
-  params: SendMediaMessageParams
+  params: SendMediaMessageParams,
 ): Promise<MetaSendResult> {
-  const { phoneNumberId, accessToken, to, type, mediaUrl, mediaId, caption, filename, voice, replyToMessageId } = params;
+  const {
+    phoneNumberId,
+    accessToken,
+    to,
+    type,
+    mediaUrl,
+    mediaId,
+    caption,
+    filename,
+    voice,
+    replyToMessageId,
+  } = params;
 
   if (!phoneNumberId || !accessToken) {
     return {
       success: false,
-      error: "WhatsApp business credentials missing (Phone Number ID or Access Token).",
+      error:
+        "WhatsApp business credentials missing (Phone Number ID or Access Token).",
     };
   }
 
@@ -589,7 +667,10 @@ export async function sendWhatsAppMediaMessage(
     };
   }
 
-  if (caption && (type === "image" || type === "video" || type === "document")) {
+  if (
+    caption &&
+    (type === "image" || type === "video" || type === "document")
+  ) {
     mediaPayload.caption = caption.trim();
   }
   if (filename && type === "document") {
@@ -626,7 +707,8 @@ export async function sendWhatsAppMediaMessage(
       const err = data.error || {};
       const code = err.code || response.status;
       const subcode = err.error_subcode;
-      const message = err.message || `Meta API media dispatch failed (${response.status})`;
+      const message =
+        err.message || `Meta API media dispatch failed (${response.status})`;
 
       console.error(`[Meta WhatsApp Media Send Error ${code}]:`, message);
 
@@ -648,7 +730,10 @@ export async function sendWhatsAppMediaMessage(
       metaMessageId,
     };
   } catch (err: unknown) {
-    const errorMsg = err instanceof Error ? err.message : "Network error contacting Meta Cloud API.";
+    const errorMsg =
+      err instanceof Error
+        ? err.message
+        : "Network error contacting Meta Cloud API.";
     console.error("[Meta WhatsApp Media Network Error]:", errorMsg);
     return {
       success: false,
@@ -661,14 +746,16 @@ export async function sendWhatsAppMediaMessage(
  * Send an interactive message (Buttons or List) via Meta WhatsApp Cloud API
  */
 export async function sendWhatsAppInteractiveMessage(
-  params: SendInteractiveMessageParams
+  params: SendInteractiveMessageParams,
 ): Promise<MetaSendResult> {
-  const { phoneNumberId, accessToken, to, interactive, replyToMessageId } = params;
+  const { phoneNumberId, accessToken, to, interactive, replyToMessageId } =
+    params;
 
   if (!phoneNumberId || !accessToken) {
     return {
       success: false,
-      error: "WhatsApp business credentials missing (Phone Number ID or Access Token).",
+      error:
+        "WhatsApp business credentials missing (Phone Number ID or Access Token).",
     };
   }
 
@@ -707,7 +794,9 @@ export async function sendWhatsAppInteractiveMessage(
       const err = data.error || {};
       const code = err.code || response.status;
       const subcode = err.error_subcode;
-      const message = err.message || `Meta API interactive dispatch failed (${response.status})`;
+      const message =
+        err.message ||
+        `Meta API interactive dispatch failed (${response.status})`;
 
       console.error(`[Meta Interactive Send Error ${code}]:`, message);
 
@@ -729,7 +818,10 @@ export async function sendWhatsAppInteractiveMessage(
       metaMessageId,
     };
   } catch (err: unknown) {
-    const errorMsg = err instanceof Error ? err.message : "Network error contacting Meta Cloud API.";
+    const errorMsg =
+      err instanceof Error
+        ? err.message
+        : "Network error contacting Meta Cloud API.";
     console.error("[Meta WhatsApp Interactive Network Error]:", errorMsg);
     return {
       success: false,
@@ -742,7 +834,7 @@ export async function sendWhatsAppInteractiveMessage(
  * Send a Mark-as-Read receipt to Meta WhatsApp Cloud API
  */
 export async function markWhatsAppMessageAsRead(
-  params: MarkMessageReadParams
+  params: MarkMessageReadParams,
 ): Promise<boolean> {
   const { phoneNumberId, accessToken, messageId } = params;
 
@@ -776,13 +868,66 @@ export async function markWhatsAppMessageAsRead(
 }
 
 /**
+ * Send a Typing Indicator to Meta WhatsApp Cloud API.
+ * This marks the incoming message as 'read' and shows 'typing...' to the user for up to 25s.
+ */
+export async function sendWhatsAppTypingIndicator(
+  params: SendTypingIndicatorParams,
+): Promise<boolean> {
+  const { phoneNumberId, accessToken, messageId } = params;
+
+  if (!phoneNumberId || !accessToken || !messageId) {
+    return false;
+  }
+
+  const url = `https://graph.facebook.com/${META_API_VERSION}/${phoneNumberId}/messages`;
+  const payload = {
+    messaging_product: "whatsapp",
+    status: "read",
+    message_id: messageId,
+    typing_indicator: {
+      type: "text",
+    },
+  };
+
+  try {
+    const response = await fetch(url, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${accessToken}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify(payload),
+    });
+
+    const data = await response.json();
+    return response.ok && Boolean(data.success);
+  } catch (err) {
+    console.warn("[sendWhatsAppTypingIndicator Warning]:", err);
+    return false;
+  }
+}
+
+/**
+ * Helper for AI Agents & Flow Engine:
+ * Triggers a WhatsApp typing indicator on the customer's phone before long-running tasks.
+ */
+export async function triggerAITypingIndicator(
+  params: SendTypingIndicatorParams,
+): Promise<boolean> {
+  return sendWhatsAppTypingIndicator(params);
+}
+
+
+
+/**
  * Builds a Single-Product Message (SPM) interactive object according to Meta Graph API v26.0
  */
 export function buildSingleProductMessage(
   catalogId: string,
   productRetailerId: string,
   bodyText: string,
-  footerText?: string
+  footerText?: string,
 ): Record<string, unknown> {
   return {
     type: "product",
@@ -806,7 +951,7 @@ export function buildMultiProductMessage(
     title: string;
     product_items: Array<{ product_retailer_id: string }>;
   }>,
-  footerText?: string
+  footerText?: string,
 ): Record<string, unknown> {
   return {
     type: "product_list",
@@ -826,7 +971,7 @@ export function buildMultiProductMessage(
 export function buildCatalogMessage(
   bodyText: string,
   footerText?: string,
-  thumbnailProductRetailerId?: string
+  thumbnailProductRetailerId?: string,
 ): Record<string, unknown> {
   return {
     type: "catalog_message",
@@ -835,7 +980,11 @@ export function buildCatalogMessage(
     action: {
       name: "catalog_message",
       ...(thumbnailProductRetailerId
-        ? { parameters: { thumbnail_product_retailer_id: thumbnailProductRetailerId } }
+        ? {
+            parameters: {
+              thumbnail_product_retailer_id: thumbnailProductRetailerId,
+            },
+          }
         : {}),
     },
   };
@@ -848,7 +997,7 @@ async function executeMetaMessagePost(
   url: string,
   accessToken: string,
   payload: Record<string, unknown>,
-  typeLabel: string
+  typeLabel: string,
 ): Promise<MetaSendResult> {
   try {
     const response = await fetch(url, {
@@ -867,9 +1016,14 @@ async function executeMetaMessagePost(
       const err = data.error || {};
       const code = err.code || response.status;
       const subcode = err.error_subcode;
-      const message = err.message || `Meta API ${typeLabel} dispatch failed (${response.status})`;
+      const message =
+        err.message ||
+        `Meta API ${typeLabel} dispatch failed (${response.status})`;
 
-      console.error(`[Meta WhatsApp ${typeLabel} Send Error ${code}]:`, message);
+      console.error(
+        `[Meta WhatsApp ${typeLabel} Send Error ${code}]:`,
+        message,
+      );
 
       return {
         success: false,
@@ -890,7 +1044,9 @@ async function executeMetaMessagePost(
     };
   } catch (err: unknown) {
     const errorMsg =
-      err instanceof Error ? err.message : `Network error contacting Meta Cloud API for ${typeLabel}.`;
+      err instanceof Error
+        ? err.message
+        : `Network error contacting Meta Cloud API for ${typeLabel}.`;
     console.error(`[Meta WhatsApp ${typeLabel} Network Error]:`, errorMsg);
     return {
       success: false,
@@ -903,14 +1059,24 @@ async function executeMetaMessagePost(
  * Send an outbound Location message via Meta WhatsApp Cloud API (Graph API v26.0)
  */
 export async function sendWhatsAppLocationMessage(
-  params: SendLocationMessageParams
+  params: SendLocationMessageParams,
 ): Promise<MetaSendResult> {
-  const { phoneNumberId, accessToken, to, latitude, longitude, name, address, replyToMessageId } = params;
+  const {
+    phoneNumberId,
+    accessToken,
+    to,
+    latitude,
+    longitude,
+    name,
+    address,
+    replyToMessageId,
+  } = params;
 
   if (!phoneNumberId || !accessToken) {
     return {
       success: false,
-      error: "WhatsApp business credentials missing (Phone Number ID or Access Token).",
+      error:
+        "WhatsApp business credentials missing (Phone Number ID or Access Token).",
     };
   }
 
@@ -946,14 +1112,15 @@ export async function sendWhatsAppLocationMessage(
  * Send an outbound Contacts message via Meta WhatsApp Cloud API (Graph API v26.0)
  */
 export async function sendWhatsAppContactsMessage(
-  params: SendContactsMessageParams
+  params: SendContactsMessageParams,
 ): Promise<MetaSendResult> {
   const { phoneNumberId, accessToken, to, contacts, replyToMessageId } = params;
 
   if (!phoneNumberId || !accessToken) {
     return {
       success: false,
-      error: "WhatsApp business credentials missing (Phone Number ID or Access Token).",
+      error:
+        "WhatsApp business credentials missing (Phone Number ID or Access Token).",
     };
   }
 
@@ -990,14 +1157,15 @@ export async function sendWhatsAppContactsMessage(
  * Note: Provide emoji = "" to remove a previously sent reaction.
  */
 export async function sendWhatsAppReactionMessage(
-  params: SendReactionMessageParams
+  params: SendReactionMessageParams,
 ): Promise<MetaSendResult> {
   const { phoneNumberId, accessToken, to, messageId, emoji } = params;
 
   if (!phoneNumberId || !accessToken) {
     return {
       success: false,
-      error: "WhatsApp business credentials missing (Phone Number ID or Access Token).",
+      error:
+        "WhatsApp business credentials missing (Phone Number ID or Access Token).",
     };
   }
 
@@ -1042,7 +1210,7 @@ export function buildReplyButtonsMessage(
       | { type: "text"; text: string }
       | { type: "image" | "video" | "document"; link?: string; id?: string };
     footerText?: string;
-  }
+  },
 ): Record<string, unknown> {
   const formattedButtons = buttons.slice(0, 3).map((b) => ({
     type: "reply",
@@ -1076,11 +1244,13 @@ export function buildListMessage(
   options?: {
     headerText?: string;
     footerText?: string;
-  }
+  },
 ): Record<string, unknown> {
   return {
     type: "list",
-    ...(options?.headerText ? { header: { type: "text", text: options.headerText } } : {}),
+    ...(options?.headerText
+      ? { header: { type: "text", text: options.headerText } }
+      : {}),
     body: { text: bodyText },
     ...(options?.footerText ? { footer: { text: options.footerText } } : {}),
     action: {
@@ -1102,7 +1272,7 @@ export function buildCtaUrlMessage(
       | { type: "text"; text: string }
       | { type: "image" | "video" | "document"; link?: string; id?: string };
     footerText?: string;
-  }
+  },
 ): Record<string, unknown> {
   return {
     type: "cta_url",
@@ -1133,11 +1303,13 @@ export function buildFlowMessage(
     mode?: "navigate" | "data_exchange";
     screen?: string;
     data?: Record<string, unknown>;
-  }
+  },
 ): Record<string, unknown> {
   return {
     type: "flow",
-    ...(options?.headerText ? { header: { type: "text", text: options.headerText } } : {}),
+    ...(options?.headerText
+      ? { header: { type: "text", text: options.headerText } }
+      : {}),
     body: { text: bodyText },
     ...(options?.footerText ? { footer: { text: options.footerText } } : {}),
     action: {
@@ -1164,7 +1336,9 @@ export function buildFlowMessage(
 /**
  * Builds a Location Request interactive message object
  */
-export function buildLocationRequestMessage(bodyText: string): Record<string, unknown> {
+export function buildLocationRequestMessage(
+  bodyText: string,
+): Record<string, unknown> {
   return {
     type: "location_request_message",
     body: { text: bodyText },
@@ -1180,7 +1354,7 @@ export function buildLocationRequestMessage(bodyText: string): Record<string, un
 export function buildOrderDetailsMessage(
   paymentConfig: Record<string, unknown>,
   bodyText?: string,
-  footerText?: string
+  footerText?: string,
 ): Record<string, unknown> {
   return {
     type: "order_details",
@@ -1198,12 +1372,20 @@ export function buildOrderDetailsMessage(
  */
 export function buildOrderStatusMessage(
   referenceId: string,
-  status: "pending" | "processing" | "partially_shipped" | "shipped" | "completed" | "canceled",
-  description?: string
+  status:
+    | "pending"
+    | "processing"
+    | "partially_shipped"
+    | "shipped"
+    | "completed"
+    | "canceled",
+  description?: string,
 ): Record<string, unknown> {
   return {
     type: "order_status",
-    body: { text: description || `Your order status has been updated to ${status}.` },
+    body: {
+      text: description || `Your order status has been updated to ${status}.`,
+    },
     action: {
       name: "review_order",
       parameters: {
@@ -1216,6 +1398,3 @@ export function buildOrderStatusMessage(
     },
   };
 }
-
-
-

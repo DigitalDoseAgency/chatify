@@ -859,36 +859,38 @@ export async function POST(req: NextRequest) {
               let contact = await getContactByUserAndPhone(userId, cleanSenderPhone);
               const isNewContact = !contact;
 
+              const rawProfile = profileName ? profileName.trim() : "";
+              const hasValidProfileName = Boolean(
+                rawProfile &&
+                rawProfile.toLowerCase() !== "unnamed contact" &&
+                rawProfile.toLowerCase() !== "whatsapp user"
+              );
+
               if (!contact) {
-                // Unknown number: Show sender's profile name parsed from Meta webhook.
-                const nameToSave = profileName || null;
-                try {
-                  contact = await createContact({
-                    userId,
-                    name: nameToSave,
-                    phoneNumber: `+${cleanSenderPhone}`,
-                    category: "Inbound Lead",
-                  });
-                  if (contact) {
-                    emitContactCreated(userId, contact);
+                // Unknown number: Only save to contacts list if a profile name is found from Meta webhook
+                if (hasValidProfileName) {
+                  try {
+                    contact = await createContact({
+                      userId,
+                      name: rawProfile,
+                      phoneNumber: `+${cleanSenderPhone}`,
+                      category: "Inbound Lead",
+                    });
+                    if (contact) {
+                      emitContactCreated(userId, contact);
+                    }
+                  } catch (contactErr) {
+                    console.warn("[Webhook]: Could not create contact (may already exist):", contactErr);
                   }
-                } catch (contactErr) {
-                  console.warn("[Webhook]: Could not create contact (may already exist):", contactErr);
                 }
               } else {
-                // Existing contact: preserve saved contact name, update legacy fallbacks
-                if (profileName && (!contact.name || contact.name === "WhatsApp User")) {
-                  const updated = await updateContact(userId, contact.id, { name: profileName });
+                // Existing contact: preserve saved contact name, update if missing or placeholder and profileName is now available
+                if (hasValidProfileName && (!contact.name || contact.name === "WhatsApp User")) {
+                  const updated = await updateContact(userId, contact.id, { name: rawProfile });
                   if (updated) {
                     emitContactUpdated(userId, updated);
                   }
-                  contact.name = profileName;
-                } else if (!profileName && contact.name === "WhatsApp User") {
-                  const updated = await updateContact(userId, contact.id, { name: null });
-                  if (updated) {
-                    emitContactUpdated(userId, updated);
-                  }
-                  contact.name = null;
+                  contact.name = rawProfile;
                 }
               }
 
@@ -1005,6 +1007,58 @@ export async function POST(req: NextRequest) {
                 }
               }
 
+              // Extract Inbound Contextual Reply (msg.context)
+              let inboundReplyToContext: any = null;
+              const rawContext = msg.context;
+              if (rawContext && (rawContext.id || rawContext.forwarded || rawContext.referred_product)) {
+                let parentMsg: any = null;
+                if (rawContext.id) {
+                  try {
+                    parentMsg = await getMessageByMetaId(rawContext.id);
+                  } catch (lookupErr) {
+                    console.warn("[Webhook]: Could not lookup parent quoted message:", lookupErr);
+                  }
+                }
+
+                const senderName = parentMsg
+                  ? parentMsg.direction === "outbound"
+                    ? "You"
+                    : (contact?.name || profileName || "Customer")
+                  : rawContext.from && rawContext.from !== cleanSenderPhone
+                  ? "You"
+                  : (contact?.name || profileName || "Customer");
+
+                const snippet = parentMsg?.content
+                  ? parentMsg.content.slice(0, 140)
+                  : parentMsg?.messageType
+                  ? `[${parentMsg.messageType}]`
+                  : "Quoted message";
+
+                inboundReplyToContext = {
+                  metaMessageId: rawContext.id || null,
+                  dbMessageId: parentMsg?.id || null,
+                  senderName,
+                  senderPhone: rawContext.from || null,
+                  snippet,
+                  messageType: parentMsg?.messageType || "text",
+                  mediaUrl: parentMsg?.mediaUrl || null,
+                  forwarded: Boolean(rawContext.forwarded),
+                  frequentlyForwarded: Boolean(rawContext.frequently_forwarded),
+                  referredProduct: rawContext.referred_product
+                    ? {
+                        catalogId: rawContext.referred_product.catalog_id,
+                        productRetailerId: rawContext.referred_product.product_retailer_id,
+                      }
+                    : undefined,
+                };
+
+                WebhookLogger.logPipelineStep("CONTEXT_REPLY_RESOLVED", metaMessageId, {
+                  quotedMetaId: rawContext.id,
+                  parentFound: Boolean(parentMsg),
+                  senderName,
+                });
+              }
+
               // Save incoming message in database with authoritative timestamp and metaMessageId
               const messageCreatedAt = msg.timestamp
                 ? new Date(Number(msg.timestamp) * 1000)
@@ -1030,6 +1084,9 @@ export async function POST(req: NextRequest) {
                   referral: msg.referral || undefined,
                   mediaId: rawMediaId || undefined,
                   interactiveReply: interactiveReplyMetadata || undefined,
+                  replyTo: inboundReplyToContext || undefined,
+                  forwarded: rawContext?.forwarded ? true : undefined,
+                  frequentlyForwarded: rawContext?.frequently_forwarded ? true : undefined,
                 },
               });
 

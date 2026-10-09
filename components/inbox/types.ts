@@ -32,6 +32,22 @@ export interface ConversationItemData {
   freeWindowExpiresAt?: string | Date | null;
 }
 
+export interface QuotedMessageContext {
+  metaMessageId?: string | null;
+  dbMessageId?: string | null;
+  senderName: string;
+  senderPhone?: string | null;
+  snippet: string;
+  messageType: string;
+  mediaUrl?: string | null;
+  forwarded?: boolean;
+  frequentlyForwarded?: boolean;
+  referredProduct?: {
+    catalogId: string;
+    productRetailerId: string;
+  };
+}
+
 export interface MessageItemData {
   id: string;
   conversationId: number;
@@ -50,7 +66,7 @@ export interface MessageItemData {
   status: "pending" | "sent" | "delivered" | "read" | "failed" | string;
   errorCode?: string | null;
   errorMessage?: string | null;
-  metadata?: Record<string, unknown> | null;
+  metadata?: (Record<string, unknown> & { replyTo?: QuotedMessageContext }) | null;
   createdAt: string | Date;
   updatedAt?: string | Date | null;
   isOptimistic?: boolean;

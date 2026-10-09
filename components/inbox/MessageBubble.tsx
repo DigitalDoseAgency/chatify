@@ -1,13 +1,15 @@
 "use client";
 
 import React from "react";
-import { MessageItemData } from "./types";
+import { MessageItemData, QuotedMessageContext } from "./types";
 import { VoiceMessagePlayer } from "./VoiceMessagePlayer";
 import { DocumentTextIcon, LightningIcon, ShoppingBagIcon } from "./icons";
 
 interface MessageBubbleProps {
   message: MessageItemData;
   onRetry?: (message: MessageItemData) => void;
+  onReply?: (message: MessageItemData) => void;
+  onScrollToMessage?: (messageId: string) => void;
 }
 
 function formatTime(dateVal: string | Date): string {
@@ -34,7 +36,12 @@ function isMediaPlaceholder(text: string | null | undefined, hasMedia: boolean):
   );
 }
 
-export const MessageBubble: React.FC<MessageBubbleProps> = ({ message, onRetry }) => {
+export const MessageBubble: React.FC<MessageBubbleProps> = ({
+  message,
+  onRetry,
+  onReply,
+  onScrollToMessage,
+}) => {
   const isOutbound = message.direction === "outbound";
   const isFailed = message.status === "failed";
   const isPending = message.status === "pending";
@@ -85,21 +92,133 @@ export const MessageBubble: React.FC<MessageBubbleProps> = ({ message, onRetry }
 
   return (
     <div
-      className={`flex flex-col my-1 ${
+      id={`msg-${message.id}`}
+      data-meta-id={message.metaMessageId || message.whatsappMessageId || ""}
+      className={`group relative flex flex-col my-1 transition-all ${
         isOutbound ? "items-end" : "items-start"
       }`}
     >
-      <div
-        className={`relative max-w-[85%] sm:max-w-[70%] md:max-w-[58%] rounded-2xl px-3.5 py-2 text-sm transition-all ${
-          isFailed
-            ? "border border-rose-300 bg-rose-50 text-rose-900 rounded-2xl"
-            : isUnsupported
-            ? "bg-amber-50/50 text-slate-900 border border-amber-200/80 rounded-tl-xs shadow-[0_1px_2px_rgba(0,0,0,0.04)]"
-            : isOutbound
-            ? "bg-[#dcfce7] text-slate-900 border border-emerald-200/70 rounded-tr-xs shadow-[0_1px_2px_rgba(0,0,0,0.04)]"
-            : "bg-white text-slate-800 border border-slate-200/80 rounded-tl-xs shadow-[0_1px_2px_rgba(0,0,0,0.04)]"
-        }`}
-      >
+      <div className="relative max-w-[85%] sm:max-w-[70%] md:max-w-[58%]">
+        {/* Quick Reply Button on Bubble Hover */}
+        {onReply && !isFailed && !isPending && (
+          <button
+            type="button"
+            onClick={() => onReply(message)}
+            title="Reply to this message"
+            className={`absolute top-2 p-1.5 rounded-full bg-white shadow-md border border-slate-200 text-slate-500 hover:text-emerald-600 hover:bg-emerald-50 transition-all opacity-0 group-hover:opacity-100 z-10 cursor-pointer ${
+              isOutbound ? "-left-9" : "-right-9"
+            }`}
+          >
+            <svg
+              className="w-3.5 h-3.5"
+              fill="none"
+              viewBox="0 0 24 24"
+              stroke="currentColor"
+            >
+              <path
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                strokeWidth={2}
+                d="M3 10h10a5 5 0 015 5v2m-15-7l4-4m-4 4l4 4"
+              />
+            </svg>
+          </button>
+        )}
+
+        <div
+          className={`relative rounded-2xl px-3.5 py-2 text-sm transition-all ${
+            isFailed
+              ? "border border-rose-300 bg-rose-50 text-rose-900 rounded-2xl"
+              : isUnsupported
+              ? "bg-amber-50/50 text-slate-900 border border-amber-200/80 rounded-tl-xs shadow-[0_1px_2px_rgba(0,0,0,0.04)]"
+              : isOutbound
+              ? "bg-[#dcfce7] text-slate-900 border border-emerald-200/70 rounded-tr-xs shadow-[0_1px_2px_rgba(0,0,0,0.04)]"
+              : "bg-white text-slate-800 border border-slate-200/80 rounded-tl-xs shadow-[0_1px_2px_rgba(0,0,0,0.04)]"
+          }`}
+        >
+          {/* Forwarded Header Indicator */}
+          {(Boolean((message.metadata as any)?.forwarded) ||
+            Boolean((message.metadata?.replyTo as any)?.forwarded)) && (
+            <div className="flex items-center gap-1 text-[11px] italic text-slate-400 mb-1">
+              <svg
+                className="w-3.5 h-3.5 text-slate-400 shrink-0"
+                fill="none"
+                viewBox="0 0 24 24"
+                stroke="currentColor"
+              >
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  strokeWidth={2}
+                  d="M13 7l5 5m0 0l-5 5m5-5H6"
+                />
+              </svg>
+              <span>
+                {Boolean((message.metadata as any)?.frequentlyForwarded) ||
+                Boolean((message.metadata?.replyTo as any)?.frequentlyForwarded)
+                  ? "Frequently forwarded"
+                  : "Forwarded"}
+              </span>
+            </div>
+          )}
+
+          {/* Quoted Message / Contextual Reply Card */}
+          {Boolean(message.metadata?.replyTo) && (() => {
+            const reply = message.metadata?.replyTo as QuotedMessageContext;
+            const targetId = reply.metaMessageId || reply.dbMessageId || "";
+            return (
+              <div
+                onClick={(e) => {
+                  e.stopPropagation();
+                  if (targetId && onScrollToMessage) {
+                    onScrollToMessage(targetId);
+                  }
+                }}
+                className={`mb-2 p-2 rounded-lg border-l-4 cursor-pointer transition-all text-xs select-none ${
+                  isOutbound
+                    ? "bg-emerald-100/80 border-emerald-600 hover:bg-emerald-200/80 text-slate-800"
+                    : "bg-slate-100/90 border-teal-500 hover:bg-slate-200/90 text-slate-800"
+                }`}
+                title="Click to jump to quoted message"
+              >
+                <div className="flex items-center justify-between gap-2 mb-0.5">
+                  <span
+                    className={`font-semibold text-[11px] truncate ${
+                      isOutbound ? "text-emerald-900" : "text-teal-900"
+                    }`}
+                  >
+                    {reply.senderName || "Quoted Message"}
+                  </span>
+                  {reply.messageType && reply.messageType !== "text" && (
+                    <span className="text-[10px] uppercase font-bold text-slate-500 bg-white/70 px-1 py-0.2 rounded border border-slate-200/50">
+                      {reply.messageType}
+                    </span>
+                  )}
+                </div>
+
+                {/* Referred Catalog Product Badge if present */}
+                {reply.referredProduct && (
+                  <div className="flex items-center gap-1.5 text-[10px] font-semibold text-emerald-800 mb-1">
+                    <ShoppingBagIcon className="w-3 h-3 text-emerald-600 shrink-0" />
+                    <span>Item SKU: {reply.referredProduct.productRetailerId}</span>
+                  </div>
+                )}
+
+                <div className="flex items-center gap-2">
+                  {reply.mediaUrl && (
+                    <img
+                      src={reply.mediaUrl}
+                      alt="thumbnail"
+                      className="w-8 h-8 rounded object-cover shrink-0 border border-black/10"
+                    />
+                  )}
+                  <p className="line-clamp-2 text-slate-600 text-[11px] leading-snug">
+                    {reply.snippet || "Quoted message"}
+                  </p>
+                </div>
+              </div>
+            );
+          })()}
         {/* Template Header Badge */}
         {isTemplate && (
           <div
@@ -738,6 +857,7 @@ export const MessageBubble: React.FC<MessageBubbleProps> = ({ message, onRetry }
             ))}
           </div>
         )}
+      </div>
       </div>
 
       {/* Failure Info & Retry Button */}

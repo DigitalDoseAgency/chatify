@@ -209,6 +209,42 @@ export function emitConversationRead(userId: string, conversationId: number): vo
 }
 
 /**
+ * Broadcast agent typing presence across processes
+ */
+export function emitAgentTyping(
+  userId: string,
+  conversationId: number,
+  agentName: string
+): void {
+  const payload = {
+    conversationId,
+    agentName,
+    timestamp: Date.now(),
+  };
+
+  // 1. Publish via Redis Pub/Sub
+  publishRealtimeEvent("agent:typing", userId, payload, conversationId)
+    .then((published) => {
+      if (!published) {
+        const io = getSocketServer();
+        if (!io) return;
+        let target = io.to(`user:${userId}`);
+        if (conversationId) target = target.to(`conversation:${conversationId}`);
+        target.emit("agent:typing", payload);
+      }
+    })
+    .catch((err) => {
+      console.warn("[emitAgentTyping PubSub Warning]:", err);
+      const io = getSocketServer();
+      if (!io) return;
+      let target = io.to(`user:${userId}`);
+      if (conversationId) target = target.to(`conversation:${conversationId}`);
+      target.emit("agent:typing", payload);
+    });
+}
+
+
+/**
  * Broadcast contact created event across processes
  */
 export function emitContactCreated(

@@ -68,9 +68,18 @@ export const InboxPage: React.FC<InboxPageProps> = ({
   const [showProfile, setShowProfile] = useState(false);
   const [profileTemplateModalOpen, setProfileTemplateModalOpen] =
     useState(false);
+  const [activeTypingAgent, setActiveTypingAgent] = useState<{
+    agentName: string;
+    timeoutId?: NodeJS.Timeout;
+  } | null>(null);
+
+  useEffect(() => {
+    setActiveTypingAgent(null);
+  }, [selectedId]);
 
   // Reference for active conversation in socket callbacks
   const selectedIdRef = useRef(selectedId);
+
   selectedIdRef.current = selectedId;
 
   // Cache recent status receipts to prevent race conditions with in-flight send requests
@@ -477,7 +486,23 @@ export const InboxPage: React.FC<InboxPageProps> = ({
         ),
       );
     },
+    onAgentTyping: ({ conversationId, agentName }) => {
+      if (
+        selectedIdRef.current !== null &&
+        String(conversationId) === String(selectedIdRef.current) &&
+        agentName !== (user.username || "Agent")
+      ) {
+        setActiveTypingAgent((prev) => {
+          if (prev?.timeoutId) clearTimeout(prev.timeoutId);
+          const timeoutId = setTimeout(() => {
+            setActiveTypingAgent(null);
+          }, 15000);
+          return { agentName, timeoutId };
+        });
+      }
+    },
   });
+
 
   // Periodic background safety net & polling fallback (syncs even if socket is disconnected)
   useEffect(() => {
@@ -537,12 +562,31 @@ export const InboxPage: React.FC<InboxPageProps> = ({
     }
   }, [socketStatus]);
 
-  // 6. Send Free-Form Text or Media Message (with Optimistic UI)
+  // 6. Send Free-Form Text or Media Message (with Optimistic UI & Quoted Context)
   const handleSendMessage = async (
     text: string,
     mediaAttachment?: MediaAttachment,
+    replyToMessageId?: string,
   ) => {
     if (!selectedId) return;
+
+    // Resolve quoted message from existing messages list for immediate optimistic display
+    let optimisticReplyContext: any = undefined;
+    if (replyToMessageId) {
+      const parentMsg = messages.find(
+        (m) => m.metaMessageId === replyToMessageId || m.id === replyToMessageId
+      );
+      if (parentMsg) {
+        optimisticReplyContext = {
+          metaMessageId: replyToMessageId,
+          dbMessageId: parentMsg.id,
+          senderName: parentMsg.direction === "outbound" ? "You" : (activeConversation?.contactName || "Customer"),
+          snippet: parentMsg.content?.slice(0, 140) || `[${parentMsg.messageType || "Message"}]`,
+          messageType: parentMsg.messageType || "text",
+          mediaUrl: parentMsg.mediaUrl || null,
+        };
+      }
+    }
 
     const tempId = `temp-${Date.now()}`;
     const optimisticMessage: MessageItemData = {
@@ -557,6 +601,7 @@ export const InboxPage: React.FC<InboxPageProps> = ({
       mediaMimeType: mediaAttachment?.mediaMimeType,
       duration: mediaAttachment?.duration,
       status: "pending",
+      metadata: optimisticReplyContext ? { replyTo: optimisticReplyContext } : undefined,
       createdAt: new Date().toISOString(),
       isOptimistic: true,
     };
@@ -577,6 +622,7 @@ export const InboxPage: React.FC<InboxPageProps> = ({
           mediaMimeType: mediaAttachment?.mediaMimeType,
           filename: mediaAttachment?.filename,
           duration: mediaAttachment?.duration,
+          replyToMessageId,
         }),
       });
 
@@ -861,7 +907,9 @@ export const InboxPage: React.FC<InboxPageProps> = ({
               loadingMessages={loadingMessages}
               onOpenProfile={() => setShowProfile((prev) => !prev)}
               isProfileOpen={showProfile}
+              activeTypingAgent={activeTypingAgent?.agentName}
             />
+
           ) : (
             <EmptyChat initialPhone={initialPhone} />
           )}

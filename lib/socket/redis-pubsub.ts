@@ -17,7 +17,9 @@ export type RealtimeEventType =
   | "contact:deleted"
   | "campaign:status"
   | "order:received"
-  | "order:updated";
+  | "order:updated"
+  | "agent:typing";
+
 
 export interface RealtimeEventPayload {
   type: RealtimeEventType;
@@ -269,7 +271,13 @@ export function initRedisSubscriber(io: SocketIOServer): void {
             break;
           }
 
+          case "agent:typing": {
+            target.emit("agent:typing", data);
+            break;
+          }
+
           default:
+
             break;
         }
       } catch (parseErr) {

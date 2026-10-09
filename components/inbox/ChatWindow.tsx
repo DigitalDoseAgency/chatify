@@ -17,7 +17,7 @@ interface ChatWindowProps {
   conversation: ConversationItemData;
   messages: MessageItemData[];
   serviceWindow?: CustomerServiceWindowState;
-  onSendMessage: (text: string, media?: MediaAttachment) => Promise<void>;
+  onSendMessage: (text: string, media?: MediaAttachment, replyToMessageId?: string) => Promise<void>;
   onSendTemplate: (templateData: {
     templateName: string;
     languageCode: string;
@@ -33,6 +33,7 @@ interface ChatWindowProps {
   loadingMessages?: boolean;
   onOpenProfile?: () => void;
   isProfileOpen?: boolean;
+  activeTypingAgent?: string | null;
 }
 
 export const ChatWindow: React.FC<ChatWindowProps> = ({
@@ -51,9 +52,16 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
   loadingMessages = false,
   onOpenProfile,
   isProfileOpen = false,
+  activeTypingAgent,
 }) => {
   const [templateModalOpen, setTemplateModalOpen] = useState(false);
   const [flowModalOpen, setFlowModalOpen] = useState(false);
+  const [replyingTo, setReplyingTo] = useState<MessageItemData | null>(null);
+
+  // Clear quoting mode if conversation changes
+  React.useEffect(() => {
+    setReplyingTo(null);
+  }, [conversation.id]);
 
   return (
     <div className="flex-1 flex flex-col h-full bg-[#f8fafc] relative overflow-hidden">
@@ -75,16 +83,36 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
         hasMoreOlder={hasMoreOlder}
         onLoadOlder={onLoadOlder}
         onRetryMessage={onRetryMessage}
+        onReplyMessage={(msg) => setReplyingTo(msg)}
       />
+
+      {/* Workspace Agent Typing Presence Pill */}
+      {activeTypingAgent && (
+        <div className="px-4 py-1.5 bg-emerald-50/90 border-t border-emerald-100 flex items-center gap-2 text-xs text-emerald-800 animate-in fade-in duration-200 shrink-0">
+          <span className="flex gap-0.5 items-center">
+            <span className="w-1.5 h-1.5 bg-emerald-500 rounded-full animate-bounce [animation-delay:-0.3s]"></span>
+            <span className="w-1.5 h-1.5 bg-emerald-500 rounded-full animate-bounce [animation-delay:-0.15s]"></span>
+            <span className="w-1.5 h-1.5 bg-emerald-500 rounded-full animate-bounce"></span>
+          </span>
+          <span>
+            <strong className="font-semibold">{activeTypingAgent}</strong> is typing a reply...
+          </span>
+        </div>
+      )}
 
       {/* Composer Area */}
       <MessageComposer
+        conversationId={conversation.id}
         onSendMessage={onSendMessage}
         onOpenTemplates={() => setTemplateModalOpen(true)}
         onOpenFlows={() => setFlowModalOpen(true)}
         serviceWindow={serviceWindow}
         sending={sending}
+        replyingTo={replyingTo}
+        onCancelReply={() => setReplyingTo(null)}
       />
+
+
 
       {/* Template Modal */}
       <TemplateSelectorModal
