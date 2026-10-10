@@ -213,6 +213,14 @@ export async function updateMessageStatus(
             lte(messages.createdAt, existing.createdAt)
           )
         );
+
+      const readTimestamp = statusMetadata?.statusTimestamp
+        ? new Date(Number(statusMetadata.statusTimestamp) * 1000)
+        : new Date();
+      await db
+        .update(conversations)
+        .set({ readAt: readTimestamp, updatedAt: new Date() })
+        .where(eq(conversations.id, existing.conversationId));
     } catch (readErr) {
       console.warn("[updateMessageStatus]: Cascade read warning:", readErr);
     }

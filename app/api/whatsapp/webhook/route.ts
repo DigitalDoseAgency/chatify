@@ -430,12 +430,18 @@ export async function POST(req: NextRequest) {
           }).catch(() => {});
         }
 
-        if (field !== "messages") continue;
+        if (field !== "messages" && field !== "smb_message_echoes") continue;
 
         // =========================================================================
-        // CASE 2: Process Inbound Messages
+        // CASE 2: Process Inbound Messages and Companion Echoes
         // =========================================================================
-        if (Array.isArray(value.messages) && value.messages.length > 0) {
+        const rawMessagesList = Array.isArray(value.messages)
+          ? value.messages
+          : value.smb_message_echoes
+          ? (Array.isArray(value.smb_message_echoes) ? value.smb_message_echoes : [value.smb_message_echoes])
+          : [];
+
+        if (rawMessagesList.length > 0) {
           const contactsMap = new Map<string, string>();
           if (Array.isArray(value.contacts)) {
             for (const c of value.contacts) {
@@ -458,7 +464,7 @@ export async function POST(req: NextRequest) {
             }
           }
 
-          for (const msg of value.messages) {
+          for (const msg of rawMessagesList) {
             const metaMessageId = msg?.id;
             const senderRawPhone = msg?.from || msg?.user_id;
             const cleanDigits = cleanPhoneNumber(senderRawPhone);
@@ -466,24 +472,39 @@ export async function POST(req: NextRequest) {
               cleanDigits || (typeof senderRawPhone === "string" ? senderRawPhone.trim() : "");
             const msgType = msg?.type || "text";
 
+            const cleanBusinessPhone = cleanPhoneNumber(displayPhone);
+            const isSmbEcho =
+              field === "smb_message_echoes" ||
+              Boolean(cleanBusinessPhone && cleanSenderPhone === cleanBusinessPhone);
+
+            const recipientRawPhone = msg?.to || msg?.recipient_id;
+            const cleanRecipientPhone = cleanPhoneNumber(recipientRawPhone);
+            const effectiveCustomerPhone = isSmbEcho
+              ? (cleanRecipientPhone || cleanSenderPhone)
+              : cleanSenderPhone;
+
             try {
-              if (!metaMessageId || !cleanSenderPhone) {
+              if (!metaMessageId || !effectiveCustomerPhone) {
                 WebhookLogger.logPipelineStep("SKIPPED_INVALID_PAYLOAD", metaMessageId || "UNKNOWN", {
-                  reason: "Missing message ID or sender phone",
+                  reason: "Missing message ID or customer phone",
                   senderRawPhone,
+                  recipientRawPhone,
                 });
                 continue;
               }
 
               const profileName =
+                contactsMap.get(effectiveCustomerPhone) ||
                 contactsMap.get(cleanSenderPhone) ||
                 contactsMap.get(senderRawPhone) ||
-                contactsMap.get(`+${cleanSenderPhone}`) ||
+                contactsMap.get(`+${effectiveCustomerPhone}`) ||
                 (msg.user_id ? contactsMap.get(msg.user_id) : null) ||
                 null;
 
               WebhookLogger.logMessageStart(metaMessageId, {
                 from: cleanSenderPhone,
+                customer: effectiveCustomerPhone,
+                isEcho: isSmbEcho,
                 type: msgType,
                 timestamp: msg.timestamp,
                 profileName,
@@ -509,11 +530,11 @@ export async function POST(req: NextRequest) {
                     const targetMeta = (targetMsg.metadata as Record<string, unknown>) || {};
                     const existingReactions = (targetMeta.reactions as Array<any>) || [];
                     const filteredReactions = existingReactions.filter(
-                      (r) => r.from !== cleanSenderPhone
+                      (r) => r.from !== effectiveCustomerPhone
                     );
                     if (reaction.emoji) {
                       filteredReactions.push({
-                        from: cleanSenderPhone,
+                        from: effectiveCustomerPhone,
                         emoji: reaction.emoji,
                         timestamp: msg.timestamp,
                       });
@@ -783,24 +804,26 @@ export async function POST(req: NextRequest) {
               // TASK 1: Check whether inbound message is an opt-out keyword or not
               // =========================================================================
               let tenantUser: any = undefined;
-              try {
-                tenantUser = await getUserById(userId);
-              } catch (userErr) {
-                console.warn("[Webhook]: Could not fetch tenant user for opt-out check:", userErr);
+              if (!isSmbEcho) {
+                try {
+                  tenantUser = await getUserById(userId);
+                } catch (userErr) {
+                  console.warn("[Webhook]: Could not fetch tenant user for opt-out check:", userErr);
+                }
               }
               const optOutKeywords = tenantUser?.optOutKeywords || DEFAULT_OPT_OUT_KEYWORDS;
-              const isOptOut = isOptOutKeyword(contentText, optOutKeywords);
+              const isOptOut = !isSmbEcho && isOptOutKeyword(contentText, optOutKeywords);
 
               if (isOptOut) {
                 WebhookLogger.logPipelineStep("OPT_OUT_DETECTED", metaMessageId, {
-                  sender: cleanSenderPhone,
+                  sender: effectiveCustomerPhone,
                   contentText,
                 });
 
                 // 1. Get or create conversation thread for audit and message history
                 const conversation = await getOrCreateConversation(
                   userId,
-                  cleanSenderPhone,
+                  effectiveCustomerPhone,
                   contentText
                 );
 
@@ -839,7 +862,7 @@ export async function POST(req: NextRequest) {
                 // 3. Process opt-out: sends professional message & deletes contact from DB
                 await handleInboundOptOut({
                   userId,
-                  customerPhoneNumber: cleanSenderPhone,
+                  customerPhoneNumber: effectiveCustomerPhone,
                   contentText,
                   conversationId: conversation.id,
                   metaMessageId,
@@ -856,7 +879,7 @@ export async function POST(req: NextRequest) {
               }
 
               // Find or automatically create Contact
-              let contact = await getContactByUserAndPhone(userId, cleanSenderPhone);
+              let contact = await getContactByUserAndPhone(userId, effectiveCustomerPhone);
               const isNewContact = !contact;
 
               const rawProfile = profileName ? profileName.trim() : "";
@@ -873,7 +896,7 @@ export async function POST(req: NextRequest) {
                     contact = await createContact({
                       userId,
                       name: rawProfile,
-                      phoneNumber: `+${cleanSenderPhone}`,
+                      phoneNumber: `+${effectiveCustomerPhone}`,
                       category: "Inbound Lead",
                     });
                     if (contact) {
@@ -903,7 +926,7 @@ export async function POST(req: NextRequest) {
               // Find or create Conversation thread
               const conversation = await getOrCreateConversation(
                 userId,
-                cleanSenderPhone,
+                effectiveCustomerPhone,
                 contentText
               );
 
@@ -956,7 +979,7 @@ export async function POST(req: NextRequest) {
                     conversationId: conversation.id,
                     contactId: contact?.id || null,
                     wamid: metaMessageId,
-                    customerPhone: `+${cleanSenderPhone}`,
+                    customerPhone: `+${effectiveCustomerPhone}`,
                     customerName: contact?.name || profileName || null,
                     catalogId: orderData.catalogId || "",
                     items: orderData.items || [],
@@ -978,7 +1001,7 @@ export async function POST(req: NextRequest) {
                     });
 
                     // Trigger automated confirmation reply message to customer via guaranteed background task
-                    if (credential?.phoneNumberId && credential?.accessToken) {
+                    if (!isSmbEcho && credential?.phoneNumberId && credential?.accessToken) {
                       const credPhoneId = credential.phoneNumberId;
                       const credToken = credential.accessToken;
                       const orderId = createdOrder.id;
@@ -992,7 +1015,7 @@ export async function POST(req: NextRequest) {
                           await sendWhatsAppTextMessage({
                             phoneNumberId: credPhoneId,
                             accessToken: credToken,
-                            to: cleanSenderPhone,
+                            to: effectiveCustomerPhone,
                             text: replyText,
                             replyToMessageId: metaMessageId,
                           });
@@ -1024,7 +1047,7 @@ export async function POST(req: NextRequest) {
                   ? parentMsg.direction === "outbound"
                     ? "You"
                     : (contact?.name || profileName || "Customer")
-                  : rawContext.from && rawContext.from !== cleanSenderPhone
+                  : rawContext.from && rawContext.from !== effectiveCustomerPhone
                   ? "You"
                   : (contact?.name || profileName || "Customer");
 
@@ -1068,7 +1091,7 @@ export async function POST(req: NextRequest) {
                 conversationId: conversation.id,
                 contactId: contact?.id || null,
                 businessId: userId,
-                direction: "inbound",
+                direction: isSmbEcho ? "outbound" : "inbound",
                 messageType: msgType,
                 content: contentText,
                 mediaUrl: mediaUrl || null,
@@ -1081,6 +1104,7 @@ export async function POST(req: NextRequest) {
                 createdAt: messageCreatedAt,
                 metadata: {
                   ...customPayloadMetadata,
+                  isEcho: isSmbEcho ? true : undefined,
                   referral: msg.referral || undefined,
                   mediaId: rawMediaId || undefined,
                   interactiveReply: interactiveReplyMetadata || undefined,
@@ -1100,7 +1124,7 @@ export async function POST(req: NextRequest) {
               const updatedConversation = await updateConversationLastMessage(
                 conversation.id,
                 contentText,
-                true,
+                !isSmbEcho,
                 msgType,
                 metaMessageId
               );
@@ -1130,10 +1154,10 @@ export async function POST(req: NextRequest) {
               });
 
               // Non-blocking asynchronous message routing via guaranteed execution context
-              if (msgType !== "unsupported") {
+              if (!isSmbEcho && msgType !== "unsupported") {
                 WebhookLogger.logRoutingWorker("DISPATCHED", metaMessageId, {
                   conversationId: conversation.id,
-                  customerPhone: cleanSenderPhone,
+                  customerPhone: effectiveCustomerPhone,
                 });
 
                 scheduleBackgroundTask(`flow-routing-${metaMessageId}`, async () => {
@@ -1142,27 +1166,29 @@ export async function POST(req: NextRequest) {
                       userId,
                       conversationId: conversation.id,
                       contactId: contact?.id || null,
-                      customerPhoneNumber: cleanSenderPhone,
+                      customerPhoneNumber: effectiveCustomerPhone,
                       contentText,
                       interactiveReply: interactiveReplyMetadata,
                       referral: msg.referral || null,
                     });
                     WebhookLogger.logRoutingWorker("SUCCESS", metaMessageId, {
                       conversationId: conversation.id,
-                      customerPhone: cleanSenderPhone,
+                      customerPhone: effectiveCustomerPhone,
                       outcome,
                     });
                   } catch (routingErr) {
                     WebhookLogger.logRoutingWorker("FAILED", metaMessageId, {
                       conversationId: conversation.id,
-                      customerPhone: cleanSenderPhone,
+                      customerPhone: effectiveCustomerPhone,
                       error: routingErr,
                     });
                   }
                 });
               } else {
                 WebhookLogger.logRoutingWorker("SKIPPED", metaMessageId, {
-                  reason: "Unsupported message type skipped from flow bot routing",
+                  reason: isSmbEcho
+                    ? "Outbound echo message skipped from flow bot routing"
+                    : "Unsupported message type skipped from flow bot routing",
                   conversationId: conversation.id,
                 });
               }

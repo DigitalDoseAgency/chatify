@@ -324,27 +324,30 @@ export async function sendWhatsAppCampaignMessage(
       formattedBody = `${formattedBody}\n\n_${templateData.footer}_`;
     }
 
+    const hasLink = /(https?:\/\/[^\s]+)/i.test(formattedBody);
     payload = {
       messaging_product: "whatsapp",
       recipient_type: "individual",
       to: cleanPhone,
       type: "text",
       text: {
-        preview_url: false,
+        preview_url: hasLink,
         body: formattedBody,
       },
     };
   } else {
     // Fallback simple text message
     const body = textFallback || "Hello from WhatsApp Portal!";
+    const interpolatedBody = interpolateVariables(body, variables);
+    const hasLink = /(https?:\/\/[^\s]+)/i.test(interpolatedBody);
     payload = {
       messaging_product: "whatsapp",
       recipient_type: "individual",
       to: cleanPhone,
       type: "text",
       text: {
-        preview_url: false,
-        body: interpolateVariables(body, variables),
+        preview_url: hasLink,
+        body: interpolatedBody,
       },
     };
   }

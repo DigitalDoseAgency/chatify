@@ -567,6 +567,7 @@ export const InboxPage: React.FC<InboxPageProps> = ({
     text: string,
     mediaAttachment?: MediaAttachment,
     replyToMessageId?: string,
+    previewUrl?: boolean,
   ) => {
     if (!selectedId) return;
 
@@ -623,6 +624,7 @@ export const InboxPage: React.FC<InboxPageProps> = ({
           filename: mediaAttachment?.filename,
           duration: mediaAttachment?.duration,
           replyToMessageId,
+          previewUrl,
         }),
       });
 

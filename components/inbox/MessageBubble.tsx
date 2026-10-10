@@ -4,6 +4,8 @@ import React from "react";
 import { MessageItemData, QuotedMessageContext } from "./types";
 import { VoiceMessagePlayer } from "./VoiceMessagePlayer";
 import { DocumentTextIcon, LightningIcon, ShoppingBagIcon } from "./icons";
+import { URL_REGEX, extractFirstUrl } from "@/lib/utils/link-preview";
+import { LinkPreviewCard } from "./LinkPreviewCard";
 
 interface MessageBubbleProps {
   message: MessageItemData;
@@ -34,6 +36,32 @@ function isMediaPlaceholder(text: string | null | undefined, hasMedia: boolean):
     trimmed.startsWith("[image:") ||
     trimmed.startsWith("[document:")
   );
+}
+
+function renderLinkifiedText(text: string, isOutbound: boolean): React.ReactNode {
+  if (!text) return null;
+  const parts = text.split(URL_REGEX);
+  return parts.map((part, index) => {
+    if (part.match(URL_REGEX)) {
+      return (
+        <a
+          key={index}
+          href={part}
+          target="_blank"
+          rel="noopener noreferrer"
+          onClick={(e) => e.stopPropagation()}
+          className={`underline underline-offset-2 break-all font-medium transition-colors ${
+            isOutbound
+              ? "text-emerald-900 hover:text-emerald-950 font-semibold"
+              : "text-blue-600 hover:text-blue-800"
+          }`}
+        >
+          {part}
+        </a>
+      );
+    }
+    return part;
+  });
 }
 
 export const MessageBubble: React.FC<MessageBubbleProps> = ({
@@ -732,10 +760,17 @@ export const MessageBubble: React.FC<MessageBubbleProps> = ({
           </div>
         )}
 
-        {/* Text Message Content */}
+        {/* Text Message Content & Link Preview Card */}
         {showTextContent && (
           <div className="whitespace-pre-wrap break-words leading-relaxed text-sm">
-            {message.content}
+            {renderLinkifiedText(message.content!, isOutbound)}
+            {(() => {
+              const firstUrl = extractFirstUrl(message.content || "");
+              if (firstUrl) {
+                return <LinkPreviewCard url={firstUrl} isOutbound={isOutbound} />;
+              }
+              return null;
+            })()}
           </div>
         )}
 

@@ -50,6 +50,7 @@ export async function POST(req: NextRequest) {
       locationData,
       contactsData,
       reactionData,
+      previewUrl,
     } = body;
 
     const convId = parseInt(conversationId, 10);
@@ -325,6 +326,7 @@ export async function POST(req: NextRequest) {
         to: cleanPhone,
         text: messageContent,
         replyToMessageId,
+        previewUrl: typeof previewUrl === "boolean" ? previewUrl : undefined,
       });
     }
 
@@ -353,7 +355,7 @@ export async function POST(req: NextRequest) {
 
     const savedMessage = await createMessage({
       conversationId: convId,
-      contactId: null,
+      contactId: conversation.contactId || null,
       businessId: businessUserId,
       direction: "outbound",
       messageType,

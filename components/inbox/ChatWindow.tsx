@@ -17,12 +17,18 @@ interface ChatWindowProps {
   conversation: ConversationItemData;
   messages: MessageItemData[];
   serviceWindow?: CustomerServiceWindowState;
-  onSendMessage: (text: string, media?: MediaAttachment, replyToMessageId?: string) => Promise<void>;
+  onSendMessage: (
+    text: string,
+    media?: MediaAttachment,
+    replyToMessageId?: string,
+    previewUrl?: boolean
+  ) => Promise<void>;
   onSendTemplate: (templateData: {
     templateName: string;
     languageCode: string;
     components: Array<Record<string, unknown>>;
   }) => Promise<void>;
+
   onRetryMessage?: (msg: MessageItemData) => void;
   onLoadOlder?: () => void;
   loadingOlder?: boolean;

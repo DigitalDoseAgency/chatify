@@ -11,7 +11,7 @@ export class TypingThrottleController {
   }
 
   handleKeystroke(now = Date.now()): boolean {
-    if (now - this.lastSentAt > this.cooldownMs) {
+    if (this.lastSentAt === 0 || now - this.lastSentAt > this.cooldownMs) {
       this.lastSentAt = now;
       this.sendTypingFn().catch(() => {});
       return true;

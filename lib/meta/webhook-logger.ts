@@ -118,6 +118,8 @@ export class WebhookLogger {
     wamid: string,
     details: {
       from: string;
+      customer?: string;
+      isEcho?: boolean;
       type: string;
       timestamp?: string;
       profileName?: string | null;
@@ -126,10 +128,11 @@ export class WebhookLogger {
   ): void {
     const time = this.formatTime();
     console.log(
-      `\n── [Meta Webhook Message Pipeline] Start processing inbound message ──\n` +
+      `\n── [Meta Webhook Message Pipeline] Start processing ${details.isEcho ? "outbound echo" : "inbound"} message ──\n` +
       `  Time:         ${time}\n` +
       `  WAMID:        ${wamid}\n` +
       `  Sender:       ${details.from}${details.profileName ? ` ("${details.profileName}")` : ""}\n` +
+      (details.customer ? `  Customer:     ${details.customer}\n` : "") +
       `  Message Type: ${details.type}\n` +
       `  Meta Epoch:   ${details.timestamp || "N/A"}\n` +
       `  Tenant User:  ${details.userId || "N/A"}`

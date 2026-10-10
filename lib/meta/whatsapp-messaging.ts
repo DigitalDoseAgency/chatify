@@ -9,6 +9,7 @@ export interface SendTextMessageParams {
   to: string;
   text: string;
   replyToMessageId?: string;
+  previewUrl?: boolean;
 }
 
 export interface SendTemplateMessageParams {
@@ -107,7 +108,7 @@ export function verifyMetaWebhookSignature(
 export async function sendWhatsAppTextMessage(
   params: SendTextMessageParams,
 ): Promise<MetaSendResult> {
-  const { phoneNumberId, accessToken, to, text, replyToMessageId } = params;
+  const { phoneNumberId, accessToken, to, text, replyToMessageId, previewUrl } = params;
 
   if (!phoneNumberId || !accessToken) {
     return {
@@ -132,6 +133,9 @@ export async function sendWhatsAppTextMessage(
     };
   }
 
+  const containsUrl = /(https?:\/\/[^\s]+)/i.test(text);
+  const shouldPreviewUrl = typeof previewUrl === "boolean" ? previewUrl : containsUrl;
+
   const url = `https://graph.facebook.com/${META_API_VERSION}/${phoneNumberId}/messages`;
   const payload: Record<string, unknown> = {
     messaging_product: "whatsapp",
@@ -139,7 +143,7 @@ export async function sendWhatsAppTextMessage(
     to: cleanPhone,
     type: "text",
     text: {
-      preview_url: true,
+      preview_url: shouldPreviewUrl,
       body: text.trim(),
     },
     ...(replyToMessageId ? { context: { message_id: replyToMessageId } } : {}),

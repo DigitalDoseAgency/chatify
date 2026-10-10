@@ -1,4 +1,4 @@
-import { describe, it, expect, mock, beforeEach } from "bun:test";
+import { describe, it, expect, mock, beforeEach, afterEach, afterAll } from "bun:test";
 import { NextRequest } from "next/server";
 
 // Mock auth
@@ -8,12 +8,15 @@ mock.module("@/lib/auth", () => ({
   getEffectiveUserId: (user: any) => user?.tenantUserId || user?.id,
 }));
 
+import * as actualQueries from "@/lib/db/queries";
+
 // Mock db queries
 let mockConversation: any = null;
 let mockLastInbound: any = null;
 let mockCredentials: any = null;
 
 mock.module("@/lib/db/queries", () => ({
+  ...actualQueries,
   getConversationById: async () => mockConversation,
   getLastInboundMessage: async () => mockLastInbound,
   getBusinessCredentialsByUserId: async () => mockCredentials,
@@ -22,30 +25,24 @@ mock.module("@/lib/db/queries", () => ({
 // Mock socket server
 let capturedSocketEvent: any = null;
 mock.module("@/lib/socket/server", () => ({
+  emitNewMessage: () => {},
+  emitMessageStatus: () => {},
+  emitConversationUpdated: () => {},
+  emitContactCreated: () => {},
+  emitContactUpdated: () => {},
+  emitContactDeleted: () => {},
+  emitOrderReceived: () => {},
   emitAgentTyping: (userId: string, conversationId: number, agentName: string) => {
     capturedSocketEvent = { userId, conversationId, agentName };
   },
 }));
 
-// Mock whatsapp messaging
-let capturedTypingParams: any = null;
-let typingIndicatorSuccess = true;
-
-mock.module("@/lib/meta/whatsapp-messaging", () => ({
-  sendWhatsAppTypingIndicator: async (params: any) => {
-    capturedTypingParams = params;
-    return typingIndicatorSuccess;
-  },
-  isCustomerServiceWindowActive: (lastInboundAt?: any) => {
-    if (!lastInboundAt) return { isActive: false, hoursRemaining: 0 };
-    const inboundTime = new Date(lastInboundAt).getTime();
-    const elapsed = Date.now() - inboundTime;
-    const isActive = elapsed < 24 * 60 * 60 * 1000;
-    return { isActive, hoursRemaining: isActive ? 20 : 0 };
-  },
-}));
-
 describe("POST /api/conversations/[id]/typing", () => {
+  const originalFetch = globalThis.fetch;
+  let capturedFetchUrl = "";
+  let capturedFetchHeaders: Record<string, string> = {};
+  let capturedFetchBody: any = null;
+
   beforeEach(() => {
     mockCurrentUser = { id: "user_123", username: "Agent Alice" };
     mockConversation = {
@@ -65,8 +62,23 @@ describe("POST /api/conversations/[id]/typing", () => {
       accessToken: "token_abc",
     };
     capturedSocketEvent = null;
-    capturedTypingParams = null;
-    typingIndicatorSuccess = true;
+    capturedFetchUrl = "";
+    capturedFetchHeaders = {};
+    capturedFetchBody = null;
+
+    globalThis.fetch = mock(async (url: string | URL | Request, init?: RequestInit) => {
+      capturedFetchUrl = url.toString();
+      capturedFetchHeaders = (init?.headers as Record<string, string>) || {};
+      capturedFetchBody = init?.body ? JSON.parse(init.body as string) : null;
+      return new Response(JSON.stringify({ success: true }), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      });
+    }) as any;
+  });
+
+  afterEach(() => {
+    globalThis.fetch = originalFetch;
   });
 
   it("should return 401 if unauthenticated", async () => {
@@ -128,10 +140,15 @@ describe("POST /api/conversations/[id]/typing", () => {
     expect(json.success).toBe(true);
 
     // Verify Meta dispatch parameters
-    expect(capturedTypingParams).toEqual({
-      phoneNumberId: "phone_123",
-      accessToken: "token_abc",
-      messageId: "wamid.HBgLMTY1MDU1NTEyMzRVAgASGBQzQTdCNTg5RjY1MEMyRjlGMjRGNgA=",
+    expect(capturedFetchUrl).toContain("/phone_123/messages");
+    expect(capturedFetchHeaders["Authorization"]).toBe("Bearer token_abc");
+    expect(capturedFetchBody).toEqual({
+      messaging_product: "whatsapp",
+      status: "read",
+      message_id: "wamid.HBgLMTY1MDU1NTEyMzRVAgASGBQzQTdCNTg5RjY1MEMyRjlGMjRGNgA=",
+      typing_indicator: {
+        type: "text",
+      },
     });
 
     // Verify socket emission
