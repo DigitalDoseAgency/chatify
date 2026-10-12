@@ -95,6 +95,50 @@ export const InboxPage: React.FC<InboxPageProps> = ({
     >
   >(new Map());
 
+  // Track pending read if message arrives while document/tab is hidden
+  const pendingReadConversationIdRef = useRef<number | null>(null);
+
+  // Helper: Mark conversation as read with browser tab visibility check
+  const markConversationAsRead = useCallback((convId: number) => {
+    const isVisible =
+      typeof document !== "undefined" && document.visibilityState === "visible";
+    if (isVisible) {
+      pendingReadConversationIdRef.current = null;
+      fetch(`/api/conversations/${convId}/read`, { method: "POST" });
+      setConversations((prev) =>
+        prev.map((c) => (c.id === convId ? { ...c, unreadCount: 0 } : c)),
+      );
+    } else {
+      pendingReadConversationIdRef.current = convId;
+    }
+  }, []);
+
+  // Flush pending read as soon as window or tab becomes focused and visible
+  useEffect(() => {
+    const handleVisibilityOrFocus = () => {
+      if (
+        typeof document !== "undefined" &&
+        document.visibilityState === "visible" &&
+        pendingReadConversationIdRef.current !== null
+      ) {
+        const convId = pendingReadConversationIdRef.current;
+        pendingReadConversationIdRef.current = null;
+        fetch(`/api/conversations/${convId}/read`, { method: "POST" });
+        setConversations((prev) =>
+          prev.map((c) => (c.id === convId ? { ...c, unreadCount: 0 } : c)),
+        );
+      }
+    };
+
+    document.addEventListener("visibilitychange", handleVisibilityOrFocus);
+    window.addEventListener("focus", handleVisibilityOrFocus);
+
+    return () => {
+      document.removeEventListener("visibilitychange", handleVisibilityOrFocus);
+      window.removeEventListener("focus", handleVisibilityOrFocus);
+    };
+  }, []);
+
   // 2. Fetch Messages for selected conversation
   const fetchMessages = useCallback(async (convId: number) => {
     setLoadingMessages(true);
@@ -115,11 +159,8 @@ export const InboxPage: React.FC<InboxPageProps> = ({
         setServiceWindow(json.data.customerServiceWindow);
         setHasMoreOlder(uniqueMsgs.length >= 50);
 
-        // Mark as read immediately on open
-        fetch(`/api/conversations/${convId}/read`, { method: "POST" });
-        setConversations((prev) =>
-          prev.map((c) => (c.id === convId ? { ...c, unreadCount: 0 } : c)),
-        );
+        // Mark as read immediately on open (with visibility check)
+        markConversationAsRead(convId);
       }
     } catch (err) {
       console.error("[Inbox]: Error fetching messages:", err);
@@ -296,10 +337,8 @@ export const InboxPage: React.FC<InboxPageProps> = ({
           return [...prev, newMsg];
         });
 
-        // Mark as read since user has conversation open
-        fetch(`/api/conversations/${newMsg.conversationId}/read`, {
-          method: "POST",
-        });
+        // Mark as read if user has conversation open (gated on tab visibility)
+        markConversationAsRead(newMsg.conversationId);
 
         // If inbound message arrived, 24h customer care window is reset to active
         if (newMsg.direction === "inbound") {
@@ -453,6 +492,25 @@ export const InboxPage: React.FC<InboxPageProps> = ({
         );
       });
     },
+    onConversationRead: ({ conversationId }: { conversationId: number }) => {
+      setConversations((prev) =>
+        prev.map((c) =>
+          String(c.id) === String(conversationId) ? { ...c, unreadCount: 0 } : c,
+        ),
+      );
+      if (
+        selectedIdRef.current !== null &&
+        String(selectedIdRef.current) === String(conversationId)
+      ) {
+        setMessages((prev) =>
+          prev.map((m) =>
+            m.direction === "inbound" && m.status !== "read"
+              ? { ...m, status: "read" }
+              : m,
+          ),
+        );
+      }
+    },
     onMessageReaction: ({ conversationId, messageId, metaMessageId, reactions }) => {
       if (
         selectedIdRef.current !== null &&
@@ -478,13 +536,6 @@ export const InboxPage: React.FC<InboxPageProps> = ({
           })
         );
       }
-    },
-    onConversationRead: ({ conversationId }) => {
-      setConversations((prev) =>
-        prev.map((c) =>
-          String(c.id) === String(conversationId) ? { ...c, unreadCount: 0 } : c,
-        ),
-      );
     },
     onAgentTyping: ({ conversationId, agentName }) => {
       if (
@@ -619,6 +670,7 @@ export const InboxPage: React.FC<InboxPageProps> = ({
           conversationId: selectedId,
           message: text,
           mediaUrl: mediaAttachment?.mediaUrl,
+          mediaId: mediaAttachment?.mediaId,
           mediaType: mediaAttachment?.mediaType,
           mediaMimeType: mediaAttachment?.mediaMimeType,
           filename: mediaAttachment?.filename,

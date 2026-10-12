@@ -80,10 +80,11 @@ export interface CustomerServiceWindowState {
 
 export interface MediaAttachment {
   mediaUrl: string;
-  mediaType: "image" | "video" | "audio" | "document";
+  mediaType: "image" | "video" | "audio" | "document" | "sticker";
   mediaMimeType: string;
   filename?: string;
   duration?: number;
+  mediaId?: string;
 }
 
 /**

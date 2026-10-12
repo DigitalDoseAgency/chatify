@@ -41,6 +41,7 @@ export async function POST(req: NextRequest) {
       message,
       templateData,
       mediaUrl,
+      mediaId,
       mediaType,
       mediaMimeType,
       filename,
@@ -65,6 +66,7 @@ export async function POST(req: NextRequest) {
       (!message || !message.trim()) &&
       !templateData?.templateName &&
       !mediaUrl &&
+      !mediaId &&
       !interactiveData &&
       !locationData &&
       !contactsData &&
@@ -248,14 +250,15 @@ export async function POST(req: NextRequest) {
         contacts: contactList,
         replyToMessageId,
       });
-    } else if (mediaUrl) {
+    } else if (mediaUrl || mediaId) {
       const resolvedMediaType = (mediaType || "image") as "image" | "video" | "audio" | "document" | "sticker";
       messageType = resolvedMediaType;
       const isVoiceNote = resolvedMediaType === "audio";
       messageContent = message?.trim() || (isVoiceNote ? "Voice Note" : `[${resolvedMediaType.toUpperCase()}]`);
 
-      // For audio/voice notes and local media, process and upload directly to Meta Media API
-      if (mediaUrl.startsWith("/api/medias/")) {
+      if (mediaId) {
+        metaMediaId = mediaId;
+      } else if (mediaUrl && mediaUrl.startsWith("/api/medias/")) {
         const localFilename = mediaUrl.replace("/api/medias/", "").split("?")[0];
         const fileData = await readMediaFile(localFilename);
         if (fileData) {
@@ -285,6 +288,7 @@ export async function POST(req: NextRequest) {
             fileBuffer: uploadBuffer,
             mimeType: uploadMimeType,
             filename: uploadFilename,
+            mediaType: resolvedMediaType,
           });
 
           if (uploadRes.success && uploadRes.mediaId) {
@@ -295,6 +299,10 @@ export async function POST(req: NextRequest) {
         }
       }
 
+      // Meta limits: captions only allowed on image, video, document. For audio & sticker, caption must be undefined.
+      const supportsCaption = resolvedMediaType === "image" || resolvedMediaType === "video" || resolvedMediaType === "document";
+      const captionText = (supportsCaption && message?.trim()) ? message.trim() : undefined;
+
       metaResult = await sendWhatsAppMediaMessage({
         phoneNumberId: credential.phoneNumberId,
         accessToken: credential.accessToken,
@@ -303,7 +311,7 @@ export async function POST(req: NextRequest) {
         mediaUrl: metaMediaId ? undefined : mediaUrl,
         mediaId: metaMediaId,
         voice: isVoiceNote,
-        caption: message?.trim() || undefined,
+        caption: captionText,
         filename,
         replyToMessageId,
       });

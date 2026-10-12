@@ -4,6 +4,7 @@ import React, { useState, useEffect, useMemo, useCallback, useTransition } from 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { logoutUser } from "@/lib/auth-actions";
+import { cleanupSessionData } from "@/lib/store";
 import { type Agent } from "@/lib/db/schema/agents";
 
 export interface AgentSidebarProps {
@@ -88,6 +89,7 @@ export default function AgentSidebar({
   }, [onToggleCollapse]);
 
   const handleLogout = () => {
+    cleanupSessionData();
     startLogoutTransition(async () => {
       await logoutUser();
     });

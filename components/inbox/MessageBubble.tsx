@@ -1,6 +1,6 @@
 "use client";
 
-import React from "react";
+import React, { useState } from "react";
 import { MessageItemData, QuotedMessageContext } from "./types";
 import { VoiceMessagePlayer } from "./VoiceMessagePlayer";
 import { DocumentTextIcon, LightningIcon, ShoppingBagIcon } from "./icons";
@@ -33,8 +33,11 @@ function isMediaPlaceholder(text: string | null | undefined, hasMedia: boolean):
     trimmed === "[video]" ||
     trimmed === "[audio]" ||
     trimmed === "[document]" ||
+    trimmed === "[sticker]" ||
+    trimmed === "voice note" ||
     trimmed.startsWith("[image:") ||
-    trimmed.startsWith("[document:")
+    trimmed.startsWith("[document:") ||
+    trimmed.startsWith("[sticker:")
   );
 }
 
@@ -76,7 +79,21 @@ export const MessageBubble: React.FC<MessageBubbleProps> = ({
   const isSent = message.status === "sent";
   const isDelivered = message.status === "delivered";
   const isRead = message.status === "read";
+  const isPlayed = message.status === "played";
   const isTemplate = message.messageType === "template";
+  const isSticker = message.messageType === "sticker";
+  const [lightboxOpen, setLightboxOpen] = useState(false);
+
+  React.useEffect(() => {
+    if (!lightboxOpen) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setLightboxOpen(false);
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [lightboxOpen]);
 
   const interactiveType =
     (message.metadata?.interactiveType as string) ||
@@ -154,14 +171,16 @@ export const MessageBubble: React.FC<MessageBubbleProps> = ({
         )}
 
         <div
-          className={`relative rounded-2xl px-3.5 py-2 text-sm transition-all ${
-            isFailed
-              ? "border border-rose-300 bg-rose-50 text-rose-900 rounded-2xl"
+          className={`relative transition-all ${
+            isSticker
+              ? "p-0 bg-transparent border-0 shadow-none"
+              : isFailed
+              ? "rounded-2xl px-3.5 py-2 text-sm border border-rose-300 bg-rose-50 text-rose-900"
               : isUnsupported
-              ? "bg-amber-50/50 text-slate-900 border border-amber-200/80 rounded-tl-xs shadow-[0_1px_2px_rgba(0,0,0,0.04)]"
+              ? "rounded-2xl px-3.5 py-2 text-sm bg-amber-50/50 text-slate-900 border border-amber-200/80 rounded-tl-xs shadow-[0_1px_2px_rgba(0,0,0,0.04)]"
               : isOutbound
-              ? "bg-[#dcfce7] text-slate-900 border border-emerald-200/70 rounded-tr-xs shadow-[0_1px_2px_rgba(0,0,0,0.04)]"
-              : "bg-white text-slate-800 border border-slate-200/80 rounded-tl-xs shadow-[0_1px_2px_rgba(0,0,0,0.04)]"
+              ? "rounded-2xl px-3.5 py-2 text-sm bg-[#dcfce7] text-slate-900 border border-emerald-200/70 rounded-tr-xs shadow-[0_1px_2px_rgba(0,0,0,0.04)]"
+              : "rounded-2xl px-3.5 py-2 text-sm bg-white text-slate-800 border border-slate-200/80 rounded-tl-xs shadow-[0_1px_2px_rgba(0,0,0,0.04)]"
           }`}
         >
           {/* Forwarded Header Indicator */}
@@ -362,23 +381,78 @@ export const MessageBubble: React.FC<MessageBubbleProps> = ({
 
         {/* Media Attachment if available */}
         {message.mediaUrl && (
-          <div className={`overflow-hidden mb-1 ${message.messageType === "sticker" ? "bg-transparent p-1" : "rounded-xl border border-slate-200/60 bg-slate-100"}`}>
-            {message.messageType === "sticker" ? (
-              <div className="flex justify-center p-1">
+          <div className={`overflow-hidden mb-1 ${isSticker ? "bg-transparent p-0 border-0" : "rounded-xl border border-slate-200/60 bg-slate-100"}`}>
+            {isSticker ? (
+              <div className="flex flex-col items-center p-0">
                 <img
                   src={message.mediaUrl}
                   alt="Sticker"
-                  className="max-h-36 max-w-36 object-contain"
+                  className="max-h-36 max-w-36 sm:max-h-40 sm:max-w-40 object-contain drop-shadow-sm select-none hover:scale-105 transition-transform"
                 />
               </div>
             ) : message.mediaMimeType?.startsWith("image/") ? (
-              <a href={message.mediaUrl} target="_blank" rel="noreferrer" className="block group">
-                <img
-                  src={message.mediaUrl}
-                  alt="Attachment"
-                  className="max-h-64 rounded-lg object-cover w-full group-hover:opacity-95 transition-opacity"
-                />
-              </a>
+              <div>
+                <button
+                  type="button"
+                  onClick={() => setLightboxOpen(true)}
+                  className="block group w-full text-left cursor-pointer"
+                  title="Click to view full image"
+                >
+                  <img
+                    src={message.mediaUrl}
+                    alt="Attachment"
+                    className="max-h-64 rounded-lg object-cover w-full group-hover:opacity-95 transition-opacity"
+                  />
+                </button>
+
+                {/* Lightbox Modal */}
+                {lightboxOpen && (
+                  <div
+                    className="fixed inset-0 z-50 bg-black/85 backdrop-blur-sm flex items-center justify-center p-4 animate-in fade-in"
+                    onClick={() => setLightboxOpen(false)}
+                  >
+                    <div
+                      className="relative max-w-4xl max-h-[90vh] flex flex-col items-center"
+                      onClick={(e) => e.stopPropagation()}
+                    >
+                      <div className="absolute top-2 right-2 flex items-center gap-2 z-10">
+                        <a
+                          href={message.mediaUrl}
+                          download
+                          target="_blank"
+                          rel="noreferrer"
+                          className="p-2 bg-white/20 hover:bg-white/40 text-white rounded-full transition-colors cursor-pointer"
+                          title="Download full image"
+                        >
+                          <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+                          </svg>
+                        </a>
+                        <button
+                          type="button"
+                          onClick={() => setLightboxOpen(false)}
+                          className="p-2 bg-white/20 hover:bg-white/40 text-white rounded-full transition-colors cursor-pointer"
+                          title="Close"
+                        >
+                          <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                          </svg>
+                        </button>
+                      </div>
+                      <img
+                        src={message.mediaUrl}
+                        alt="Full Resolution Preview"
+                        className="max-h-[80vh] max-w-full rounded-lg object-contain shadow-2xl"
+                      />
+                      {Boolean(message.metadata?.caption || (message.content && !isMediaPlaceholder(message.content, true))) && (
+                        <div className="mt-3 px-4 py-2 bg-black/60 rounded-xl text-white text-sm max-w-xl text-center">
+                          {String(message.metadata?.caption || message.content)}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                )}
+              </div>
             ) : message.messageType === "audio" || message.mediaMimeType?.startsWith("audio/") ? (
               <div className="p-2">
                 <VoiceMessagePlayer
@@ -393,29 +467,49 @@ export const MessageBubble: React.FC<MessageBubbleProps> = ({
                 src={message.mediaUrl}
                 className="max-h-64 rounded-lg object-cover w-full"
               />
-            ) : (
-              <a
-                href={message.mediaUrl}
-                target="_blank"
-                rel="noreferrer"
-                download
-                className="flex items-center gap-3 p-2.5 bg-white/70 hover:bg-white text-xs font-medium rounded-lg transition-colors border border-slate-200/60"
-              >
-                <div className="w-9 h-9 rounded-lg bg-rose-100 text-rose-600 flex items-center justify-center font-bold text-xs shrink-0">
-                  PDF
-                </div>
-                <div className="min-w-0 flex-1">
-                  <p className="font-semibold text-slate-900 truncate">
-                    {message.content && !isMediaPlaceholder(message.content, true)
-                      ? message.content
-                      : "Document attachment"}
-                  </p>
-                  <span className="text-[10px] text-emerald-700 font-medium underline">
-                    Download / View
-                  </span>
-                </div>
-              </a>
-            )}
+            ) : (() => {
+              const docName = String(
+                message.metadata?.filename ||
+                (message.content && !isMediaPlaceholder(message.content, true) ? message.content : "Document attachment")
+              );
+              const ext = docName.split(".").pop()?.toUpperCase() || "DOC";
+              const isPdf = ext === "PDF";
+              const isExcel = ext === "XLS" || ext === "XLSX" || ext === "CSV";
+              const isWord = ext === "DOC" || ext === "DOCX";
+              const isPpt = ext === "PPT" || ext === "PPTX";
+
+              const badgeColor = isPdf
+                ? "bg-rose-100 text-rose-700"
+                : isExcel
+                ? "bg-emerald-100 text-emerald-800"
+                : isWord
+                ? "bg-blue-100 text-blue-800"
+                : isPpt
+                ? "bg-amber-100 text-amber-800"
+                : "bg-slate-100 text-slate-700";
+
+              return (
+                <a
+                  href={message.mediaUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  download
+                  className="flex items-center gap-3 p-2.5 bg-white/70 hover:bg-white text-xs font-medium rounded-lg transition-colors border border-slate-200/60"
+                >
+                  <div className={`w-9 h-9 rounded-lg ${badgeColor} flex items-center justify-center font-bold text-[11px] shrink-0 uppercase tracking-wider`}>
+                    {ext.slice(0, 4)}
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <p className="font-semibold text-slate-900 truncate" title={docName}>
+                      {docName}
+                    </p>
+                    <span className="text-[10px] text-emerald-700 font-medium underline">
+                      Download / View
+                    </span>
+                  </div>
+                </a>
+              );
+            })()}
           </div>
         )}
 
@@ -777,7 +871,9 @@ export const MessageBubble: React.FC<MessageBubbleProps> = ({
         {/* Message Meta (Timestamp & Delivery Status Ticks) */}
         <div
           className={`flex items-center justify-end gap-1 mt-0.5 text-[11px] ${
-            isFailed
+            isSticker
+              ? "bg-black/50 backdrop-blur-xs text-white/90 rounded-full px-2 py-0.5 text-[10px] w-fit ml-auto mt-1 shadow-2xs"
+              : isFailed
               ? "text-rose-600"
               : isOutbound
               ? "text-slate-500 font-medium"
@@ -844,21 +940,28 @@ export const MessageBubble: React.FC<MessageBubbleProps> = ({
                 </svg>
               )}
 
-              {isRead && (
-                /* Double Checkmark (Blue) */
-                <svg
-                  className="w-4 h-4 text-[#0284c7]"
-                  fill="none"
-                  stroke="currentColor"
-                  viewBox="0 0 24 24"
-                >
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    strokeWidth={2.3}
-                    d="M5 13l4 4L19 7M9 13l4 4L23 7"
-                  />
-                </svg>
+              {(isRead || isPlayed) && (
+                /* Double Checkmark (Blue) with voice note indicator */
+                <span className="inline-flex items-center gap-0.5" title={isPlayed ? "Voice note played by recipient" : "Read by recipient"}>
+                  <svg
+                    className="w-4 h-4 text-[#0284c7]"
+                    fill="none"
+                    stroke="currentColor"
+                    viewBox="0 0 24 24"
+                  >
+                    <path
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      strokeWidth={2.3}
+                      d="M5 13l4 4L19 7M9 13l4 4L23 7"
+                    />
+                  </svg>
+                  {isPlayed && (
+                    <span className="text-[10px] text-[#0284c7] font-bold">
+                      🎙️
+                    </span>
+                  )}
+                </span>
               )}
 
               {isFailed && (

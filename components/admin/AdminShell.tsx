@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { logoutUser } from "@/lib/auth-actions";
 import { useAdminStore } from "@/lib/store/useAdminStore";
+import { cleanupSessionData } from "@/lib/store";
 import { useAdmin } from "./AdminContext";
 import { formatMessagingTier } from "@/lib/meta/constants";
 
@@ -254,6 +255,7 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
   }, [isMobileSidebarOpen]);
 
   const handleLogout = () => {
+    cleanupSessionData();
     startLogoutTransition(async () => {
       clearUser();
       await logoutUser();

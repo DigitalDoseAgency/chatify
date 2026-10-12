@@ -4,6 +4,7 @@ import React, { useState, useTransition } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { logoutUser } from "@/lib/auth-actions";
+import { cleanupSessionData } from "@/lib/store";
 import { type Agent } from "@/lib/db/schema/agents";
 
 export interface AgentHeaderProps {
@@ -29,6 +30,7 @@ export default function AgentHeader({ agent, tenant }: AgentHeaderProps) {
     : [];
 
   const handleLogout = () => {
+    cleanupSessionData();
     startLogoutTransition(async () => {
       await logoutUser();
     });

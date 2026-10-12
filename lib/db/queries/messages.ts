@@ -112,7 +112,8 @@ const STATUS_RANKS: Record<string, number> = {
   sent: 1,
   delivered: 2,
   read: 3,
-  deleted: 4,
+  played: 4,
+  deleted: 5,
 };
 
 /**
@@ -249,3 +250,29 @@ export async function getLastInboundMessage(
 
   return msg;
 }
+
+/**
+ * Cascade 'read' status to all inbound messages in a conversation
+ */
+export async function markInboundMessagesAsRead(
+  conversationId: number
+): Promise<number> {
+  const updated = await db
+    .update(messages)
+    .set({ status: "read", updatedAt: new Date() })
+    .where(
+      and(
+        eq(messages.conversationId, conversationId),
+        eq(messages.direction, "inbound"),
+        or(
+          eq(messages.status, "delivered"),
+          eq(messages.status, "sent"),
+          eq(messages.status, "pending")
+        )
+      )
+    )
+    .returning({ id: messages.id });
+
+  return updated.length;
+}
+

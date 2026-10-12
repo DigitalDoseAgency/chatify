@@ -30,6 +30,7 @@ export interface RouteInboundMessageParams {
     video_url?: string | null;
     ctwa_clid?: string | null;
   } | null;
+  metaMessageId?: string;
 }
 
 export type RoutingOutcome =
@@ -59,7 +60,32 @@ export async function routeInboundCustomerMessage(
     contentText,
     interactiveReply,
     referral,
+    metaMessageId,
   } = params;
+
+  // Non-blocking auto-read acknowledgment when flow router processes an inbound customer message
+  if (metaMessageId) {
+    (async () => {
+      try {
+        const { getBusinessCredentialsByUserId } = await import(
+          "@/lib/db/queries/business-credentials"
+        );
+        const { markWhatsAppMessageAsRead } = await import(
+          "@/lib/meta/whatsapp-messaging"
+        );
+        const credential = await getBusinessCredentialsByUserId(userId);
+        if (credential?.phoneNumberId && credential?.accessToken) {
+          await markWhatsAppMessageAsRead({
+            phoneNumberId: credential.phoneNumberId,
+            accessToken: credential.accessToken,
+            messageId: metaMessageId,
+          });
+        }
+      } catch (err) {
+        console.warn("[Flow Router]: Auto-read acknowledgment warning:", err);
+      }
+    })();
+  }
 
   const cleanPhone = cleanPhoneNumber(customerPhoneNumber);
   const startTime = Date.now();

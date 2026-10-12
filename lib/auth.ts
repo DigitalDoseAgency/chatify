@@ -1,6 +1,6 @@
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
-import { verifySessionToken, clearSessionCookie } from "./session";
+import { verifySessionToken, inspectSessionToken, clearSessionCookie } from "./session";
 import { getUserById } from "./db/queries/users";
 
 export interface SessionUser {
@@ -14,6 +14,7 @@ export interface SessionUser {
 /**
  * Retrieve and verify the current session user from the signed HTTP cookie.
  * Cryptographically verifies the HMAC-SHA256 signature to guarantee integrity.
+ * If the session is expired (30 minutes of inactivity), cleans up the session cookie.
  */
 export async function getCurrentUser(): Promise<SessionUser | null> {
   const cookieStore = await cookies();
@@ -21,10 +22,19 @@ export async function getCurrentUser(): Promise<SessionUser | null> {
   if (!sessionCookie?.value) return null;
 
   // Cryptographically verify session signature and expiration
-  const verifiedUser = verifySessionToken(sessionCookie.value);
-  if (!verifiedUser) {
+  const inspection = inspectSessionToken(sessionCookie.value);
+  if (inspection.status !== "valid" || !inspection.user) {
+    if (inspection.status === "expired") {
+      try {
+        await clearSessionCookie();
+      } catch (err) {
+        console.warn("[getCurrentUser] Failed to clear expired session cookie:", err);
+      }
+    }
     return null;
   }
+
+  const verifiedUser = inspection.user;
 
   // If user is an agent and tenantUserId is missing from token payload, resolve from database
   if (verifiedUser.role === "agent" && !verifiedUser.tenantUserId) {
@@ -45,14 +55,24 @@ export async function getCurrentUser(): Promise<SessionUser | null> {
 /**
  * Guard for authenticated routes.
  * 1. Cryptographically verifies session token.
- * 2. Verifies account actively exists in PostgreSQL with 'active' status.
+ * 2. If session expired after 30 minutes of inactivity, cleans up and redirects to /login?expired=true.
+ * 3. Verifies account actively exists in PostgreSQL with 'active' status.
  *    - For business/admin users: checks users table.
  *    - For agents: checks agents table.
- * 3. Immediately terminates session and redirects to /login if deactivated or deleted.
+ * 4. Immediately terminates session and redirects to /login if deactivated or deleted.
  */
 export async function requireAuth(): Promise<SessionUser> {
+  const cookieStore = await cookies();
+  const sessionCookie = cookieStore.get("portal_session");
+  const hadCookie = Boolean(sessionCookie?.value);
+  const isExpired = hadCookie && inspectSessionToken(sessionCookie!.value).status === "expired";
+
   const user = await getCurrentUser();
   if (!user) {
+    if (isExpired) {
+      await clearSessionCookie();
+      redirect("/login?expired=true");
+    }
     redirect("/login");
   }
 

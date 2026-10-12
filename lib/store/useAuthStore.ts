@@ -49,7 +49,7 @@ export const useAuthStore = create<AuthState>()(
       name: "whatsapp_portal_auth_state",
       storage: createJSONStorage(() =>
         typeof window !== "undefined"
-          ? localStorage
+          ? sessionStorage
           : {
               getItem: () => null,
               setItem: () => {},
@@ -60,6 +60,30 @@ export const useAuthStore = create<AuthState>()(
   )
 );
 
+/**
+ * Clean up all client-side auth data, session storage, and cached states.
+ * Called when browser session expires or user logs out.
+ */
+export function cleanupSessionData(): void {
+  try {
+    useAuthStore.getState().clearUser();
+  } catch {}
+
+  if (typeof window !== "undefined") {
+    try {
+      sessionStorage.clear();
+      localStorage.removeItem("whatsapp_portal_auth_state");
+      localStorage.removeItem("whatsapp_portal_last_activity");
+      localStorage.removeItem("whatsapp_portal_session_event");
+
+      // Expire client-accessible session cookie
+      document.cookie =
+        "session_active=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT; max-age=0; SameSite=Lax";
+    } catch {}
+  }
+}
+
 // Backward-compatible export & alias
 export const useAdminStore = useAuthStore;
 export type AdminState = AuthState;
+

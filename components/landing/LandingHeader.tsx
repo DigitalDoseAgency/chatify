@@ -4,6 +4,7 @@ import React, { useState, useEffect } from "react";
 import Link from "next/link";
 import { type SessionUser } from "@/lib/auth";
 import { logoutUser } from "@/lib/auth-actions";
+import { cleanupSessionData } from "@/lib/store";
 
 export interface LandingHeaderProps {
   user?: SessionUser | null;
@@ -29,6 +30,7 @@ export default function LandingHeader({
   const handleLogout = async () => {
     try {
       setIsLoggingOut(true);
+      cleanupSessionData();
       await logoutUser();
     } catch {
       setIsLoggingOut(false);

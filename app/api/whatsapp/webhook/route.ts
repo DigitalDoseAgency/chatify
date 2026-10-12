@@ -603,14 +603,18 @@ export async function POST(req: NextRequest) {
                 contentText = msg.image?.caption || "Photo";
                 mediaMimeType = msg.image?.mime_type || "image/jpeg";
                 rawMediaId = msg.image?.id;
+                if (msg.image?.caption) customPayloadMetadata.caption = msg.image.caption;
               } else if (msgType === "video") {
                 contentText = msg.video?.caption || "Video";
                 mediaMimeType = msg.video?.mime_type || "video/mp4";
                 rawMediaId = msg.video?.id;
+                if (msg.video?.caption) customPayloadMetadata.caption = msg.video.caption;
               } else if (msgType === "document") {
                 contentText = msg.document?.caption || msg.document?.filename || "Document";
                 mediaMimeType = msg.document?.mime_type || "application/pdf";
                 rawMediaId = msg.document?.id;
+                if (msg.document?.filename) customPayloadMetadata.filename = msg.document.filename;
+                if (msg.document?.caption) customPayloadMetadata.caption = msg.document.caption;
               } else if (msgType === "sticker") {
                 contentText = "Sticker";
                 mediaMimeType = msg.sticker?.mime_type || "image/webp";
@@ -1170,6 +1174,7 @@ export async function POST(req: NextRequest) {
                       contentText,
                       interactiveReply: interactiveReplyMetadata,
                       referral: msg.referral || null,
+                      metaMessageId,
                     });
                     WebhookLogger.logRoutingWorker("SUCCESS", metaMessageId, {
                       conversationId: conversation.id,

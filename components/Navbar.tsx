@@ -4,6 +4,7 @@ import React from "react";
 import Link from "next/link";
 import { type SessionUser } from "@/lib/auth";
 import { logoutUser } from "@/lib/auth-actions";
+import { cleanupSessionData } from "@/lib/store";
 
 export interface NavbarProps {
   /**
@@ -135,7 +136,7 @@ export default function Navbar({
                   </button>
                 )}
 
-                <form action={logoutUser}>
+                <form action={logoutUser} onSubmit={() => cleanupSessionData()}>
                   <button
                     type="submit"
                     className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 bg-white text-xs font-medium text-slate-600 hover:text-red-600 hover:border-red-200 hover:bg-red-50 transition-all shadow-xs cursor-pointer"
@@ -346,7 +347,7 @@ export default function Navbar({
         )}
 
         {/* Top Navbar Logout Button */}
-        <form action={logoutUser} className="inline-flex">
+        <form action={logoutUser} onSubmit={() => cleanupSessionData()} className="inline-flex">
           <button
             type="submit"
             className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200/90 bg-white text-xs font-semibold text-slate-600 hover:text-red-600 hover:border-red-200 hover:bg-red-50 transition-all shadow-2xs cursor-pointer group"

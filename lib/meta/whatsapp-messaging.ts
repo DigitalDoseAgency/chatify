@@ -474,6 +474,12 @@ export interface MarkMessageReadParams {
   messageId: string;
 }
 
+export interface MarkMessageReadResult {
+  success: boolean;
+  errorCode?: number;
+  errorMessage?: string;
+}
+
 export interface SendTypingIndicatorParams {
   phoneNumberId: string;
   accessToken: string;
@@ -487,6 +493,73 @@ export interface UploadMediaParams {
   fileBuffer: Buffer;
   mimeType: string;
   filename: string;
+  mediaType?: "image" | "video" | "audio" | "document" | "sticker";
+}
+
+/**
+ * Meta Cloud API v26.0 File Size Limits
+ */
+export const META_MEDIA_LIMITS = {
+  IMAGE_MAX_BYTES: 5 * 1024 * 1024,      // 5 MB
+  AUDIO_MAX_BYTES: 16 * 1024 * 1024,     // 16 MB
+  VIDEO_MAX_BYTES: 16 * 1024 * 1024,     // 16 MB
+  DOCUMENT_MAX_BYTES: 100 * 1024 * 1024, // 100 MB
+  STICKER_MAX_BYTES: 500 * 1024,         // 500 KB (max for animated, static is 100 KB)
+};
+
+/**
+ * Validate media file buffer against Meta Cloud API limits
+ */
+export function validateMediaConstraints(
+  fileBuffer: Buffer | Uint8Array,
+  mimeType: string,
+  mediaType?: string
+): { valid: boolean; error?: string } {
+  const size = fileBuffer.byteLength || (fileBuffer as Buffer).length;
+  const cleanMime = mimeType.split(";")[0].trim().toLowerCase();
+
+  const isImage = mediaType === "image" || cleanMime.startsWith("image/") && cleanMime !== "image/webp";
+  const isAudio = mediaType === "audio" || cleanMime.startsWith("audio/");
+  const isVideo = mediaType === "video" || cleanMime.startsWith("video/");
+  const isSticker = mediaType === "sticker" || cleanMime === "image/webp";
+  const isDoc = mediaType === "document" || (!isImage && !isAudio && !isVideo && !isSticker);
+
+  if (isImage && size > META_MEDIA_LIMITS.IMAGE_MAX_BYTES) {
+    return {
+      valid: false,
+      error: `Image file exceeds Meta limit of 5 MB (${(size / (1024 * 1024)).toFixed(1)} MB provided).`,
+    };
+  }
+
+  if (isVideo && size > META_MEDIA_LIMITS.VIDEO_MAX_BYTES) {
+    return {
+      valid: false,
+      error: `Video file exceeds Meta limit of 16 MB (${(size / (1024 * 1024)).toFixed(1)} MB provided).`,
+    };
+  }
+
+  if (isAudio && size > META_MEDIA_LIMITS.AUDIO_MAX_BYTES) {
+    return {
+      valid: false,
+      error: `Audio file exceeds Meta limit of 16 MB (${(size / (1024 * 1024)).toFixed(1)} MB provided).`,
+    };
+  }
+
+  if (isSticker && size > META_MEDIA_LIMITS.STICKER_MAX_BYTES) {
+    return {
+      valid: false,
+      error: `Sticker file exceeds Meta limit of 500 KB (${Math.round(size / 1024)} KB provided).`,
+    };
+  }
+
+  if (isDoc && size > META_MEDIA_LIMITS.DOCUMENT_MAX_BYTES) {
+    return {
+      valid: false,
+      error: `Document file exceeds Meta limit of 100 MB (${(size / (1024 * 1024)).toFixed(1)} MB provided).`,
+    };
+  }
+
+  return { valid: true };
 }
 
 /**
@@ -494,19 +567,23 @@ export interface UploadMediaParams {
  */
 export async function uploadMediaToMeta(
   params: UploadMediaParams,
-): Promise<{ success: boolean; mediaId?: string; error?: string }> {
-  const { phoneNumberId, accessToken, fileBuffer, mimeType, filename } = params;
+): Promise<{ success: boolean; mediaId?: string; error?: string; errorCode?: number }> {
+  const { phoneNumberId, accessToken, fileBuffer, mimeType, filename, mediaType } = params;
 
   if (!phoneNumberId || !accessToken) {
     return { success: false, error: "Missing phoneNumberId or accessToken" };
   }
 
+  // Pre-flight validation against Meta constraints
+  const validation = validateMediaConstraints(fileBuffer, mimeType, mediaType);
+  if (!validation.valid) {
+    return { success: false, error: validation.error };
+  }
+
   const url = `https://graph.facebook.com/${META_API_VERSION}/${phoneNumberId}/media`;
 
-  // Normalize mime type for Meta media upload
-  const normalizedMimeType = mimeType.startsWith("audio/ogg")
-    ? "audio/ogg"
-    : mimeType;
+  // Normalize mime type for Meta media upload (strictly strip parameters like ; codecs=opus)
+  const normalizedMimeType = mimeType.split(";")[0].trim().toLowerCase();
 
   const formData = new FormData();
   formData.append(
@@ -529,12 +606,17 @@ export async function uploadMediaToMeta(
     const data = await res.json();
     if (!res.ok || data.error) {
       const err = data.error || {};
-      const msg = err.message || `Meta media upload failed (${res.status})`;
+      const code = err.code || res.status;
+      const details = err.error_data?.details;
+      const msg = details
+        ? `${err.message || "Meta media upload failed"}: ${details}`
+        : err.message || `Meta media upload failed (${res.status})`;
+
       console.error(
-        `[Meta Media Upload Error ${err.code || res.status}]:`,
+        `[Meta Media Upload Error ${code}]:`,
         msg,
       );
-      return { success: false, error: msg };
+      return { success: false, error: msg, errorCode: code };
     }
 
     return {
@@ -583,9 +665,12 @@ export async function downloadMetaMedia(
       return null;
     }
 
-    // Step 2: Stream binary content from Meta CDN using Bearer auth
+    // Step 2: Stream binary content from Meta CDN using Bearer auth and explicit User-Agent
     const fileRes = await fetch(cdnUrl, {
-      headers: { Authorization: `Bearer ${accessToken}` },
+      headers: {
+        Authorization: `Bearer ${accessToken}`,
+        "User-Agent": "whatsapp-portal/1.0 (DigitalDose)",
+      },
     });
 
     if (!fileRes.ok) {
@@ -675,7 +760,7 @@ export async function sendWhatsAppMediaMessage(
     caption &&
     (type === "image" || type === "video" || type === "document")
   ) {
-    mediaPayload.caption = caption.trim();
+    mediaPayload.caption = caption.trim().slice(0, 1024);
   }
   if (filename && type === "document") {
     mediaPayload.filename = filename.trim();
@@ -835,15 +920,20 @@ export async function sendWhatsAppInteractiveMessage(
 }
 
 /**
- * Send a Mark-as-Read receipt to Meta WhatsApp Cloud API
+ * Send a Mark-as-Read receipt to Meta WhatsApp Cloud API (Graph API v26.0).
+ * Acknowledges the incoming message and automatically marks all preceding messages as read.
+ * Idempotent: safe to invoke repeatedly.
  */
 export async function markWhatsAppMessageAsRead(
   params: MarkMessageReadParams,
-): Promise<boolean> {
+): Promise<MarkMessageReadResult> {
   const { phoneNumberId, accessToken, messageId } = params;
 
   if (!phoneNumberId || !accessToken || !messageId) {
-    return false;
+    return {
+      success: false,
+      errorMessage: "Missing required parameters (phoneNumberId, accessToken, or messageId).",
+    };
   }
 
   const url = `https://graph.facebook.com/${META_API_VERSION}/${phoneNumberId}/messages`;
@@ -864,10 +954,23 @@ export async function markWhatsAppMessageAsRead(
     });
 
     const data = await response.json();
-    return response.ok && Boolean(data.success);
-  } catch (err) {
+    if (response.ok && data.success) {
+      return { success: true };
+    }
+
+    const err = data.error || {};
+    return {
+      success: false,
+      errorCode: typeof err.code === "number" ? err.code : undefined,
+      errorMessage: err.message || "Failed to mark message as read on Meta Cloud API.",
+    };
+  } catch (err: unknown) {
+    const message = err instanceof Error ? err.message : String(err);
     console.warn("[markWhatsAppMessageAsRead Warning]:", err);
-    return false;
+    return {
+      success: false,
+      errorMessage: message,
+    };
   }
 }
 
