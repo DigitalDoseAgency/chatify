@@ -3,6 +3,7 @@ import { parseOAuthState, getAppUrl } from "@/lib/meta/oauth";
 import {
   exchangeCodeForAccessToken,
   getLongLivedAccessToken,
+  ensureLongLivedAccessToken,
 } from "@/lib/meta/client";
 import { updateMetaAdsCredentials } from "@/lib/db/queries/business-credentials";
 
@@ -66,11 +67,11 @@ export async function GET(request: NextRequest) {
     // 3. Exchange authorization code for access token
     const tokenData = await exchangeCodeForAccessToken(code, redirectUri);
 
-    // 4. Upgrade to long-lived access token (~60 days validity)
-    const longLivedTokenData = await getLongLivedAccessToken(
+    // 4. Upgrade to verified long-lived access token (~60 days validity, Zero Fallback)
+    const longLivedTokenData = await ensureLongLivedAccessToken(
       tokenData.access_token,
     );
-    const adsAccessToken = longLivedTokenData.access_token;
+    const adsAccessToken = longLivedTokenData.accessToken;
 
     // 5. Save dedicated Meta Ads token to tenant credentials
     await updateMetaAdsCredentials(userId, {

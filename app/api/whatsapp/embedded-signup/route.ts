@@ -3,9 +3,11 @@ import { requireAuth } from "@/lib/auth";
 import {
   exchangeCodeForAccessToken,
   getLongLivedAccessToken,
+  ensureLongLivedAccessToken,
   fetchActualWhatsAppAccountData,
   subscribeWabaToApp,
   getPhoneNumberDetails,
+  getWabaMessagingLimit,
 } from "@/lib/meta/client";
 import * as credQueries from "@/lib/db/queries/business-credentials";
 
@@ -53,9 +55,9 @@ export async function POST(request: NextRequest) {
       tokenData = await exchangeCodeForAccessToken(cleanCode);
     }
 
-    // 2. Upgrade to 60-day long-lived access token
-    const longLivedData = await getLongLivedAccessToken(tokenData.access_token);
-    const accessToken = longLivedData.access_token;
+    // 2. Upgrade to verified long-lived / permanent access token (Zero Fallback)
+    const longLivedData = await ensureLongLivedAccessToken(tokenData.access_token);
+    const accessToken = longLivedData.accessToken;
 
     // 3. Resolve WABA ID and Phone Number ID
     let finalWabaId = inputWabaId ? String(inputWabaId).trim() : "";
@@ -82,6 +84,18 @@ export async function POST(request: NextRequest) {
         }
       } catch (phoneErr) {
         console.warn("[Embedded Signup]: Failed fetching phone details:", phoneErr);
+      }
+    }
+
+    // 4b. Query WABA messaging limit directly if still not resolved
+    if (!messageLimit && finalWabaId) {
+      try {
+        const wabaLimit = await getWabaMessagingLimit(finalWabaId, accessToken);
+        if (wabaLimit) {
+          messageLimit = wabaLimit;
+        }
+      } catch (limitErr) {
+        console.warn("[Embedded Signup]: Failed fetching WABA messaging limit:", limitErr);
       }
     }
 

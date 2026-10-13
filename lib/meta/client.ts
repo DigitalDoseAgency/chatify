@@ -148,6 +148,7 @@ export async function exchangeCodeForAccessToken(
 
 /**
  * Exchange short-lived token for long-lived Meta Access Token (valid for ~60 days)
+ * Strictly throws an Error on failure without falling back to the short-lived token.
  */
 export async function getLongLivedAccessToken(
   shortLivedToken: string,
@@ -180,18 +181,109 @@ export async function getLongLivedAccessToken(
     },
   });
 
-  const data = await response.json();
+  const data = await response.json().catch(() => null);
 
-  if (!response.ok || data.error) {
-    // Fall back to short-lived token if exchange fails
-    console.warn(
-      "[Meta OAuth Warning] Failed to exchange for long-lived token, falling back to short-lived token:",
-      data.error?.message,
-    );
-    return { access_token: shortLivedToken, token_type: "bearer" };
+  if (!response.ok || !data || data.error) {
+    const message =
+      data?.error?.message ||
+      `HTTP ${response.status} failed to exchange for long-lived token`;
+    throw new Error(`[Meta Long-Lived Token Exchange Error] ${message}`);
   }
 
   return data as MetaTokenResponse;
+}
+
+export interface VerifiedLongLivedTokenResult {
+  accessToken: string;
+  isPermanent: boolean;
+  expiresAt: number; // 0 for permanent, or unix timestamp
+  dataAccessExpiresAt?: number;
+}
+
+/**
+ * Validates that an access token is either permanently valid (System User / Business Integration, expires_at: 0)
+ * or long-lived (valid for > 30 days). If the token is short-lived, exchanges it via fb_exchange_token.
+ * NEVER returns or allows saving a short-lived fallback token. Throws an explicit error if exchange or validation fails.
+ */
+export async function ensureLongLivedAccessToken(
+  token: string,
+): Promise<VerifiedLongLivedTokenResult> {
+  if (!token || !token.trim()) {
+    throw new Error("[Token Validation Error] Access token cannot be empty.");
+  }
+  const cleanToken = token.trim();
+
+  // 1. Inspect the token to check validity and expiration
+  const debug = await debugAccessToken(cleanToken);
+  if (!debug?.data) {
+    throw new Error(
+      "[Token Validation Error] Failed to introspect token via Meta debug_token.",
+    );
+  }
+
+  if (debug.data.is_valid === false) {
+    throw new Error(
+      "[Token Validation Error] Access token is invalid or has been revoked by Meta.",
+    );
+  }
+
+  const nowSec = Math.floor(Date.now() / 1000);
+  const expiresAt = debug.data.expires_at ?? 0;
+
+  // Case A: Permanent token (expires_at === 0, e.g. System User or Business Integration)
+  if (expiresAt === 0) {
+    return {
+      accessToken: cleanToken,
+      isPermanent: true,
+      expiresAt: 0,
+      dataAccessExpiresAt: debug.data.data_access_expires_at,
+    };
+  }
+
+  // Case B: Already long-lived (more than 30 days remaining)
+  const remainingSec = expiresAt - nowSec;
+  const thirtyDaysSec = 30 * 24 * 60 * 60;
+  if (remainingSec > thirtyDaysSec) {
+    return {
+      accessToken: cleanToken,
+      isPermanent: false,
+      expiresAt,
+      dataAccessExpiresAt: debug.data.data_access_expires_at,
+    };
+  }
+
+  // Case C: Short-lived token (expires within 30 days, typically 1-2 hours)
+  // Must exchange for a 60-day long-lived token via fb_exchange_token
+  const exchanged = await getLongLivedAccessToken(cleanToken);
+  if (!exchanged?.access_token) {
+    throw new Error(
+      "[Token Validation Error] Token exchange did not return an access token.",
+    );
+  }
+
+  // Introspect the newly exchanged token to guarantee it is genuinely long-lived
+  const newDebug = await debugAccessToken(exchanged.access_token);
+  if (!newDebug?.data || newDebug.data.is_valid === false) {
+    throw new Error(
+      "[Token Validation Error] Exchanged long-lived token is invalid.",
+    );
+  }
+
+  const newExpiresAt = newDebug.data.expires_at ?? 0;
+  const newRemainingSec = newExpiresAt - nowSec;
+
+  if (newExpiresAt !== 0 && newRemainingSec < thirtyDaysSec) {
+    throw new Error(
+      `[Token Validation Error] Token exchange returned a token with insufficient lifespan (${Math.round(newRemainingSec / 3600)}h). Short-lived tokens cannot be stored in the database.`,
+    );
+  }
+
+  return {
+    accessToken: exchanged.access_token,
+    isPermanent: newExpiresAt === 0,
+    expiresAt: newExpiresAt,
+    dataAccessExpiresAt: newDebug.data.data_access_expires_at,
+  };
 }
 
 /**

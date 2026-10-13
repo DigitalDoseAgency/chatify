@@ -3,6 +3,7 @@ import { parseOAuthState, getAppUrl } from "@/lib/meta/oauth";
 import {
   exchangeCodeForAccessToken,
   getLongLivedAccessToken,
+  ensureLongLivedAccessToken,
   fetchActualWhatsAppAccountData,
   subscribeWabaToApp,
 } from "@/lib/meta/client";
@@ -71,11 +72,11 @@ export async function GET(request: NextRequest) {
     // 3. Exchange authorization code for access token
     const tokenData = await exchangeCodeForAccessToken(code);
 
-    // 4. Upgrade to long-lived access token (~60 days validity)
-    const longLivedTokenData = await getLongLivedAccessToken(
+    // 4. Upgrade to verified long-lived / permanent access token (~60 days or permanent, Zero Fallback)
+    const longLivedTokenData = await ensureLongLivedAccessToken(
       tokenData.access_token
     );
-    const accessToken = longLivedTokenData.access_token;
+    const accessToken = longLivedTokenData.accessToken;
 
     // 5. Fetch actual WABA ID, Phone Number ID, and Message Limit from Meta Graph API
     const actualData = await fetchActualWhatsAppAccountData(accessToken);
