@@ -15,6 +15,7 @@ import {
   DocumentDuplicateIcon,
   ArrowPathIcon,
   UserCircleIcon,
+  TrashIcon,
 } from "./icons";
 
 interface ChatHeaderProps {
@@ -25,6 +26,7 @@ interface ChatHeaderProps {
   loadingMessages?: boolean;
   onOpenProfile?: () => void;
   isProfileOpen?: boolean;
+  onDeleteChat?: () => void;
 }
 
 export const ChatHeader: React.FC<ChatHeaderProps> = ({
@@ -35,6 +37,7 @@ export const ChatHeader: React.FC<ChatHeaderProps> = ({
   loadingMessages = false,
   onOpenProfile,
   isProfileOpen = false,
+  onDeleteChat,
 }) => {
   const [copied, setCopied] = useState(false);
 
@@ -214,6 +217,19 @@ export const ChatHeader: React.FC<ChatHeaderProps> = ({
             <ArrowPathIcon
               className={`w-4 h-4 ${loadingMessages ? "animate-spin text-emerald-600" : ""}`}
             />
+          </button>
+        )}
+
+        {/* Delete Chat Button */}
+        {onDeleteChat && (
+          <button
+            type="button"
+            onClick={onDeleteChat}
+            title="Delete chat from database"
+            aria-label="Delete chat"
+            className="p-1.5 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors cursor-pointer group"
+          >
+            <TrashIcon className="w-4 h-4 group-hover:scale-105 transition-transform" />
           </button>
         )}
 

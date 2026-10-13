@@ -3,6 +3,7 @@ import { db } from "../index";
 import { normalizePhoneForMatching } from "@/lib/meta/constants";
 import {
   conversations,
+  messages,
   contacts,
   type Conversation,
   type NewConversation,
@@ -380,4 +381,24 @@ export async function updateConversationReferral(
     .returning();
 
   return updated;
+}
+
+/**
+ * Permanently delete a conversation and all its associated messages from the database
+ */
+export async function deleteConversation(
+  id: number,
+  userId: string
+): Promise<boolean> {
+  // Explicitly delete messages belonging to this conversation
+  await db
+    .delete(messages)
+    .where(eq(messages.conversationId, id));
+
+  const [deleted] = await db
+    .delete(conversations)
+    .where(and(eq(conversations.id, id), eq(conversations.userId, userId)))
+    .returning({ id: conversations.id });
+
+  return Boolean(deleted);
 }

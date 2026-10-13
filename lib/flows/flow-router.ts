@@ -63,30 +63,6 @@ export async function routeInboundCustomerMessage(
     metaMessageId,
   } = params;
 
-  // Non-blocking auto-read acknowledgment when flow router processes an inbound customer message
-  if (metaMessageId) {
-    (async () => {
-      try {
-        const { getBusinessCredentialsByUserId } = await import(
-          "@/lib/db/queries/business-credentials"
-        );
-        const { markWhatsAppMessageAsRead } = await import(
-          "@/lib/meta/whatsapp-messaging"
-        );
-        const credential = await getBusinessCredentialsByUserId(userId);
-        if (credential?.phoneNumberId && credential?.accessToken) {
-          await markWhatsAppMessageAsRead({
-            phoneNumberId: credential.phoneNumberId,
-            accessToken: credential.accessToken,
-            messageId: metaMessageId,
-          });
-        }
-      } catch (err) {
-        console.warn("[Flow Router]: Auto-read acknowledgment warning:", err);
-      }
-    })();
-  }
-
   const cleanPhone = cleanPhoneNumber(customerPhoneNumber);
   const startTime = Date.now();
   const preview = contentText ? contentText.substring(0, 50).replace(/\n/g, " ") : "[media/interactive]";

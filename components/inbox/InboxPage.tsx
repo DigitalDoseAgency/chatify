@@ -14,6 +14,7 @@ import { ChatWindow } from "./ChatWindow";
 import { EmptyChat } from "./EmptyChat";
 import { UserProfileDrawer } from "./UserProfileDrawer";
 import { TemplateSelectorModal } from "./TemplateSelectorModal";
+import { DeleteChatModal } from "./DeleteChatModal";
 
 import { useSocket } from "@/hooks/useSocket";
 
@@ -68,6 +69,9 @@ export const InboxPage: React.FC<InboxPageProps> = ({
   const [showProfile, setShowProfile] = useState(false);
   const [profileTemplateModalOpen, setProfileTemplateModalOpen] =
     useState(false);
+  const [deleteModalOpen, setDeleteModalOpen] = useState(false);
+  const [isDeletingChat, setIsDeletingChat] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
   const [activeTypingAgent, setActiveTypingAgent] = useState<{
     agentName: string;
     timeoutId?: NodeJS.Timeout;
@@ -552,6 +556,21 @@ export const InboxPage: React.FC<InboxPageProps> = ({
         });
       }
     },
+    onConversationDeleted: ({ conversationId }) => {
+      if (
+        selectedIdRef.current !== null &&
+        String(selectedIdRef.current) === String(conversationId)
+      ) {
+        setSelectedId(null);
+        setMessages([]);
+        setServiceWindow(undefined);
+        setMobileShowChat(false);
+        setShowProfile(false);
+      }
+      setConversations((prev) =>
+        prev.filter((c) => String(c.id) !== String(conversationId))
+      );
+    },
   });
 
 
@@ -882,6 +901,36 @@ export const InboxPage: React.FC<InboxPageProps> = ({
     await handleSendMessage(failedMsg.content);
   };
 
+  const handleConfirmDeleteChat = async () => {
+    if (!selectedId) return;
+    setIsDeletingChat(true);
+    setDeleteError(null);
+    try {
+      const res = await fetch(`/api/conversations/${selectedId}`, {
+        method: "DELETE",
+      });
+      const json = await res.json();
+      if (!res.ok || !json.success) {
+        throw new Error(json.error || "Failed to delete chat.");
+      }
+      const deletedId = selectedId;
+      setDeleteModalOpen(false);
+      setSelectedId(null);
+      setMessages([]);
+      setServiceWindow(undefined);
+      setMobileShowChat(false);
+      setShowProfile(false);
+      setConversations((prev) => prev.filter((c) => c.id !== deletedId));
+    } catch (err) {
+      console.error("[Inbox]: Error deleting chat:", err);
+      setDeleteError(
+        err instanceof Error ? err.message : "Failed to delete chat."
+      );
+    } finally {
+      setIsDeletingChat(false);
+    }
+  };
+
   const activeConversation = conversations.find((c) => c.id === selectedId);
 
   return (
@@ -962,6 +1011,10 @@ export const InboxPage: React.FC<InboxPageProps> = ({
               onOpenProfile={() => setShowProfile((prev) => !prev)}
               isProfileOpen={showProfile}
               activeTypingAgent={activeTypingAgent?.agentName}
+              onDeleteChat={() => {
+                setDeleteError(null);
+                setDeleteModalOpen(true);
+              }}
             />
 
           ) : (
@@ -1014,6 +1067,21 @@ export const InboxPage: React.FC<InboxPageProps> = ({
           onClose={() => setProfileTemplateModalOpen(false)}
           onSendTemplate={handleSendTemplate}
           conversation={activeConversation}
+        />
+      )}
+
+      {/* Delete Chat Confirmation Modal */}
+      {activeConversation && deleteModalOpen && (
+        <DeleteChatModal
+          isOpen={deleteModalOpen}
+          conversation={activeConversation}
+          onClose={() => {
+            if (!isDeletingChat) setDeleteModalOpen(false);
+          }}
+          onConfirmDelete={handleConfirmDeleteChat}
+          isDeleting={isDeletingChat}
+          error={deleteError}
+          messageCount={messages.length}
         />
       )}
     </div>

@@ -10,6 +10,7 @@ export type RealtimeEventType =
   | "message:reaction"
   | "conversation:updated"
   | "conversation:read"
+  | "conversation:deleted"
   | "conversation:referral"
   | "account:status"
   | "contact:created"
@@ -233,6 +234,11 @@ export function initRedisSubscriber(io: SocketIOServer): void {
 
           case "conversation:read": {
             activeIo.to(`user:${userId}`).emit("conversation:read", data);
+            break;
+          }
+
+          case "conversation:deleted": {
+            activeIo.to(`user:${userId}`).emit("conversation:deleted", data);
             break;
           }
 

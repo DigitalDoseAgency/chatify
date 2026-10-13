@@ -40,6 +40,7 @@ interface ChatWindowProps {
   onOpenProfile?: () => void;
   isProfileOpen?: boolean;
   activeTypingAgent?: string | null;
+  onDeleteChat?: () => void;
 }
 
 export const ChatWindow: React.FC<ChatWindowProps> = ({
@@ -59,6 +60,7 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
   onOpenProfile,
   isProfileOpen = false,
   activeTypingAgent,
+  onDeleteChat,
 }) => {
   const [templateModalOpen, setTemplateModalOpen] = useState(false);
   const [flowModalOpen, setFlowModalOpen] = useState(false);
@@ -141,6 +143,7 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
         loadingMessages={loadingMessages}
         onOpenProfile={onOpenProfile}
         isProfileOpen={isProfileOpen}
+        onDeleteChat={onDeleteChat}
       />
 
       {/* Message History List */}

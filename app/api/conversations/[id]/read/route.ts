@@ -3,16 +3,11 @@ import { getCurrentUser, getEffectiveUserId } from "@/lib/auth";
 import {
   resetConversationUnread,
   getConversationById,
-  getLastInboundMessage,
-  getBusinessCredentialsByUserId,
   markInboundMessagesAsRead,
 } from "@/lib/db/queries";
-import { markWhatsAppMessageAsRead } from "@/lib/meta/whatsapp-messaging";
 import { emitConversationRead, emitConversationUpdated } from "@/lib/socket/server";
 
 export const dynamic = "force-dynamic";
-
-const THIRTY_DAYS_MS = 30 * 24 * 60 * 60 * 1000;
 
 export async function POST(
   _req: NextRequest,
@@ -49,38 +44,6 @@ export async function POST(
     markInboundMessagesAsRead(conversationId).catch((cascadeErr) => {
       console.warn(`[Chat Read]: Cascade inbound messages error for conv #${conversationId}:`, cascadeErr);
     });
-
-    // 2. Dispatch WhatsApp mark-as-read receipt to Meta Cloud API (if within 30 days)
-    const lastInbound = await getLastInboundMessage(conversationId);
-    if (lastInbound && lastInbound.metaMessageId) {
-      const createdAtTime = lastInbound.createdAt ? new Date(lastInbound.createdAt).getTime() : 0;
-      const isWithin30Days = createdAtTime > 0 && Date.now() - createdAtTime <= THIRTY_DAYS_MS;
-
-      if (isWithin30Days) {
-        const credential = await getBusinessCredentialsByUserId(tenantUserId);
-        if (credential?.phoneNumberId && credential?.accessToken) {
-          markWhatsAppMessageAsRead({
-            phoneNumberId: credential.phoneNumberId,
-            accessToken: credential.accessToken,
-            messageId: lastInbound.metaMessageId,
-          })
-            .then((res) => {
-              if (!res.success) {
-                console.warn(
-                  `[Meta Read Receipt]: Meta rejected mark-as-read for ${lastInbound.metaMessageId}. Error ${res.errorCode}: ${res.errorMessage}`
-                );
-              }
-            })
-            .catch((err) => {
-              console.warn("[MarkRead Meta Warning]:", err);
-            });
-        }
-      } else {
-        console.info(
-          `[Meta Read Receipt]: Inbound message ${lastInbound.metaMessageId} is older than 30 days. Skipping Meta API call.`
-        );
-      }
-    }
 
     // 2. Broadcast real-time read event
     emitConversationRead(user.id, conversationId);

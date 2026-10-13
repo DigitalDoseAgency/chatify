@@ -844,11 +844,11 @@ export const MessageBubble: React.FC<MessageBubbleProps> = ({
               </div>
               <p className="text-slate-800 text-[11px] leading-relaxed">
                 {message.content
-                  ? message.content.replace(/^⚠️\s*\[Unsupported message:\s*/i, "").replace(/\]$/, "")
+                  ? message.content.replace(/^⚠️\s*\[Unsupported message(?:\s*\([^)]*\))?:\s*/i, "").replace(/\]$/, "")
                   : "The customer sent an item not supported by Meta Cloud API."}
               </p>
               <div className="pt-1.5 border-t border-amber-200/70 text-[10px] text-amber-900/80 leading-normal">
-                💡 <strong>Tip:</strong> Disappearing Messages turned on in the customer&apos;s chat, or Live Location shared. Ask customer to turn off disappearing messages.
+                💡 <strong>Tip:</strong> Automated OTP/Authentication templates sent to a business number, Disappearing Messages, or Polls are not supported inbound by Meta Cloud API.
               </div>
             </div>
           </div>

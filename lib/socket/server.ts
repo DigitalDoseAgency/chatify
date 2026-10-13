@@ -209,6 +209,27 @@ export function emitConversationRead(userId: string, conversationId: number): vo
 }
 
 /**
+ * Broadcast conversation deleted event across processes
+ */
+export function emitConversationDeleted(userId: string, conversationId: number): void {
+  // 1. Publish via Redis Pub/Sub
+  publishRealtimeEvent("conversation:deleted", userId, { conversationId }, conversationId)
+    .then((published) => {
+      if (!published) {
+        const io = getSocketServer();
+        if (!io) return;
+        io.to(`user:${userId}`).emit("conversation:deleted", { conversationId });
+      }
+    })
+    .catch((err) => {
+      console.warn("[emitConversationDeleted PubSub Warning]:", err);
+      const io = getSocketServer();
+      if (!io) return;
+      io.to(`user:${userId}`).emit("conversation:deleted", { conversationId });
+    });
+}
+
+/**
  * Broadcast agent typing presence across processes
  */
 export function emitAgentTyping(

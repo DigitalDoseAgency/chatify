@@ -14,13 +14,26 @@ export interface WebhookLogContext {
   [key: string]: unknown;
 }
 
+/**
+ * Mask sensitive phone numbers for production privacy compliance (e.g. "+1555****567")
+ */
+export function maskPhoneNumber(phone?: string | null): string {
+  if (!phone) return "N/A";
+  const clean = String(phone).trim();
+  if (clean.length <= 4) return clean;
+  const start = clean.slice(0, Math.min(4, Math.floor(clean.length / 2)));
+  const end = clean.slice(-Math.min(3, Math.floor(clean.length / 2)));
+  return `${start}****${end}`;
+}
+
 export class WebhookLogger {
   private static formatTime(): string {
     return new Date().toISOString();
   }
 
   /**
-   * Log incoming raw webhook envelope immediately upon HTTP receipt
+   * Log incoming raw webhook envelope immediately upon HTTP receipt.
+   * In production, sanitizes personal numbers and message bodies to protect OTPs/PII.
    */
   public static logIncomingEnvelope(
     payload: any,
@@ -29,6 +42,7 @@ export class WebhookLogger {
     const time = this.formatTime();
     const objectType = payload?.object || "unknown";
     const entries = Array.isArray(payload?.entry) ? payload.entry : [];
+    const isProd = process.env.NODE_ENV === "production";
 
     let totalMessages = 0;
     let totalStatuses = 0;
@@ -61,9 +75,22 @@ export class WebhookLogger {
       `└─────────────────────────────────────────────────────────────────────────────┘`
     );
 
-    // Full pretty-printed JSON payload for developer diagnostics
+    // Full pretty-printed JSON payload for developer diagnostics (sanitized in production)
     try {
-      console.log(`[Meta Webhook:RawPayload]:\n${JSON.stringify(payload, null, 2)}`);
+      if (isProd) {
+        const sanitized = JSON.parse(JSON.stringify(payload, (key, value) => {
+          if (key === "from" || key === "wa_id" || key === "recipient_id") {
+            return maskPhoneNumber(value);
+          }
+          if (key === "body" && typeof value === "string") {
+            return `[REDACTED_TEXT_LEN_${value.length}]`;
+          }
+          return value;
+        }));
+        console.log(`[Meta Webhook:RawPayload (Production Sanitized)]:\n${JSON.stringify(sanitized, null, 2)}`);
+      } else {
+        console.log(`[Meta Webhook:RawPayload]:\n${JSON.stringify(payload, null, 2)}`);
+      }
     } catch {
       console.log(`[Meta Webhook:RawPayload]: [Circular or unstringifiable payload]`, payload);
     }
@@ -127,15 +154,51 @@ export class WebhookLogger {
     }
   ): void {
     const time = this.formatTime();
+    const isProd = process.env.NODE_ENV === "production";
+    const senderDisplay = isProd ? maskPhoneNumber(details.from) : details.from;
+    const customerDisplay = isProd && details.customer ? maskPhoneNumber(details.customer) : details.customer;
+
     console.log(
       `\n── [Meta Webhook Message Pipeline] Start processing ${details.isEcho ? "outbound echo" : "inbound"} message ──\n` +
       `  Time:         ${time}\n` +
       `  WAMID:        ${wamid}\n` +
-      `  Sender:       ${details.from}${details.profileName ? ` ("${details.profileName}")` : ""}\n` +
-      (details.customer ? `  Customer:     ${details.customer}\n` : "") +
+      `  Sender:       ${senderDisplay}${details.profileName ? ` ("${details.profileName}")` : ""}\n` +
+      (customerDisplay ? `  Customer:     ${customerDisplay}\n` : "") +
       `  Message Type: ${details.type}\n` +
       `  Meta Epoch:   ${details.timestamp || "N/A"}\n` +
       `  Tenant User:  ${details.userId || "N/A"}`
+    );
+  }
+
+  /**
+   * Safe diagnostic inspection for incoming WhatsApp messages (Step 2 compliance)
+   */
+  public static logInboundMessageDiagnostics(params: {
+    field: string;
+    phoneNumberId?: string;
+    messagingProduct?: string;
+    messageId?: string;
+    from?: string;
+    type?: string;
+    hasTextBody: boolean;
+    textLength?: number;
+    errors?: Array<any>;
+  }): void {
+    const isProd = process.env.NODE_ENV === "production";
+    const maskedFrom = isProd ? maskPhoneNumber(params.from) : params.from || "N/A";
+    const time = this.formatTime();
+
+    console.log(
+      `[${time}] [Meta Webhook:Inbound Diagnostics]\n` +
+      `  Field:              ${params.field}\n` +
+      `  Phone Number ID:    ${params.phoneNumberId || "N/A"}\n` +
+      `  Messaging Product:  ${params.messagingProduct || "whatsapp"}\n` +
+      `  Message ID (WAMID): ${params.messageId || "N/A"}\n` +
+      `  From:               ${maskedFrom}\n` +
+      `  Detected Type:      ${params.type || "unknown"}\n` +
+      `  Has Text Body:      ${params.hasTextBody ? "YES" : "NO"}` +
+      (params.hasTextBody && !isProd ? ` (Length: ${params.textLength})` : "") +
+      (params.errors && params.errors.length > 0 ? `\n  Errors:             ${JSON.stringify(params.errors)}` : "")
     );
   }
 

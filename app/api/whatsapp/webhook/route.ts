@@ -470,7 +470,45 @@ export async function POST(req: NextRequest) {
             const cleanDigits = cleanPhoneNumber(senderRawPhone);
             const cleanSenderPhone =
               cleanDigits || (typeof senderRawPhone === "string" ? senderRawPhone.trim() : "");
-            const msgType = msg?.type || "text";
+
+            // Normalize message type robustly: case-insensitive, inferring type if omitted
+            const rawType = typeof msg?.type === "string" ? msg.type.trim().toLowerCase() : "";
+            const msgType =
+              rawType ||
+              (msg?.text ? "text"
+              : msg?.audio ? "audio"
+              : msg?.image ? "image"
+              : msg?.video ? "video"
+              : msg?.document ? "document"
+              : msg?.sticker ? "sticker"
+              : msg?.location ? "location"
+              : msg?.contacts ? "contacts"
+              : msg?.interactive ? "interactive"
+              : msg?.button ? "button"
+              : msg?.order ? "order"
+              : msg?.system ? "system"
+              : msg?.reaction ? "reaction"
+              : Array.isArray(msg?.errors) && msg.errors.length > 0 ? "unsupported"
+              : "text");
+
+            // Safe diagnostic logging for inbound messages (Step 2 compliance)
+            const hasTextBody = Boolean(
+              typeof msg?.text?.body === "string" ||
+              typeof msg?.text?.body === "number" ||
+              typeof msg?.text === "string" ||
+              typeof msg?.body === "string"
+            );
+            WebhookLogger.logInboundMessageDiagnostics({
+              field,
+              phoneNumberId,
+              messagingProduct: value.messaging_product,
+              messageId: metaMessageId,
+              from: cleanSenderPhone,
+              type: msgType,
+              hasTextBody,
+              textLength: typeof msg?.text?.body === "string" ? msg.text.body.length : undefined,
+              errors: Array.isArray(msg?.errors) ? msg.errors : undefined,
+            });
 
             const cleanBusinessPhone = cleanPhoneNumber(displayPhone);
             const isSmbEcho =
@@ -589,7 +627,17 @@ export async function POST(req: NextRequest) {
               // Parse message payload across all official Meta types
               let audioDuration: number | undefined = undefined;
               if (msgType === "text") {
-                contentText = msg.text?.body || "";
+                if (typeof msg.text?.body === "string") {
+                  contentText = msg.text.body;
+                } else if (typeof msg.text?.body === "number") {
+                  contentText = String(msg.text.body);
+                } else if (typeof msg.text === "string") {
+                  contentText = msg.text;
+                } else if (typeof msg.body === "string") {
+                  contentText = msg.body;
+                } else {
+                  contentText = "";
+                }
               } else if (msgType === "audio") {
                 contentText = msg.audio?.voice ? "Voice Note" : "Audio";
                 mediaMimeType = msg.audio?.mime_type || "audio/ogg";
@@ -646,14 +694,14 @@ export async function POST(req: NextRequest) {
               } else if (msgType === "interactive") {
                 const interactive = msg.interactive;
                 if (interactive?.type === "button_reply") {
-                  contentText = interactive.button_reply?.title || "Button Reply";
+                  contentText = interactive.button_reply?.title || interactive.button_reply?.id || "Button Reply";
                   interactiveReplyMetadata = {
                     type: "button_reply",
                     id: interactive.button_reply?.id,
                     title: interactive.button_reply?.title,
                   };
                 } else if (interactive?.type === "list_reply") {
-                  contentText = interactive.list_reply?.title || "List Option";
+                  contentText = interactive.list_reply?.title || interactive.list_reply?.id || "List Option";
                   interactiveReplyMetadata = {
                     type: "list_reply",
                     id: interactive.list_reply?.id,
@@ -694,7 +742,7 @@ export async function POST(req: NextRequest) {
                   contentText = "Interactive Message";
                 }
               } else if (msgType === "button") {
-                contentText = msg.button?.text || "Button Reply";
+                contentText = msg.button?.text || msg.button?.payload || "Button Reply";
                 interactiveReplyMetadata = {
                   type: "quick_reply",
                   text: msg.button?.text,
@@ -759,6 +807,7 @@ export async function POST(req: NextRequest) {
                 const errList = Array.isArray(msg.errors) ? msg.errors : [];
                 const firstErr = errList[0];
                 const unsupportedSubtype = (msg as any)?.unsupported?.type;
+                const errCode = firstErr?.code;
                 const rawDetail = firstErr?.message || firstErr?.title || "";
 
                 // Provide clear, actionable diagnostic context instead of generic "Message type unknown"
@@ -776,18 +825,24 @@ export async function POST(req: NextRequest) {
                     descriptiveDetail = "Poll message not supported by WhatsApp Business API";
                   } else if (unsupportedSubtype === "edit" || unsupportedSubtype === "revoke") {
                     descriptiveDetail = "Message edit/deletion update";
+                  } else if (errCode === 131051) {
+                    descriptiveDetail = "Message format not supported by Meta Cloud API (e.g. Automated Authentication/OTP Template, Disappearing Message, or Poll)";
                   } else {
-                    descriptiveDetail = "Message format not supported (e.g. Disappearing Message, Live Location, or Poll)";
+                    descriptiveDetail = "Message format not supported (e.g. Automated Authentication/OTP Template, Disappearing Message, or Poll)";
                   }
                 }
 
-                contentText = `⚠️ [Unsupported message: ${descriptiveDetail}]`;
+                const codeSuffix = errCode ? ` (Code ${errCode})` : "";
+                contentText = `⚠️ [Unsupported message${codeSuffix}: ${descriptiveDetail}]`;
                 if (errList.length > 0) {
                   customPayloadMetadata.errors = errList;
                 }
                 customPayloadMetadata.isUnsupported = true;
                 if (unsupportedSubtype) {
                   customPayloadMetadata.unsupportedSubtype = unsupportedSubtype;
+                }
+                if (errCode) {
+                  customPayloadMetadata.errorCode = String(errCode);
                 }
               } else {
                 contentText = `[${msgType} message]`;

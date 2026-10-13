@@ -103,6 +103,37 @@ export function verifyMetaWebhookSignature(
 }
 
 /**
+ * Format Meta Cloud API error responses into actionable diagnostic messages
+ */
+export function formatMetaErrorMessage(err: {
+  message?: string;
+  code?: number;
+  error_subcode?: number;
+  error_data?: { details?: string };
+}): string {
+  const rawMsg = err.message || "";
+  const details = err.error_data?.details;
+  const baseMsg = details ? `${rawMsg}: ${details}` : rawMsg;
+
+  // Error Code 100: "Unsupported post request. Object with ID '...' does not exist..."
+  if (
+    err.code === 100 &&
+    (baseMsg.toLowerCase().includes("unsupported post request") ||
+      baseMsg.toLowerCase().includes("does not support this operation"))
+  ) {
+    const idMatch = baseMsg.match(/Object with ID '(\d+)'/);
+    const id = idMatch ? idMatch[1] : "provided ID";
+    return (
+      `Meta API Error (Code 100): Object with ID '${id}' does not support this operation or cannot be accessed due to missing permissions. ` +
+      `This error commonly happens when a WhatsApp Business Account ID (WABA ID) was mistakenly entered as the 'Phone Number ID' in settings. ` +
+      `Please ensure you are using the 'Phone number ID' (found under Meta App Dashboard > WhatsApp > API Setup), and that your Access Token has permissions for this phone number.`
+    );
+  }
+
+  return baseMsg || "Meta API request failed.";
+}
+
+/**
  * Send an outbound free-form text message via Meta WhatsApp Cloud API
  */
 export async function sendWhatsAppTextMessage(
@@ -166,8 +197,7 @@ export async function sendWhatsAppTextMessage(
       const err = data.error || {};
       const code = err.code || response.status;
       const subcode = err.error_subcode;
-      const message =
-        err.message || `Meta API request failed with status ${response.status}`;
+      const message = formatMetaErrorMessage(err);
 
       console.error(`[Meta WhatsApp Send Error ${code}]:`, message);
 
@@ -314,8 +344,7 @@ export async function sendWhatsAppTemplateMessage(
       const err = data.error || {};
       const code = err.code || response.status;
       const subcode = err.error_subcode;
-      const message =
-        err.message || `Meta API template dispatch failed (${response.status})`;
+      const message = formatMetaErrorMessage(err);
 
       console.error(`[Meta Template Error ${code}]:`, message);
 
@@ -468,18 +497,6 @@ export interface SendInteractiveMessageParams {
   replyToMessageId?: string;
 }
 
-export interface MarkMessageReadParams {
-  phoneNumberId: string;
-  accessToken: string;
-  messageId: string;
-}
-
-export interface MarkMessageReadResult {
-  success: boolean;
-  errorCode?: number;
-  errorMessage?: string;
-}
-
 export interface SendTypingIndicatorParams {
   phoneNumberId: string;
   accessToken: string;
@@ -607,10 +624,7 @@ export async function uploadMediaToMeta(
     if (!res.ok || data.error) {
       const err = data.error || {};
       const code = err.code || res.status;
-      const details = err.error_data?.details;
-      const msg = details
-        ? `${err.message || "Meta media upload failed"}: ${details}`
-        : err.message || `Meta media upload failed (${res.status})`;
+      const msg = formatMetaErrorMessage(err);
 
       console.error(
         `[Meta Media Upload Error ${code}]:`,
@@ -796,8 +810,7 @@ export async function sendWhatsAppMediaMessage(
       const err = data.error || {};
       const code = err.code || response.status;
       const subcode = err.error_subcode;
-      const message =
-        err.message || `Meta API media dispatch failed (${response.status})`;
+      const message = formatMetaErrorMessage(err);
 
       console.error(`[Meta WhatsApp Media Send Error ${code}]:`, message);
 
@@ -915,61 +928,6 @@ export async function sendWhatsAppInteractiveMessage(
     return {
       success: false,
       error: errorMsg,
-    };
-  }
-}
-
-/**
- * Send a Mark-as-Read receipt to Meta WhatsApp Cloud API (Graph API v26.0).
- * Acknowledges the incoming message and automatically marks all preceding messages as read.
- * Idempotent: safe to invoke repeatedly.
- */
-export async function markWhatsAppMessageAsRead(
-  params: MarkMessageReadParams,
-): Promise<MarkMessageReadResult> {
-  const { phoneNumberId, accessToken, messageId } = params;
-
-  if (!phoneNumberId || !accessToken || !messageId) {
-    return {
-      success: false,
-      errorMessage: "Missing required parameters (phoneNumberId, accessToken, or messageId).",
-    };
-  }
-
-  const url = `https://graph.facebook.com/${META_API_VERSION}/${phoneNumberId}/messages`;
-  const payload = {
-    messaging_product: "whatsapp",
-    status: "read",
-    message_id: messageId,
-  };
-
-  try {
-    const response = await fetch(url, {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${accessToken}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify(payload),
-    });
-
-    const data = await response.json();
-    if (response.ok && data.success) {
-      return { success: true };
-    }
-
-    const err = data.error || {};
-    return {
-      success: false,
-      errorCode: typeof err.code === "number" ? err.code : undefined,
-      errorMessage: err.message || "Failed to mark message as read on Meta Cloud API.",
-    };
-  } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : String(err);
-    console.warn("[markWhatsAppMessageAsRead Warning]:", err);
-    return {
-      success: false,
-      errorMessage: message,
     };
   }
 }

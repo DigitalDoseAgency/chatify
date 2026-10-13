@@ -119,5 +119,37 @@ describe("Session Inactivity & Expiration (30-Minute Policy)", () => {
     expect(useAuthStore.getState().isAuthenticated).toBe(false);
     expect(useAuthStore.getState().user).toBeNull();
   });
+
+  it("should calculate exact 29-minute warning threshold and 1-minute countdown window", async () => {
+    const {
+      INACTIVITY_TIMEOUT_MS,
+      WARN_BEFORE_TIMEOUT_MS,
+      WARN_THRESHOLD_MS,
+    } = await import("@/components/session/SessionManager");
+
+    expect(INACTIVITY_TIMEOUT_MS).toBe(30 * 60 * 1000); // 30 minutes (1,800,000 ms)
+    expect(WARN_BEFORE_TIMEOUT_MS).toBe(1 * 60 * 1000);  // 1 minute (60,000 ms)
+    expect(WARN_THRESHOLD_MS).toBe(29 * 60 * 1000);      // 29 minutes (1,740,000 ms)
+    expect(INACTIVITY_TIMEOUT_MS - WARN_THRESHOLD_MS).toBe(WARN_BEFORE_TIMEOUT_MS);
+
+    // Test countdown calculation at various idle times
+    const calcSecondsRemaining = (idleTimeMs: number) =>
+      Math.max(0, Math.ceil((INACTIVITY_TIMEOUT_MS - idleTimeMs) / 1000));
+
+    // At 29m 0s idle -> exactly 60 seconds remaining
+    expect(calcSecondsRemaining(29 * 60 * 1000)).toBe(60);
+
+    // At 29m 30s idle -> exactly 30 seconds remaining
+    expect(calcSecondsRemaining(29 * 60 * 1000 + 30 * 1000)).toBe(30);
+
+    // At 29m 59s idle -> 1 second remaining
+    expect(calcSecondsRemaining(29 * 60 * 1000 + 59 * 1000)).toBe(1);
+
+    // At 30m 0s idle -> 0 seconds remaining (auto-logout)
+    expect(calcSecondsRemaining(30 * 60 * 1000)).toBe(0);
+
+    // At 31m idle -> 0 seconds remaining
+    expect(calcSecondsRemaining(31 * 60 * 1000)).toBe(0);
+  });
 });
 

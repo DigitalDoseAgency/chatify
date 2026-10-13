@@ -109,7 +109,7 @@ describe("POST /api/conversations/[id]/read", () => {
     expect(res.status).toBe(404);
   });
 
-  it("should successfully mark recent conversation as read, cascade DB status, and dispatch Meta API v26.0", async () => {
+  it("should successfully mark recent conversation as read, cascade DB status, and reset unread count without calling Meta Cloud API", async () => {
     const { POST } = await import("@/app/api/conversations/[id]/read/route");
     const req = new NextRequest("http://localhost/api/conversations/101/read", { method: "POST" });
     const res = await POST(req, { params: Promise.resolve({ id: "101" }) });
@@ -118,17 +118,11 @@ describe("POST /api/conversations/[id]/read", () => {
     const json = await res.json();
     expect(json.success).toBe(true);
 
-    // Give fire-and-forget promise a tick to execute
+    // Give asynchronous operations a tick to execute
     await new Promise((r) => setTimeout(r, 10));
 
-    // Verify Meta dispatch occurred for recent message
-    expect(capturedFetchUrl).toContain("/phone_12345/messages");
-    expect(capturedFetchHeaders["Authorization"]).toBe("Bearer token_abc123");
-    expect(capturedFetchBody).toEqual({
-      messaging_product: "whatsapp",
-      status: "read",
-      message_id: "wamid.HBgLMTU1NTAxMjM0NTYVFCE0MzIxOTk=",
-    });
+    // Verify Meta dispatch did NOT occur
+    expect(capturedFetchUrl).toBe("");
 
     // Verify real-time broadcast
     expect(capturedReadEvent).toEqual({
@@ -136,31 +130,6 @@ describe("POST /api/conversations/[id]/read", () => {
       conversationId: 101,
     });
     expect(capturedUpdatedEvent).toBeDefined();
-  });
-
-  it("should bypass Meta API call if latest message is older than 30 days to prevent error 131009", async () => {
-    // Message created 35 days ago
-    mockLastInbound.createdAt = new Date(Date.now() - 35 * 24 * 60 * 60 * 1000);
-
-    const { POST } = await import("@/app/api/conversations/[id]/read/route");
-    const req = new NextRequest("http://localhost/api/conversations/101/read", { method: "POST" });
-    const res = await POST(req, { params: Promise.resolve({ id: "101" }) });
-
-    expect(res.status).toBe(200);
-    const json = await res.json();
-    expect(json.success).toBe(true);
-
-    // Give fire-and-forget promise a tick
-    await new Promise((r) => setTimeout(r, 10));
-
-    // Meta API call must be bypassed!
-    expect(capturedFetchUrl).toBe("");
-
-    // Local real-time event must still fire
-    expect(capturedReadEvent).toEqual({
-      userId: "user_tenant_1",
-      conversationId: 101,
-    });
   });
 
   it("should safely mark conversation as read when no inbound messages exist", async () => {
