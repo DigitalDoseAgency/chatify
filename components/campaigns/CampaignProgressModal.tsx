@@ -187,15 +187,15 @@ export default function CampaignProgressModal({
       onClick={onClose}
     >
       <div
-        className="relative w-full max-w-5xl my-auto rounded-3xl bg-white border border-slate-200 shadow-2xl overflow-hidden animate-in zoom-in-95 duration-200 flex flex-col max-h-[92vh]"
+        className="relative w-full max-w-5xl my-auto rounded-xl bg-white border border-slate-200 shadow-2xl overflow-hidden animate-in zoom-in-95 duration-200 flex flex-col max-h-[92vh]"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Toast Alert */}
         {toastMessage && (
           <div
-            className={`absolute top-4 right-4 z-50 flex items-center gap-2 px-4 py-2.5 rounded-xl shadow-lg text-xs font-bold border animate-in slide-in-from-top-2 ${
+            className={`absolute top-4 right-4 z-50 flex items-center gap-2 px-4 py-2.5 rounded-lg shadow-lg text-xs font-semibold border animate-in slide-in-from-top-2 ${
               toastMessage.type === "success"
-                ? "bg-slate-900 text-white border-slate-800"
+                ? "bg-[#075e54] text-white border-emerald-600"
                 : "bg-red-600 text-white border-red-700"
             }`}
           >
@@ -206,7 +206,7 @@ export default function CampaignProgressModal({
         {/* Modal Header */}
         <div className="flex items-center justify-between px-6 py-4 border-b border-slate-100 bg-slate-50/70">
           <div className="flex items-center gap-3">
-            <div className="h-10 w-10 rounded-2xl bg-emerald-50 text-emerald-600 border border-emerald-100 flex items-center justify-center shadow-xs">
+            <div className="h-10 w-10 rounded-lg bg-emerald-50 text-emerald-600 border border-emerald-100 flex items-center justify-center shadow-xs">
               <svg
                 xmlns="http://www.w3.org/2000/svg"
                 viewBox="0 0 24 24"
@@ -222,11 +222,11 @@ export default function CampaignProgressModal({
             </div>
             <div>
               <div className="flex items-center gap-2">
-                <h3 className="text-base font-bold text-slate-900">
+                <h3 className="text-lg font-bold text-emerald-950 tracking-tight">
                   {campaign.name}
                 </h3>
                 <span
-                  className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider ${
+                  className={`px-2.5 py-0.5 rounded-full text-xs font-bold uppercase tracking-wider ${
                     campaign.status === "active"
                       ? "bg-emerald-100 text-emerald-800"
                       : campaign.status === "completed"
@@ -239,8 +239,8 @@ export default function CampaignProgressModal({
                   {campaign.status === "inactive" ? "Paused" : campaign.status}
                 </span>
               </div>
-              <p className="text-xs text-slate-500">
-                Throttled Broadcast Monitor & Real-Time Delivery Tracking
+              <p className="text-sm text-slate-500 mt-0.5">
+                Broadcast delivery monitor and real-time status tracking
               </p>
             </div>
           </div>
@@ -250,7 +250,7 @@ export default function CampaignProgressModal({
               type="button"
               onClick={loadData}
               title="Refresh Data"
-              className="p-2 rounded-xl text-slate-500 hover:text-slate-800 hover:bg-slate-100 transition-all cursor-pointer"
+              className="p-2 rounded-lg text-slate-500 hover:text-emerald-800 hover:bg-emerald-50 transition-all cursor-pointer"
             >
               <svg
                 xmlns="http://www.w3.org/2000/svg"
@@ -269,7 +269,7 @@ export default function CampaignProgressModal({
             <button
               type="button"
               onClick={onClose}
-              className="p-2 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-all cursor-pointer"
+              className="p-2 rounded-lg text-slate-400 hover:text-emerald-800 hover:bg-emerald-50 transition-all cursor-pointer"
             >
               <svg
                 xmlns="http://www.w3.org/2000/svg"
@@ -284,25 +284,25 @@ export default function CampaignProgressModal({
         </div>
 
         {/* Modal Body */}
-        <div className="p-6 overflow-y-auto space-y-6 flex-1">
+        <div className="p-5 sm:p-6 overflow-y-auto space-y-5 flex-1">
           {/* Progress Bar & Percentage */}
-          <div className="rounded-2xl bg-slate-50 border border-slate-200/80 p-5">
+          <div className="rounded-lg bg-slate-50 border border-slate-200/80 p-4 sm:p-5">
             <div className="flex items-center justify-between mb-2">
               <div>
-                <span className="text-xs font-bold text-slate-700">
+                <span className="text-sm font-semibold text-slate-800">
                   Overall Broadcast Progress
                 </span>
-                <span className="text-[11px] text-slate-400 block">
+                <span className="text-xs text-slate-500 block mt-0.5">
                   {dispatched} of {total} messages dispatched ({confirmedDelivered} confirmed delivered)
                 </span>
               </div>
-              <span className="text-2xl font-black text-slate-900 font-mono">
+              <span className="text-2xl font-black text-emerald-950 font-mono">
                 {percentage}%
               </span>
             </div>
 
             {/* Segmented Progress Bar */}
-            <div className="w-full h-3 rounded-full bg-slate-200 overflow-hidden flex">
+            <div className="w-full h-2.5 rounded-full bg-slate-200 overflow-hidden flex">
               {total > 0 && (
                 <>
                   <div
@@ -340,7 +340,7 @@ export default function CampaignProgressModal({
             </div>
 
             {/* Progress Legend */}
-            <div className="flex flex-wrap items-center gap-4 mt-3 text-[11px] font-medium text-slate-500">
+            <div className="flex flex-wrap items-center gap-4 mt-3 text-xs font-medium text-slate-600">
               <span className="flex items-center gap-1.5">
                 <span className="h-2 w-2 rounded-full bg-indigo-500" />
                 Read ({read})
@@ -374,54 +374,58 @@ export default function CampaignProgressModal({
 
           {/* Quick Metrics Grid */}
           <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
-            <div className="p-3.5 rounded-2xl bg-white border border-slate-200">
-              <span className="text-xl font-bold text-slate-900 font-mono block">
+            <div className="p-3.5 rounded-lg bg-white border border-slate-200">
+              <span className="text-2xl font-bold text-emerald-950 font-mono block">
                 {total}
               </span>
-              <span className="text-[11px] text-slate-500 font-medium">
+              <span className="text-xs text-slate-500 font-medium">
                 Total Audience
               </span>
             </div>
-            <div className="p-3.5 rounded-2xl bg-emerald-50/50 border border-emerald-200/80">
-              <span className="text-xl font-bold text-emerald-600 font-mono block">
+            <div className="p-3.5 rounded-lg bg-emerald-50/50 border border-emerald-200/80">
+              <span className="text-2xl font-bold text-emerald-700 font-mono block">
                 {dispatched}
               </span>
-              <span className="text-[11px] text-emerald-700 font-medium">
+              <span className="text-xs text-emerald-800 font-semibold">
                 Total Dispatched
               </span>
             </div>
-            <div className="p-3.5 rounded-2xl bg-teal-50/50 border border-teal-200/80">
-              <span className="text-xl font-bold text-teal-600 font-mono block">
+            <div className="p-3.5 rounded-lg bg-teal-50/50 border border-teal-200/80">
+              <span className="text-2xl font-bold text-teal-700 font-mono block">
                 {confirmedDelivered}
               </span>
-              <span className="text-[11px] text-teal-700 font-medium">
+              <span className="text-xs text-teal-800 font-semibold">
                 Delivered Receipts
               </span>
             </div>
-            <div className="p-3.5 rounded-2xl bg-indigo-50/50 border border-indigo-200/80">
-              <span className="text-xl font-bold text-indigo-600 font-mono block">
+            <div className="p-3.5 rounded-lg bg-indigo-50/50 border border-indigo-200/80">
+              <span className="text-2xl font-bold text-indigo-700 font-mono block">
                 {read}
               </span>
-              <span className="text-[11px] text-indigo-700 font-medium">
+              <span className="text-xs text-indigo-800 font-semibold">
                 Read Receipts
               </span>
             </div>
-            <div className="p-3.5 rounded-2xl bg-red-50/50 border border-red-200/80">
-              <span className="text-xl font-bold text-red-600 font-mono block">
+            <div className="p-3.5 rounded-lg bg-red-50/50 border border-red-200/80">
+              <span className="text-2xl font-bold text-red-600 font-mono block">
                 {failed}
               </span>
-              <span className="text-[11px] text-red-700 font-medium">
+              <span className="text-xs text-red-700 font-semibold">
                 Failed
               </span>
             </div>
           </div>
 
           {/* Action Toolbar */}
-          <div className="flex flex-wrap items-center justify-between gap-3 p-4 rounded-2xl bg-slate-900 text-white">
+          <div className="flex flex-wrap items-center justify-between gap-3 p-3.5 rounded-lg bg-slate-50 border border-slate-200/90 text-slate-800">
             <div className="flex items-center gap-2">
-              <span className={`h-2 w-2 rounded-full ${campaign.status === "active" ? "bg-emerald-400 animate-ping" : "bg-slate-400"}`} />
-              <span className="text-xs font-semibold">
-                {campaign.status === "active" ? "Broadcast Active & Dispatching" : campaign.status === "inactive" ? "Broadcast Paused" : "Broadcast Dispatcher"}
+              <span className={`h-2.5 w-2.5 rounded-full ${campaign.status === "active" ? "bg-emerald-500 animate-ping" : "bg-slate-400"}`} />
+              <span className="text-sm font-semibold text-slate-800">
+                {campaign.status === "active"
+                  ? "Broadcast Active & Dispatching"
+                  : campaign.status === "inactive"
+                    ? "Broadcast Paused"
+                    : "Broadcast Dispatcher"}
               </span>
             </div>
 
@@ -432,9 +436,9 @@ export default function CampaignProgressModal({
                   type="button"
                   onClick={() => handleToggleStatus("inactive")}
                   disabled={isTogglingStatus}
-                  className="px-3.5 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-bold transition-all shadow-md cursor-pointer disabled:opacity-50 flex items-center gap-1.5"
+                  className="px-4 py-2 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 text-xs font-semibold transition-all cursor-pointer disabled:opacity-50 flex items-center gap-1.5"
                 >
-                  <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <svg className="w-3.5 h-3.5 text-amber-700" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10 9v6m4-6v6m7-3a9 9 0 11-18 0 9 9 0 0118 0z" />
                   </svg>
                   <span>{isTogglingStatus ? "Pausing..." : "Pause Broadcast"}</span>
@@ -444,9 +448,9 @@ export default function CampaignProgressModal({
                   type="button"
                   onClick={() => handleToggleStatus("active")}
                   disabled={isTogglingStatus}
-                  className="px-3.5 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-bold transition-all shadow-md cursor-pointer disabled:opacity-50 flex items-center gap-1.5"
+                  className="px-4 py-2 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 text-xs font-semibold transition-all cursor-pointer disabled:opacity-50 flex items-center gap-1.5"
                 >
-                  <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <svg className="w-3.5 h-3.5 text-emerald-700" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z" />
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
                   </svg>
@@ -459,9 +463,17 @@ export default function CampaignProgressModal({
                   type="button"
                   onClick={handleLaunch}
                   disabled={isLaunching}
-                  className="px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-bold transition-all shadow-md cursor-pointer disabled:opacity-50"
+                  className="px-4 py-2 rounded-lg bg-[#075e54] hover:bg-[#064e46] text-white text-xs font-semibold transition-all shadow-xs cursor-pointer disabled:opacity-50 flex items-center gap-2"
                 >
-                  {isLaunching ? "Queueing Jobs..." : "🚀 Launch Broadcast Now"}
+                  <svg
+                    xmlns="http://www.w3.org/2000/svg"
+                    viewBox="0 0 20 20"
+                    fill="currentColor"
+                    className="w-4 h-4 text-emerald-200"
+                  >
+                    <path d="M3.105 2.289a.75.75 0 00-.826.95l1.414 4.925A1.5 1.5 0 005.135 9.25h6.115a.75.75 0 010 1.5H5.135a1.5 1.5 0 00-1.442 1.086l-1.414 4.926a.75.75 0 00.826.95 28.896 28.896 0 0015.293-7.154.75.75 0 000-1.114A28.897 28.897 0 003.105 2.289z" />
+                  </svg>
+                  <span>{isLaunching ? "Queueing Jobs..." : "Launch Broadcast"}</span>
                 </button>
               ) : null}
 
@@ -470,9 +482,12 @@ export default function CampaignProgressModal({
                   type="button"
                   onClick={handleRetryFailed}
                   disabled={isRetrying}
-                  className="px-3.5 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-bold transition-all shadow-md cursor-pointer disabled:opacity-50"
+                  className="px-3.5 py-2 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 text-xs font-semibold transition-all cursor-pointer disabled:opacity-50 flex items-center gap-1.5"
                 >
-                  {isRetrying ? "Retrying..." : `🔁 Retry Failed (${failed})`}
+                  <svg className="w-3.5 h-3.5 text-amber-700" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+                  </svg>
+                  <span>{isRetrying ? "Retrying..." : `Retry Failed (${failed})`}</span>
                 </button>
               )}
             </div>
@@ -481,41 +496,41 @@ export default function CampaignProgressModal({
           {/* Detailed Recipient Message Log Table */}
           <div>
             <div className="flex items-center justify-between mb-3">
-              <h4 className="text-xs font-bold text-slate-900 uppercase tracking-wider">
+              <h4 className="text-xs font-bold text-emerald-950 uppercase tracking-wider">
                 Recipient Message Log ({messages.length})
               </h4>
-              <span className="text-[10px] text-slate-400">
+              <span className="text-xs text-slate-500">
                 Sorted by most recent activity
               </span>
             </div>
 
             {messages.length === 0 ? (
-              <div className="p-8 text-center rounded-2xl border border-dashed border-slate-200">
-                <p className="text-xs text-slate-500">
-                  No recipient messages recorded yet. Click "Launch Broadcast Now" to initialize and queue campaign recipients.
+              <div className="p-8 text-center rounded-lg border border-dashed border-slate-200">
+                <p className="text-sm text-slate-500">
+                  No recipient messages recorded yet. Click "Launch Broadcast" to initialize and queue campaign recipients.
                 </p>
               </div>
             ) : (
-              <div className="overflow-x-auto rounded-2xl border border-slate-200">
+              <div className="overflow-x-auto rounded-lg border border-slate-200">
                 <table className="w-full text-left text-xs text-slate-600">
-                  <thead className="bg-slate-50 text-slate-700 font-bold border-b border-slate-200">
+                  <thead className="bg-slate-50 text-slate-700 font-semibold uppercase tracking-wider text-[11px] border-b border-slate-200">
                     <tr>
                       <th className="px-4 py-2.5">Phone Number</th>
                       <th className="px-4 py-2.5">Status</th>
-                      <th className="px-4 py-2.5">Meta Message ID</th>
+                      <th className="px-4 py-2.5">Message ID</th>
                       <th className="px-4 py-2.5">Retries</th>
                       <th className="px-4 py-2.5">Time</th>
                       <th className="px-4 py-2.5">Diagnostics / Error</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-slate-100 bg-white font-mono text-[11px]">
+                  <tbody className="divide-y divide-slate-100 bg-white font-mono text-xs">
                     {messages.map((m) => {
                       return (
-                        <tr key={m.id} className="hover:bg-slate-50/70 transition-colors">
-                          <td className="px-4 py-2.5 font-bold text-slate-900">
+                        <tr key={m.id} className="hover:bg-emerald-50/20 transition-colors">
+                          <td className="px-4 py-2.5 font-bold text-emerald-950">
                             {m.customerPhoneNumber}
                           </td>
-                          <td className="px-4 py-2.5 whitespace-nowrap">
+                          <td className="px-4 py-2.5 whitespace-nowrap font-sans">
                             {getStatusBadge(m.status)}
                           </td>
                           <td className="px-4 py-2.5 text-slate-500 truncate max-w-[140px]">
@@ -530,14 +545,14 @@ export default function CampaignProgressModal({
                               "0"
                             )}
                           </td>
-                          <td className="px-4 py-2.5 text-slate-400 whitespace-nowrap text-[10px]">
+                          <td className="px-4 py-2.5 text-slate-500 whitespace-nowrap text-xs">
                             {m.sentAt
                               ? new Date(m.sentAt).toLocaleTimeString()
                               : m.failedAt
                                 ? new Date(m.failedAt).toLocaleTimeString()
                                 : "—"}
                           </td>
-                          <td className="px-4 py-2.5 text-red-600 font-sans text-[11px] max-w-xs truncate">
+                          <td className="px-4 py-2.5 text-red-600 font-sans text-xs max-w-xs truncate">
                             {m.errorMessage || "—"}
                           </td>
                         </tr>
@@ -552,13 +567,13 @@ export default function CampaignProgressModal({
 
         {/* Modal Footer */}
         <div className="px-6 py-3.5 border-t border-slate-100 bg-slate-50/70 flex items-center justify-between">
-          <span className="text-[11px] text-slate-400">
-            Powered by BullMQ with Redis and Meta WhatsApp Cloud API
+          <span className="text-xs text-slate-500 font-medium">
+            Live Campaign Dispatch & Delivery Tracking
           </span>
           <button
             type="button"
             onClick={onClose}
-            className="px-4 py-2 rounded-xl bg-slate-200 hover:bg-slate-300 text-slate-700 font-bold text-xs transition-all cursor-pointer"
+            className="px-4 py-2 rounded-lg bg-slate-100 hover:bg-emerald-50 hover:text-emerald-800 text-slate-700 font-semibold text-sm transition-all cursor-pointer"
           >
             Close
           </button>

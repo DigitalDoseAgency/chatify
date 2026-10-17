@@ -77,9 +77,9 @@ export async function createFlowAction(data: {
           data: {
             bodyText: "👋 Welcome to our WhatsApp Support! How can we assist you today?",
             buttons: [
-              { id: "btn_sales", title: "Sales Inquiry" },
-              { id: "btn_support", title: "Customer Support" },
-              { id: "btn_hours", title: "Business Hours" },
+              { id: "btn_sales", label: "Sales Inquiry" },
+              { id: "btn_support", label: "Customer Support" },
+              { id: "btn_hours", label: "Business Hours" },
             ],
           },
         },
@@ -111,7 +111,7 @@ export async function createFlowAction(data: {
           data: {
             bodyText: "Please select a support category so we can route you efficiently:",
             buttonText: "View Options",
-            title: "Support Menu",
+            headerText: "Support Menu",
             sections: [
               {
                 title: "Common Inquiries",

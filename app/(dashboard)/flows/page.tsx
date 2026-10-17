@@ -22,7 +22,7 @@ export default async function FlowsPage() {
       user={user}
       credential={credential}
       title="Automation Flows"
-      subtitle="Create, manage, and deploy AI-powered conversational flows for WhatsApp"
+      subtitle="Create and manage automated conversational flows and interactive customer journeys for WhatsApp"
     >
       <FlowsListClient initialData={initialFlows} />
     </DashboardLayout>

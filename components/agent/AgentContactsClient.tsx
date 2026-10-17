@@ -11,6 +11,7 @@ import { useSocket } from "@/hooks/useSocket";
 import ContactFormModal from "@/components/contacts/ContactFormModal";
 import CsvImportModal from "@/components/contacts/CsvImportModal";
 import ContactDetailsDrawer from "@/components/contacts/ContactDetailsDrawer";
+import DeleteContactModal from "@/components/contacts/DeleteContactModal";
 
 export interface AgentContactsClientProps {
   initialContacts: Contact[];
@@ -50,6 +51,12 @@ export default function AgentContactsClient({
   const [isImportModalOpen, setIsImportModalOpen] = useState(false);
   const [selectedContactForDrawer, setSelectedContactForDrawer] = useState<Contact | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [deleteModalState, setDeleteModalState] = useState<{
+    isOpen: boolean;
+    contact?: Contact | null;
+    isBulk?: boolean;
+  }>({ isOpen: false });
+  const [isDeleting, setIsDeleting] = useState(false);
 
   // Notification Toast state
   const [toastMessage, setToastMessage] = useState<{
@@ -70,7 +77,7 @@ export default function AgentContactsClient({
     return Array.from(cats).sort();
   }, [contactsList, initialCategories]);
 
-  // Debounce search query
+  // Debounce search query (300ms)
   useEffect(() => {
     const timer = setTimeout(() => {
       setDebouncedSearch(searchQuery.trim());
@@ -78,14 +85,20 @@ export default function AgentContactsClient({
     return () => clearTimeout(timer);
   }, [searchQuery]);
 
-  const showToast = (text: string, type: "success" | "error" = "success") => {
+  const showToast = useCallback((text: string, type: "success" | "error" = "success") => {
     setToastMessage({ type, text });
-    setTimeout(() => setToastMessage(null), 3000);
-  };
+    setTimeout(() => setToastMessage(null), 3500);
+  }, []);
 
   // Fetch paginated data from API
   const fetchContacts = useCallback(
-    async (page: number, search: string, category: string) => {
+    async (
+      page: number = pagination.page,
+      search: string = debouncedSearch,
+      category: string = selectedCategory,
+      sField: string = sortField,
+      sOrder: "asc" | "desc" = sortOrder
+    ) => {
       setIsLoading(true);
       try {
         const params = new URLSearchParams();
@@ -93,8 +106,8 @@ export default function AgentContactsClient({
         params.set("pageSize", String(pagination.pageSize));
         if (search) params.set("search", search);
         if (category && category !== "all") params.set("category", category);
-        if (sortField) params.set("sortField", sortField);
-        if (sortOrder) params.set("sortOrder", sortOrder);
+        if (sField) params.set("sortField", sField);
+        if (sOrder) params.set("sortOrder", sOrder);
 
         const res = await fetch(`/api/contacts?${params.toString()}`);
         if (!res.ok) {
@@ -119,7 +132,7 @@ export default function AgentContactsClient({
         setIsLoading(false);
       }
     },
-    [pagination.pageSize, sortField, sortOrder]
+    [pagination.pageSize, debouncedSearch, selectedCategory, sortField, sortOrder, pagination.page, showToast]
   );
 
   const isFirstRender = useRef(true);
@@ -128,8 +141,8 @@ export default function AgentContactsClient({
       isFirstRender.current = false;
       return;
     }
-    fetchContacts(1, debouncedSearch, selectedCategory);
-  }, [debouncedSearch, selectedCategory, fetchContacts]);
+    fetchContacts(1, debouncedSearch, selectedCategory, sortField, sortOrder);
+  }, [debouncedSearch, selectedCategory, sortField, sortOrder, fetchContacts]);
 
   // Real-time socket updates
   useSocket({
@@ -163,8 +176,10 @@ export default function AgentContactsClient({
     },
   });
 
+  const isAllSelected = contactsList.length > 0 && selectedIds.size === contactsList.length;
+
   const handleToggleSelectAll = () => {
-    if (selectedIds.size === contactsList.length) {
+    if (isAllSelected) {
       setSelectedIds(new Set());
     } else {
       setSelectedIds(new Set(contactsList.map((c) => c.id)));
@@ -182,41 +197,61 @@ export default function AgentContactsClient({
   };
 
   const handleDeleteContact = (contact: Contact) => {
-    if (!window.confirm(`Are you sure you want to delete "${contact.name || contact.phoneNumber}"?`)) {
-      return;
-    }
-
-    setDeletingId(contact.id);
-    startTransition(async () => {
-      const res = await deleteContactAction(contact.id);
-      setDeletingId(null);
-      if (res.success) {
-        setContactsList((prev) => prev.filter((c) => c.id !== contact.id));
-        showToast("Contact deleted successfully.");
-      } else {
-        showToast(res.error || "Failed to delete contact.", "error");
-      }
-    });
+    setDeleteModalState({ isOpen: true, contact, isBulk: false });
   };
 
   const handleBulkDelete = () => {
-    const count = selectedIds.size;
-    if (!count) return;
-    if (!window.confirm(`Are you sure you want to delete ${count} selected contact${count > 1 ? "s" : ""}?`)) {
-      return;
-    }
+    if (!selectedIds.size) return;
+    setDeleteModalState({ isOpen: true, isBulk: true });
+  };
 
-    const ids = Array.from(selectedIds);
-    startTransition(async () => {
-      const res = await bulkDeleteContactsAction(ids);
-      if (res.success) {
-        setContactsList((prev) => prev.filter((c) => !selectedIds.has(c.id)));
-        setSelectedIds(new Set());
-        showToast(`Deleted ${res.data?.count || count} contacts.`);
-      } else {
-        showToast(res.error || "Failed to delete contacts.", "error");
-      }
-    });
+  const handleConfirmDelete = () => {
+    if (deleteModalState.isBulk) {
+      const ids = Array.from(selectedIds);
+      if (!ids.length) return;
+      setIsDeleting(true);
+      startTransition(async () => {
+        const res = await bulkDeleteContactsAction(ids);
+        setIsDeleting(false);
+        setDeleteModalState({ isOpen: false });
+        if (res.success) {
+          setContactsList((prev) => prev.filter((c) => !selectedIds.has(c.id)));
+          setSelectedIds(new Set());
+          setPagination((p) => ({
+            ...p,
+            total: Math.max(0, p.total - ids.length),
+          }));
+          showToast(`Deleted ${res.data?.count || ids.length} contacts.`);
+        } else {
+          showToast(res.error || "Failed to delete contacts.", "error");
+        }
+      });
+    } else if (deleteModalState.contact) {
+      const contact = deleteModalState.contact;
+      setIsDeleting(true);
+      setDeletingId(contact.id);
+      startTransition(async () => {
+        const res = await deleteContactAction(contact.id);
+        setIsDeleting(false);
+        setDeletingId(null);
+        setDeleteModalState({ isOpen: false });
+        if (res.success) {
+          setContactsList((prev) => prev.filter((c) => c.id !== contact.id));
+          setSelectedIds((prev) => {
+            const next = new Set(prev);
+            next.delete(contact.id);
+            return next;
+          });
+          setPagination((p) => ({ ...p, total: Math.max(0, p.total - 1) }));
+          if (selectedContactForDrawer?.id === contact.id) {
+            setSelectedContactForDrawer(null);
+          }
+          showToast("Contact deleted successfully.");
+        } else {
+          showToast(res.error || "Failed to delete contact.", "error");
+        }
+      });
+    }
   };
 
   const handleFormSuccess = (saved: Contact) => {
@@ -231,6 +266,11 @@ export default function AgentContactsClient({
     setEditingContact(null);
   };
 
+  const handleExportCsv = () => {
+    window.location.href = "/api/contacts/export";
+    showToast("Contacts export downloaded.");
+  };
+
   const getInitials = (name?: string | null, phone?: string) => {
     if (name && name.trim()) {
       const parts = name.trim().split(/\s+/);
@@ -239,23 +279,25 @@ export default function AgentContactsClient({
       }
       return name.slice(0, 2).toUpperCase();
     }
-    return phone ? phone.slice(-2) : "C";
+    return phone ? phone.replace(/[^0-9]/g, "").slice(-2) : "C";
   };
 
-  const isAllSelected = contactsList.length > 0 && selectedIds.size === contactsList.length;
-
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       {/* Toast */}
       {toastMessage && (
         <div
-          className={`fixed bottom-6 right-6 z-50 flex items-center gap-2 px-4 py-3 rounded-2xl shadow-xl text-xs font-semibold text-white animate-in slide-in-from-bottom-2 ${
-            toastMessage.type === "success" ? "bg-slate-900 border border-slate-800" : "bg-red-600"
+          role="status"
+          aria-live="polite"
+          className={`fixed bottom-6 right-6 z-50 flex items-center gap-2.5 px-4 py-2.5 rounded-lg shadow-lg border text-xs font-medium animate-in fade-in slide-in-from-bottom-2 duration-200 ${
+            toastMessage.type === "success"
+              ? "bg-[#075e54] text-white border-[#064e46]"
+              : "bg-red-900 text-white border-red-800"
           }`}
         >
           <span
-            className={`h-2 w-2 rounded-full ${
-              toastMessage.type === "success" ? "bg-emerald-400" : "bg-white"
+            className={`h-2 w-2 rounded-full shrink-0 ${
+              toastMessage.type === "success" ? "bg-emerald-300" : "bg-red-300"
             }`}
           />
           <span>{toastMessage.text}</span>
@@ -263,33 +305,52 @@ export default function AgentContactsClient({
       )}
 
       {/* Top Header & Actions Row */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pb-1">
         <div>
-          <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900">
-            Contacts & Audience
-          </h1>
-          <p className="text-xs sm:text-sm text-slate-500 mt-0.5">
-            Browse and manage customer phonebooks belonging to your assigned business tenant
+          <div className="flex items-center gap-2.5">
+            <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900">
+              Contacts
+            </h1>
+            <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200">
+              {pagination.total} total
+            </span>
+          </div>
+          <p className="text-xs sm:text-sm text-slate-500 mt-1">
+            Browse and manage customer directories assigned to your team
           </p>
         </div>
 
-        <div className="flex items-center gap-2.5 shrink-0">
+        <div className="flex items-center gap-2 shrink-0 flex-wrap sm:flex-nowrap">
           <button
             type="button"
-            onClick={() => setIsImportModalOpen(true)}
-            className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-white border border-slate-200 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition-colors shadow-2xs cursor-pointer"
+            onClick={handleExportCsv}
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-slate-200 bg-white hover:bg-emerald-50/50 hover:border-emerald-300 text-slate-700 text-xs font-medium transition-colors shadow-2xs cursor-pointer"
           >
             <svg
               xmlns="http://www.w3.org/2000/svg"
               viewBox="0 0 20 20"
               fill="currentColor"
-              className="w-4 h-4 text-slate-500"
+              className="w-3.5 h-3.5 text-slate-500"
             >
-              <path
-                fillRule="evenodd"
-                d="M4.5 2A1.5 1.5 0 003 3.5v13A1.5 1.5 0 004.5 18h11a1.5 1.5 0 001.5-1.5V7.621a1.5 1.5 0 00-.44-1.06l-4.12-4.122A1.5 1.5 0 0011.378 2H4.5zm4.75 6.75a.75.75 0 011.5 0v3.25h1.25a.75.75 0 010 1.5h-4a.75.75 0 010-1.5h1.25V8.75z"
-                clipRule="evenodd"
-              />
+              <path d="M10.75 2.75a.75.75 0 00-1.5 0v8.614L6.295 8.235a.75.75 0 10-1.09 1.03l4.25 4.5a.75.75 0 001.09 0l4.25-4.5a.75.75 0 00-1.09-1.03l-2.955 3.129V2.75z" />
+              <path d="M3.5 12.75a.75.75 0 00-1.5 0v2.5A2.75 2.75 0 004.75 18h10.5A2.75 2.75 0 0018 15.25v-2.5a.75.75 0 00-1.5 0v2.5c0 .69-.56 1.25-1.25 1.25H4.75c-.69 0-1.25-.56-1.25-1.25v-2.5z" />
+            </svg>
+            <span>Export CSV</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setIsImportModalOpen(true)}
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-slate-200 bg-white hover:bg-emerald-50/50 hover:border-emerald-300 text-slate-700 text-xs font-medium transition-colors shadow-2xs cursor-pointer"
+          >
+            <svg
+              xmlns="http://www.w3.org/2000/svg"
+              viewBox="0 0 20 20"
+              fill="currentColor"
+              className="w-3.5 h-3.5 text-slate-500"
+            >
+              <path d="M9.25 13.25a.75.75 0 001.5 0V4.636l2.955 3.129a.75.75 0 001.09-1.03l-4.25-4.5a.75.75 0 00-1.09 0l-4.25 4.5a.75.75 0 101.09 1.03L9.25 4.636v8.614z" />
+              <path d="M3.5 12.75a.75.75 0 00-1.5 0v2.5A2.75 2.75 0 004.75 18h10.5A2.75 2.75 0 0018 15.25v-2.5a.75.75 0 00-1.5 0v2.5c0 .69-.56 1.25-1.25 1.25H4.75c-.69 0-1.25-.56-1.25-1.25v-2.5z" />
             </svg>
             <span>Import CSV</span>
           </button>
@@ -300,7 +361,7 @@ export default function AgentContactsClient({
               setEditingContact(null);
               setIsFormModalOpen(true);
             }}
-            className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold shadow-md shadow-emerald-600/20 transition-all cursor-pointer"
+            className="inline-flex items-center gap-1.5 rounded-lg bg-[#075e54] hover:bg-[#064e46] text-white font-medium px-3.5 py-2 text-xs shadow-xs transition-colors cursor-pointer"
           >
             <svg
               xmlns="http://www.w3.org/2000/svg"
@@ -310,109 +371,200 @@ export default function AgentContactsClient({
             >
               <path d="M10.75 4.75a.75.75 0 00-1.5 0v4.5h-4.5a.75.75 0 000 1.5h4.5v4.5a.75.75 0 001.5 0v-4.5h4.5a.75.75 0 000-1.5h-4.5v-4.5z" />
             </svg>
-            <span>New Contact</span>
+            <span>Add Contact</span>
           </button>
         </div>
       </div>
 
-      {/* Filter and Search Card */}
-      <div className="rounded-2xl bg-white border border-slate-200/90 shadow-2xs p-4 flex flex-col sm:flex-row items-center justify-between gap-3">
-        {/* Search */}
-        <div className="relative w-full sm:w-80">
-          <div className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3 text-slate-400">
-            <svg
-              xmlns="http://www.w3.org/2000/svg"
-              viewBox="0 0 20 20"
-              fill="currentColor"
-              className="w-4 h-4"
-            >
-              <path
-                fillRule="evenodd"
-                d="M9 3.5a5.5 5.5 0 100 11 5.5 5.5 0 000-11zM2 9a7 7 0 1112.452 4.391l3.328 3.329a.75.75 0 11-1.06 1.06l-3.329-3.328A7 7 0 012 9z"
-                clipRule="evenodd"
+      {/* Main Table Card */}
+      <div className="rounded-xl bg-white border border-slate-200/80 shadow-2xs overflow-hidden">
+        {/* Search & Filter Bar */}
+        <div className="p-4 border-b border-slate-100 space-y-3">
+          <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
+            {/* Search */}
+            <div className="relative flex-1 max-w-md">
+              <svg
+                xmlns="http://www.w3.org/2000/svg"
+                viewBox="0 0 20 20"
+                fill="currentColor"
+                className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
+              >
+                <path
+                  fillRule="evenodd"
+                  d="M9 3.5a5.5 5.5 0 100 11 5.5 5.5 0 000-11zM2 9a7 7 0 1112.452 4.391l3.328 3.329a.75.75 0 11-1.06 1.06l-3.329-3.328A7 7 0 012 9z"
+                  clipRule="evenodd"
+                />
+              </svg>
+              <input
+                type="text"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Search name, phone, company, location..."
+                className="w-full pl-9 pr-8 py-2 rounded-lg bg-slate-50/70 border border-slate-200 text-xs text-slate-900 placeholder:text-slate-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-600 transition-colors"
               />
-            </svg>
+              {searchQuery && (
+                <button
+                  type="button"
+                  onClick={() => setSearchQuery("")}
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 text-xs p-1 cursor-pointer"
+                  aria-label="Clear search"
+                >
+                  ✕
+                </button>
+              )}
+            </div>
+
+            {/* Category Filter Chips */}
+            <div className="flex items-center gap-1.5 overflow-x-auto pb-1 md:pb-0 scrollbar-none">
+              <button
+                type="button"
+                onClick={() => setSelectedCategory("all")}
+                className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+                  selectedCategory === "all"
+                    ? "bg-[#075e54] text-white shadow-xs"
+                    : "bg-slate-50 hover:bg-emerald-50/60 hover:text-emerald-900 text-slate-600 border border-slate-200/70"
+                }`}
+              >
+                All Contacts
+              </button>
+
+              {categories.map((cat) => {
+                const isSelected = selectedCategory.toLowerCase() === cat.toLowerCase();
+                return (
+                  <button
+                    key={cat}
+                    type="button"
+                    onClick={() => setSelectedCategory(cat)}
+                    className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+                      isSelected
+                        ? "bg-[#075e54] text-white shadow-xs"
+                        : "bg-slate-50 hover:bg-emerald-50/60 hover:text-emerald-900 text-slate-600 border border-slate-200/70"
+                    }`}
+                  >
+                    {cat}
+                  </button>
+                );
+              })}
+            </div>
           </div>
-          <input
-            type="text"
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Search contacts by name or phone..."
-            className="w-full rounded-xl bg-slate-50 border border-slate-200 pl-9 pr-3.5 py-1.5 text-xs text-slate-800 placeholder:text-slate-400 focus:bg-white focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
-          />
+
+          {/* Bulk Selection Bar */}
+          {selectedIds.size > 0 && (
+            <div className="flex items-center justify-between p-2.5 rounded-lg bg-[#075e54] border border-[#064e46] text-white text-xs animate-in fade-in duration-150 shadow-xs">
+              <div className="flex items-center gap-2 font-medium px-1">
+                <span className="flex h-1.5 w-1.5 rounded-full bg-emerald-300" />
+                <span>
+                  {selectedIds.size} contact{selectedIds.size === 1 ? "" : "s"} selected
+                </span>
+              </div>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setSelectedIds(new Set())}
+                  className="px-2.5 py-1 rounded-md text-xs font-medium text-emerald-100 hover:text-white hover:bg-[#064e46] transition-colors cursor-pointer"
+                >
+                  Deselect all
+                </button>
+                <button
+                  type="button"
+                  onClick={handleBulkDelete}
+                  disabled={isPending}
+                  className="inline-flex items-center gap-1.5 px-3 py-1 rounded-md bg-red-600 hover:bg-red-700 text-white text-xs font-medium transition-colors cursor-pointer disabled:opacity-50"
+                >
+                  Delete Selected
+                </button>
+              </div>
+            </div>
+          )}
         </div>
 
-        {/* Category Filter */}
-        <div className="flex items-center gap-2 self-end sm:self-center">
-          <label htmlFor="agentContactCategory" className="text-xs text-slate-500 font-medium">
-            Category:
-          </label>
-          <select
-            id="agentContactCategory"
-            value={selectedCategory}
-            onChange={(e) => setSelectedCategory(e.target.value)}
-            className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs text-slate-700 focus:bg-white focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
-          >
-            <option value="all">All Categories</option>
-            {categories.map((c) => (
-              <option key={c} value={c}>
-                {c}
-              </option>
-            ))}
-          </select>
-        </div>
-      </div>
-
-      {/* Bulk Action Banner */}
-      {selectedIds.size > 0 && (
-        <div className="flex items-center justify-between px-4 py-2.5 rounded-2xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-900 font-semibold">
-          <span>{selectedIds.size} contact{selectedIds.size > 1 ? "s" : ""} selected</span>
-          <button
-            type="button"
-            onClick={handleBulkDelete}
-            disabled={isPending}
-            className="px-3 py-1 rounded-xl bg-red-600 text-white font-semibold hover:bg-red-500 transition-colors cursor-pointer disabled:opacity-50"
-          >
-            Delete Selected
-          </button>
-        </div>
-      )}
-
-      {/* Contacts Table */}
-      <div className="rounded-2xl bg-white border border-slate-200/90 shadow-2xs overflow-hidden">
+        {/* Contacts Table */}
         {isLoading ? (
           <div className="p-12 text-center text-xs text-slate-400">
-            <div className="inline-block animate-spin h-6 w-6 border-2 border-emerald-600 border-t-transparent rounded-full mb-3" />
+            <div className="inline-block animate-spin h-5 w-5 border-2 border-emerald-600 border-t-transparent rounded-full mb-2" />
             <p>Loading contacts...</p>
           </div>
         ) : contactsList.length === 0 ? (
-          <div className="p-12 text-center text-slate-500">
-            <p className="text-sm font-semibold">No contacts found</p>
-            <p className="text-xs text-slate-400 mt-1">
-              Try adjusting your search criteria or add a new contact above.
+          <div className="p-10 text-center">
+            <div className="h-10 w-10 rounded-lg bg-emerald-50 text-emerald-700 flex items-center justify-center mx-auto mb-3 border border-emerald-200/60">
+              <svg
+                xmlns="http://www.w3.org/2000/svg"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                className="w-5 h-5"
+              >
+                <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+                <circle cx="9" cy="7" r="4" />
+                <path d="M22 21v-2a4 4 0 0 0-3-3.87" />
+                <path d="M16 3.13a4 4 0 0 1 0 7.75" />
+              </svg>
+            </div>
+            <h3 className="text-sm font-semibold text-slate-900">
+              {searchQuery || selectedCategory !== "all"
+                ? "No matching contacts"
+                : "No contacts yet"}
+            </h3>
+            <p className="text-xs text-slate-500 max-w-sm mx-auto mt-1">
+              {searchQuery || selectedCategory !== "all"
+                ? "Try adjusting your search terms or category filter."
+                : "Add your customer contact phone numbers or import a CSV file."}
             </p>
           </div>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse text-xs">
-              <thead className="bg-slate-50/80 text-slate-400 font-semibold border-b border-slate-100 uppercase tracking-wider text-[10px]">
+              <thead className="bg-slate-50/75 text-slate-500 font-semibold border-b border-slate-100 text-[11px] uppercase tracking-wider">
                 <tr>
-                  <th className="py-3 pl-4 pr-2 w-10">
+                  <th className="py-3 pl-4 pr-2 w-8">
                     <input
                       type="checkbox"
                       checked={isAllSelected}
                       onChange={handleToggleSelectAll}
-                      className="rounded border-slate-300 text-emerald-600 focus:ring-emerald-500 h-4 w-4 cursor-pointer"
+                      className="rounded border-slate-300 text-emerald-600 focus:ring-emerald-500 h-3.5 w-3.5 cursor-pointer"
                     />
                   </th>
-                  <th className="py-3 px-3">Contact</th>
+                  <th
+                    className="py-3 px-3 cursor-pointer select-none hover:text-emerald-900"
+                    onClick={() => {
+                      setSortField("name");
+                      setSortOrder(sortOrder === "asc" ? "desc" : "asc");
+                    }}
+                  >
+                    <div className="flex items-center gap-1">
+                      <span>Contact</span>
+                      {sortField === "name" && (
+                        <span className="text-emerald-700 font-bold">
+                          {sortOrder === "asc" ? "↑" : "↓"}
+                        </span>
+                      )}
+                    </div>
+                  </th>
                   <th className="py-3 px-3">Category</th>
                   <th className="py-3 px-3">Company & Location</th>
-                  <th className="py-3 px-3">Created</th>
+                  <th
+                    className="py-3 px-3 cursor-pointer select-none hover:text-emerald-900"
+                    onClick={() => {
+                      setSortField("createdAt");
+                      setSortOrder(sortOrder === "asc" ? "desc" : "asc");
+                    }}
+                  >
+                    <div className="flex items-center gap-1">
+                      <span>Date Added</span>
+                      {sortField === "createdAt" && (
+                        <span className="text-emerald-700 font-bold">
+                          {sortOrder === "asc" ? "↑" : "↓"}
+                        </span>
+                      )}
+                    </div>
+                  </th>
                   <th className="py-3 pr-4 pl-3 text-right">Actions</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100 font-medium text-slate-700">
+              <tbody className="divide-y divide-slate-100 font-normal text-slate-700">
                 {contactsList.map((contact) => {
                   const isSelected = selectedIds.has(contact.id);
                   const isRowDeleting = deletingId === contact.id;
@@ -421,7 +573,7 @@ export default function AgentContactsClient({
                     <tr
                       key={contact.id}
                       onClick={() => setSelectedContactForDrawer(contact)}
-                      className={`hover:bg-slate-50/70 transition-colors cursor-pointer ${
+                      className={`hover:bg-slate-50/80 transition-colors cursor-pointer ${
                         isSelected ? "bg-emerald-50/30" : ""
                       } ${isRowDeleting ? "opacity-40" : ""}`}
                     >
@@ -434,21 +586,21 @@ export default function AgentContactsClient({
                           type="checkbox"
                           checked={isSelected}
                           onChange={() => {}}
-                          className="rounded border-slate-300 text-emerald-600 focus:ring-emerald-500 h-4 w-4 cursor-pointer"
+                          className="rounded border-slate-300 text-emerald-600 focus:ring-emerald-500 h-3.5 w-3.5 cursor-pointer"
                         />
                       </td>
 
-                      {/* Name & Phone */}
+                      {/* Contact: Avatar + Name + Phone */}
                       <td className="py-3 px-3">
                         <div className="flex items-center gap-2.5">
-                          <div className="h-8 w-8 rounded-xl bg-gradient-to-br from-emerald-500/15 to-teal-600/15 text-emerald-700 font-bold flex items-center justify-center text-xs shrink-0">
+                          <div className="h-7 w-7 rounded-lg bg-emerald-50 text-emerald-800 font-semibold flex items-center justify-center text-xs shrink-0 border border-emerald-200/80">
                             {getInitials(contact.name, contact.phoneNumber)}
                           </div>
                           <div>
                             <div className="font-semibold text-slate-900 text-xs">
                               {contact.name || "Unnamed Contact"}
                             </div>
-                            <div className="font-mono text-[11px] text-slate-500">
+                            <div className="font-mono text-[11px] text-slate-500 mt-0.5">
                               {contact.phoneNumber}
                             </div>
                           </div>
@@ -458,11 +610,11 @@ export default function AgentContactsClient({
                       {/* Category */}
                       <td className="py-3 px-3">
                         {contact.category ? (
-                          <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-semibold bg-slate-100 text-slate-700">
+                          <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200/70">
                             {contact.category}
                           </span>
                         ) : (
-                          <span className="text-slate-400 text-[11px]">—</span>
+                          <span className="text-slate-300 text-xs">—</span>
                         )}
                       </td>
 
@@ -480,32 +632,37 @@ export default function AgentContactsClient({
                             )}
                           </div>
                         ) : (
-                          <span className="text-slate-400 text-xs">—</span>
+                          <span className="text-slate-300 text-xs">—</span>
                         )}
                       </td>
 
-                      {/* Created */}
-                      <td className="py-3 px-3 text-slate-400 text-[11px]">
+                      {/* Created Date */}
+                      <td className="py-3 px-3 text-slate-500 text-[11px]">
                         {contact.createdAt
-                          ? new Date(contact.createdAt).toLocaleDateString(undefined, {
-                              month: "short",
-                              day: "numeric",
-                              year: "numeric",
-                            })
+                          ? new Date(contact.createdAt).toLocaleDateString(
+                              undefined,
+                              {
+                                month: "short",
+                                day: "numeric",
+                                year: "numeric",
+                              }
+                            )
                           : "—"}
                       </td>
 
-                      {/* Actions: Direct to /agent/chats! */}
+                      {/* Actions */}
                       <td
                         className="py-3 pr-4 pl-3 text-right"
                         onClick={(e) => e.stopPropagation()}
                       >
                         <div className="flex items-center justify-end gap-1">
-                          {/* Direct Chat Link pointing to /agent/chats */}
+                          {/* Live Chat Link */}
                           <Link
-                            href={`/agent/chats?phone=${encodeURIComponent(contact.phoneNumber)}`}
-                            title="Chat with Contact"
-                            className="p-1.5 rounded-lg text-emerald-600 hover:bg-emerald-50 transition-colors"
+                            href={`/live-chats?phone=${encodeURIComponent(
+                              contact.phoneNumber
+                            )}`}
+                            title="Start WhatsApp Chat"
+                            className="p-1.5 rounded-md text-emerald-700 hover:text-emerald-900 hover:bg-emerald-100/70 bg-emerald-50 transition-colors"
                           >
                             <svg
                               xmlns="http://www.w3.org/2000/svg"
@@ -517,7 +674,7 @@ export default function AgentContactsClient({
                             </svg>
                           </Link>
 
-                          {/* Edit */}
+                          {/* Edit Contact */}
                           <button
                             type="button"
                             onClick={() => {
@@ -525,7 +682,7 @@ export default function AgentContactsClient({
                               setIsFormModalOpen(true);
                             }}
                             title="Edit Contact"
-                            className="p-1.5 rounded-lg text-slate-400 hover:text-emerald-700 hover:bg-emerald-50 transition-colors cursor-pointer"
+                            className="p-1 rounded-md text-slate-400 hover:text-emerald-800 hover:bg-emerald-50 transition-colors cursor-pointer"
                           >
                             <svg
                               xmlns="http://www.w3.org/2000/svg"
@@ -538,12 +695,12 @@ export default function AgentContactsClient({
                             </svg>
                           </button>
 
-                          {/* Delete */}
+                          {/* Delete Contact */}
                           <button
                             type="button"
                             onClick={() => handleDeleteContact(contact)}
                             title="Delete Contact"
-                            className="p-1.5 rounded-lg text-slate-400 hover:text-red-700 hover:bg-red-50 transition-colors cursor-pointer"
+                            className="p-1 rounded-md text-slate-400 hover:text-red-600 hover:bg-red-50 transition-colors cursor-pointer"
                           >
                             <svg
                               xmlns="http://www.w3.org/2000/svg"
@@ -565,32 +722,56 @@ export default function AgentContactsClient({
                 })}
               </tbody>
             </table>
-          </div>
-        )}
 
-        {/* Pagination */}
-        {pagination.totalPages > 1 && (
-          <div className="flex items-center justify-between px-4 py-3 border-t border-slate-100 bg-slate-50/50 text-xs">
-            <span className="text-slate-500">
-              Page {pagination.page} of {pagination.totalPages} ({pagination.total} total)
-            </span>
-            <div className="flex items-center gap-1.5">
-              <button
-                type="button"
-                disabled={pagination.page <= 1 || isLoading}
-                onClick={() => fetchContacts(pagination.page - 1, debouncedSearch, selectedCategory)}
-                className="px-2.5 py-1 rounded-lg border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
-              >
-                Previous
-              </button>
-              <button
-                type="button"
-                disabled={pagination.page >= pagination.totalPages || isLoading}
-                onClick={() => fetchContacts(pagination.page + 1, debouncedSearch, selectedCategory)}
-                className="px-2.5 py-1 rounded-lg border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
-              >
-                Next
-              </button>
+            {/* Pagination Controls */}
+            <div className="p-3.5 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500 bg-slate-50/50">
+              <div>
+                Showing{" "}
+                <span className="font-semibold text-slate-800">
+                  {Math.min(
+                    pagination.total,
+                    (pagination.page - 1) * pagination.pageSize + 1
+                  )}
+                </span>{" "}
+                to{" "}
+                <span className="font-semibold text-slate-800">
+                  {Math.min(
+                    pagination.total,
+                    pagination.page * pagination.pageSize
+                  )}
+                </span>{" "}
+                of{" "}
+                <span className="font-semibold text-slate-800">
+                  {pagination.total}
+                </span>{" "}
+                contacts
+              </div>
+
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  disabled={pagination.page <= 1 || isLoading}
+                  onClick={() => fetchContacts(pagination.page - 1)}
+                  className="px-2.5 py-1 rounded-md border border-slate-200 bg-white hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed transition-colors text-slate-700 text-xs font-medium cursor-pointer"
+                >
+                  Previous
+                </button>
+
+                <span className="px-2 py-1 text-slate-600 text-xs font-medium">
+                  {pagination.page} / {pagination.totalPages || 1}
+                </span>
+
+                <button
+                  type="button"
+                  disabled={
+                    pagination.page >= pagination.totalPages || isLoading
+                  }
+                  onClick={() => fetchContacts(pagination.page + 1)}
+                  className="px-2.5 py-1 rounded-md border border-slate-200 bg-white hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed transition-colors text-slate-700 text-xs font-medium cursor-pointer"
+                >
+                  Next
+                </button>
+              </div>
             </div>
           </div>
         )}
@@ -607,27 +788,39 @@ export default function AgentContactsClient({
         onSuccess={handleFormSuccess}
       />
 
-      {/* CSV Import Modal */}
+      {/* Import CSV Modal */}
       <CsvImportModal
         isOpen={isImportModalOpen}
         onClose={() => setIsImportModalOpen(false)}
-        onSuccess={() => fetchContacts(1, debouncedSearch, selectedCategory)}
+        onSuccess={() => fetchContacts(1)}
       />
 
       {/* Contact Details Drawer */}
       <ContactDetailsDrawer
-        contact={selectedContactForDrawer}
         isOpen={Boolean(selectedContactForDrawer)}
+        contact={selectedContactForDrawer}
         onClose={() => setSelectedContactForDrawer(null)}
-        onEdit={(contact) => {
+        onEdit={(contactToEdit) => {
           setSelectedContactForDrawer(null);
-          setEditingContact(contact);
+          setEditingContact(contactToEdit);
           setIsFormModalOpen(true);
         }}
-        onDelete={(contact) => {
+        onDelete={(contactToDelete) => {
           setSelectedContactForDrawer(null);
-          handleDeleteContact(contact);
+          handleDeleteContact(contactToDelete);
         }}
+      />
+
+      {/* Delete Contact Confirmation Modal */}
+      <DeleteContactModal
+        isOpen={deleteModalState.isOpen}
+        onClose={() => {
+          if (!isDeleting) setDeleteModalState({ isOpen: false });
+        }}
+        onConfirm={handleConfirmDelete}
+        contact={deleteModalState.contact}
+        count={deleteModalState.isBulk ? selectedIds.size : 0}
+        isDeleting={isDeleting}
       />
     </div>
   );

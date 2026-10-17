@@ -6,6 +6,7 @@ import { type Campaign, type Contact, type BusinessCredential } from "@/lib/db/s
 import { formatMessagingTier } from "@/lib/meta/constants";
 import { type CampaignWithStats } from "@/lib/db/queries/campaigns";
 import CampaignProgressModal from "./CampaignProgressModal";
+import DeleteCampaignModal from "./DeleteCampaignModal";
 import {
   deleteCampaignAction,
   toggleCampaignStatusAction,
@@ -32,6 +33,10 @@ export default function CampaignsClient({
 
   // Modal State for Progress Monitoring
   const [monitoringCampaign, setMonitoringCampaign] = useState<Campaign | null>(null);
+
+  // Modal State for Delete Confirmation
+  const [deletingCampaign, setDeletingCampaign] = useState<Campaign | null>(null);
+  const [isDeleting, setIsDeleting] = useState(false);
 
   // Toast Notification
   const [toastMessage, setToastMessage] = useState<{
@@ -116,20 +121,23 @@ export default function CampaignsClient({
     };
   }, [campaignsList]);
 
-  const handleDeleteCampaign = (campaign: Campaign) => {
-    if (!window.confirm(`Are you sure you want to delete campaign "${campaign.name}"?`)) {
-      return;
-    }
-
-    startTransition(async () => {
-      const res = await deleteCampaignAction(campaign.id);
+  const handleConfirmDelete = async () => {
+    if (!deletingCampaign) return;
+    setIsDeleting(true);
+    try {
+      const res = await deleteCampaignAction(deletingCampaign.id);
       if (!res.success) {
         showToast(res.error || "Failed to delete campaign.", "error");
       } else {
-        setCampaignsList((prev) => prev.filter((c) => c.id !== campaign.id));
+        setCampaignsList((prev) => prev.filter((c) => c.id !== deletingCampaign.id));
         showToast("Campaign deleted successfully.");
+        setDeletingCampaign(null);
       }
-    });
+    } catch {
+      showToast("An unexpected error occurred.", "error");
+    } finally {
+      setIsDeleting(false);
+    }
   };
 
   const handleToggleStatus = (campaign: Campaign) => {
@@ -262,7 +270,7 @@ export default function CampaignsClient({
       {/* Toast Notification */}
       {toastMessage && (
         <div
-          className={`fixed bottom-5 right-5 z-50 flex items-center gap-2 px-4 py-3 rounded-2xl shadow-xl border text-xs font-semibold animate-in slide-in-from-bottom-3 duration-200 ${
+          className={`fixed bottom-5 right-5 z-50 flex items-center gap-2 px-4 py-3 rounded-xl shadow-xl border text-xs font-semibold animate-in slide-in-from-bottom-3 duration-200 ${
             toastMessage.type === "success"
               ? "bg-[#075e54] text-white border-emerald-600 shadow-xl"
               : "bg-rose-600 text-white border-rose-700"
@@ -273,7 +281,7 @@ export default function CampaignsClient({
               xmlns="http://www.w3.org/2000/svg"
               viewBox="0 0 20 20"
               fill="currentColor"
-              className="w-4 h-4 text-emerald-400"
+              className="w-4 h-4 text-emerald-300"
             >
               <path
                 fillRule="evenodd"
@@ -300,26 +308,26 @@ export default function CampaignsClient({
       )}
 
       {/* Top Banner Card with Header and Primary Action */}
-      <div className="rounded-3xl bg-white border border-slate-200/90 shadow-xs p-6 sm:p-7 space-y-6">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 border-b border-slate-100">
+      <div className="rounded-xl bg-white border border-slate-200/90 shadow-xs p-5 sm:p-6 space-y-5">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-5 border-b border-slate-100">
           <div>
-            <div className="flex items-center gap-2">
-              <h2 className="text-lg font-bold text-slate-900 tracking-tight">
+            <div className="flex items-center gap-2.5">
+              <h2 className="text-xl font-bold text-emerald-950 tracking-tight">
                 Broadcast Campaigns
               </h2>
-              <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-slate-100 text-slate-700">
+              <span className="px-2.5 py-0.5 rounded-md text-xs font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200/70">
                 {campaignsList.length} Total
               </span>
             </div>
-            <p className="text-xs text-slate-500 mt-1 max-w-xl">
-              Launch, schedule, and analyze targeted WhatsApp broadcasts to your customer audience with verified Meta templates.
+            <p className="text-sm text-slate-600 mt-1 max-w-xl leading-relaxed">
+              Create, schedule, and analyze targeted WhatsApp broadcast campaigns to engage your customer audience.
             </p>
           </div>
 
           <div className="flex items-center gap-2.5">
             <Link
               href={`${basePath}/new`}
-              className="inline-flex items-center gap-2 rounded-xl bg-[#075e54] hover:bg-[#064e46] text-white font-semibold px-4 py-2.5 text-xs shadow-xs transition-all cursor-pointer"
+              className="inline-flex items-center gap-2 rounded-lg bg-[#075e54] hover:bg-[#064e46] text-white font-semibold px-4 py-2.5 text-sm shadow-xs transition-all cursor-pointer"
             >
               <svg
                 xmlns="http://www.w3.org/2000/svg"
@@ -337,9 +345,9 @@ export default function CampaignsClient({
         {/* Minimalist Key Metric Cards */}
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
           {/* Card 1: Active Broadcasts */}
-          <div className="p-4 rounded-2xl bg-slate-50/70 border border-slate-200/80 space-y-1">
-            <div className="flex items-center justify-between text-xs text-slate-500">
-              <span className="font-medium">Active / Running</span>
+          <div className="p-4 rounded-lg bg-slate-50/70 border border-slate-200/80 space-y-1.5">
+            <div className="flex items-center justify-between text-xs font-semibold text-slate-600">
+              <span>Active / Running</span>
               {stats.activeCount > 0 && (
                 <span className="relative flex h-2 w-2">
                   <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
@@ -347,49 +355,49 @@ export default function CampaignsClient({
                 </span>
               )}
             </div>
-            <div className="text-2xl font-bold text-slate-900 tracking-tight">
+            <div className="text-2xl font-bold text-emerald-950 tracking-tight font-mono">
               {stats.activeCount}
             </div>
-            <p className="text-[11px] text-slate-400">
+            <p className="text-xs text-slate-500">
               {stats.pendingCount} scheduled / queued
             </p>
           </div>
 
           {/* Card 2: Total Messages Dispatched */}
-          <div className="p-4 rounded-2xl bg-slate-50/70 border border-slate-200/80 space-y-1">
-            <div className="text-xs text-slate-500 font-medium">
+          <div className="p-4 rounded-lg bg-slate-50/70 border border-slate-200/80 space-y-1.5">
+            <div className="text-xs font-semibold text-slate-600">
               Total Messages Dispatched
             </div>
-            <div className="text-2xl font-bold text-emerald-600 tracking-tight">
+            <div className="text-2xl font-bold text-[#075e54] tracking-tight font-mono">
               {stats.totalDispatched.toLocaleString()}
             </div>
-            <p className="text-[11px] text-slate-400">
+            <p className="text-xs text-slate-500">
               Across {campaignsList.length} campaigns
             </p>
           </div>
 
           {/* Card 3: Overall Delivery Rate */}
-          <div className="p-4 rounded-2xl bg-slate-50/70 border border-slate-200/80 space-y-1">
-            <div className="text-xs text-slate-500 font-medium">
+          <div className="p-4 rounded-lg bg-slate-50/70 border border-slate-200/80 space-y-1.5">
+            <div className="text-xs font-semibold text-slate-600">
               Delivery Success Rate
             </div>
-            <div className="text-2xl font-bold text-sky-600 tracking-tight">
+            <div className="text-2xl font-bold text-teal-700 tracking-tight font-mono">
               {stats.overallDeliveryRate}%
             </div>
-            <p className="text-[11px] text-slate-400">
+            <p className="text-xs text-slate-500">
               {stats.totalDelivered.toLocaleString()} confirmed delivered
             </p>
           </div>
 
           {/* Card 4: Read Rate / Engagement */}
-          <div className="p-4 rounded-2xl bg-slate-50/70 border border-slate-200/80 space-y-1">
-            <div className="text-xs text-slate-500 font-medium">
+          <div className="p-4 rounded-lg bg-slate-50/70 border border-slate-200/80 space-y-1.5">
+            <div className="text-xs font-semibold text-slate-600">
               Read / Open Rate
             </div>
-            <div className="text-2xl font-bold text-indigo-600 tracking-tight">
+            <div className="text-2xl font-bold text-emerald-800 tracking-tight font-mono">
               {stats.overallReadRate}%
             </div>
-            <p className="text-[11px] text-slate-400">
+            <p className="text-xs text-slate-500">
               {stats.totalRead.toLocaleString()} read receipts
             </p>
           </div>
@@ -397,7 +405,7 @@ export default function CampaignsClient({
       </div>
 
       {/* Main Campaign List Section */}
-      <div className="rounded-3xl bg-white border border-slate-200/90 shadow-xs p-5 sm:p-7 space-y-5">
+      <div className="rounded-xl bg-white border border-slate-200/90 shadow-xs p-5 sm:p-6 space-y-4">
         {/* Search & Filter Toolbar */}
         <div className="flex flex-col sm:flex-row items-center justify-between gap-3">
           <div className="relative w-full sm:w-80">
@@ -418,7 +426,7 @@ export default function CampaignsClient({
               placeholder="Search campaigns by name..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full pl-10 pr-4 py-2 rounded-xl border border-slate-200 bg-slate-50/60 text-xs text-slate-900 placeholder:text-slate-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-slate-900/5 focus:border-slate-400 transition-all"
+              className="w-full pl-10 pr-4 py-2 rounded-lg border border-slate-200 bg-slate-50/60 text-sm text-emerald-950 placeholder:text-slate-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/10 focus:border-emerald-600 transition-all font-normal"
             />
           </div>
 
@@ -434,10 +442,10 @@ export default function CampaignsClient({
                 key={f.val}
                 type="button"
                 onClick={() => setStatusFilter(f.val)}
-                className={`px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition-all cursor-pointer ${
+                className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition-all cursor-pointer ${
                   statusFilter === f.val
-                    ? "bg-[#075e54] text-white shadow-xs font-semibold"
-                    : "bg-slate-100/80 hover:bg-emerald-50 text-slate-600 hover:text-emerald-950 font-medium"
+                    ? "bg-[#075e54] text-white shadow-xs"
+                    : "bg-slate-100 hover:bg-emerald-50 text-slate-700 hover:text-emerald-900"
                 }`}
               >
                 {f.label}
@@ -449,15 +457,15 @@ export default function CampaignsClient({
 
         {/* Campaign List Table or Empty State */}
         {filteredCampaigns.length === 0 ? (
-          <div className="p-12 rounded-2xl border-2 border-dashed border-slate-200 text-center space-y-3">
-            <div className="h-12 w-12 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center mx-auto shadow-2xs">
+          <div className="p-10 rounded-xl border-2 border-dashed border-slate-200 text-center space-y-3">
+            <div className="h-11 w-11 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center mx-auto shadow-2xs">
               <svg
                 xmlns="http://www.w3.org/2000/svg"
                 viewBox="0 0 24 24"
                 fill="none"
                 stroke="currentColor"
                 strokeWidth="2"
-                className="w-6 h-6"
+                className="w-5 h-5"
               >
                 <path d="m3 11 18-5v12L3 13v-2z" />
                 <path d="M11.6 16.8a3 3 0 1 1-5.8-1.6" />
@@ -476,16 +484,16 @@ export default function CampaignsClient({
             <div>
               <Link
                 href={`${basePath}/new`}
-                className="inline-flex items-center gap-2 rounded-xl bg-[#075e54] hover:bg-[#064e46] text-white font-semibold px-4 py-2.5 text-xs shadow-xs transition-all cursor-pointer"
+                className="inline-flex items-center gap-2 rounded-lg bg-[#075e54] hover:bg-[#064e46] text-white font-semibold px-4 py-2.5 text-xs shadow-xs transition-all cursor-pointer"
               >
                 <span>Create Your First Campaign</span>
               </Link>
             </div>
           </div>
         ) : (
-          <div className="overflow-x-auto rounded-2xl border border-slate-200/90">
+          <div className="overflow-x-auto rounded-lg border border-slate-200/90">
             <table className="w-full text-left text-xs text-slate-600">
-              <thead className="bg-slate-50/80 text-slate-700 font-bold border-b border-slate-200/80">
+              <thead className="bg-slate-50/80 text-emerald-950 font-bold border-b border-slate-200/80">
                 <tr>
                   <th className="px-4 py-3">Campaign</th>
                   <th className="px-4 py-3">Status & Progress</th>
@@ -506,14 +514,14 @@ export default function CampaignsClient({
                   return (
                     <tr
                       key={c.id}
-                      className="hover:bg-slate-50/60 transition-colors group"
+                      className="hover:bg-emerald-50/20 transition-colors group"
                     >
                       {/* Campaign Name & Created Date */}
                       <td className="px-4 py-3.5">
-                        <div className="font-bold text-slate-900 text-xs truncate max-w-[200px]">
+                        <div className="font-semibold text-emerald-950 text-sm truncate max-w-[200px]">
                           {c.name}
                         </div>
-                        <span className="text-[10px] text-slate-400">
+                        <span className="text-xs text-slate-500">
                           Created {new Date(c.createdAt).toLocaleDateString()}
                         </span>
                       </td>
@@ -529,33 +537,33 @@ export default function CampaignsClient({
                           <div className="flex flex-wrap gap-1.5 items-center">
                             <span
                               title="Sent messages"
-                              className="px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200/70 text-[10px] font-semibold font-mono"
+                              className="px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200/70 text-xs font-semibold font-mono"
                             >
                               Sent: {cStats.sent}
                             </span>
                             <span
                               title="Delivered receipts"
-                              className="px-2 py-0.5 rounded-md bg-sky-50 text-sky-700 border border-sky-200/70 text-[10px] font-semibold font-mono"
+                              className="px-2 py-0.5 rounded-md bg-sky-50 text-sky-700 border border-sky-200/70 text-xs font-semibold font-mono"
                             >
                               Deliv: {cStats.delivered}
                             </span>
                             <span
                               title="Read receipts"
-                              className="px-2 py-0.5 rounded-md bg-indigo-50 text-indigo-700 border border-indigo-200/70 text-[10px] font-semibold font-mono"
+                              className="px-2 py-0.5 rounded-md bg-indigo-50 text-indigo-700 border border-indigo-200/70 text-xs font-semibold font-mono"
                             >
                               Read: {cStats.read}
                             </span>
                             {cStats.failed > 0 && (
                               <span
                                 title="Delivery failures"
-                                className="px-2 py-0.5 rounded-md bg-rose-50 text-rose-700 border border-rose-200/70 text-[10px] font-bold font-mono"
+                                className="px-2 py-0.5 rounded-md bg-rose-50 text-rose-700 border border-rose-200/70 text-xs font-bold font-mono"
                               >
                                 Fail: {cStats.failed}
                               </span>
                             )}
                           </div>
                         ) : (
-                          <span className="text-slate-400 text-[11px] italic">
+                          <span className="text-slate-400 text-xs italic">
                             No dispatch records yet
                           </span>
                         )}
@@ -563,40 +571,40 @@ export default function CampaignsClient({
 
                       {/* Audience Filters */}
                       <td className="px-4 py-3.5">
-                        <div className="flex flex-wrap gap-1 items-center max-w-xs">
+                        <div className="flex flex-wrap gap-1.5 items-center max-w-xs">
                           {categories.length > 0 ? (
                             categories.map((cat) => (
                               <span
                                 key={cat}
-                                className="px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 text-[10px] font-medium"
+                                className="px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 text-xs font-medium"
                               >
                                 {cat}
                               </span>
                             ))
                           ) : (
-                            <span className="text-[10px] text-slate-500 font-medium">
+                            <span className="text-xs text-slate-500 font-medium">
                               All Contacts
                             </span>
                           )}
                           {c.gender && c.gender !== "all" && (
-                            <span className="px-2 py-0.5 rounded-md bg-purple-50 text-purple-700 border border-purple-100 text-[10px] font-medium capitalize">
+                            <span className="px-2 py-0.5 rounded-md bg-purple-50 text-purple-700 border border-purple-100 text-xs font-medium capitalize">
                               {c.gender}
                             </span>
                           )}
-                          <span className="text-[10px] text-slate-400 font-mono">
+                          <span className="text-xs text-slate-500 font-mono">
                             • {c.dailyLimit}/day
                           </span>
                         </div>
                       </td>
 
                       {/* Schedule info */}
-                      <td className="px-4 py-3.5 text-[11px] text-slate-600 whitespace-nowrap">
+                      <td className="px-4 py-3.5 text-xs text-slate-600 whitespace-nowrap">
                         {c.scheduledAt ? (
                           <div className="space-y-0.5">
                             <span className="font-medium text-slate-800">
                               {new Date(c.scheduledAt).toLocaleDateString()}
                             </span>
-                            <p className="text-[10px] text-slate-400 font-mono">
+                            <p className="text-xs text-slate-500 font-mono">
                               {new Date(c.scheduledAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
                             </p>
                           </div>
@@ -654,7 +662,7 @@ export default function CampaignsClient({
                           {/* Edit Link */}
                           <Link
                             href={`${basePath}/${c.id}/edit`}
-                            className="p-1.5 rounded-lg text-slate-400 hover:text-slate-800 hover:bg-slate-100 transition-colors cursor-pointer inline-flex items-center justify-center"
+                            className="p-1.5 rounded-lg text-slate-400 hover:text-emerald-700 hover:bg-emerald-50 transition-colors cursor-pointer inline-flex items-center justify-center"
                             title="Edit Campaign"
                           >
                             <svg
@@ -671,7 +679,7 @@ export default function CampaignsClient({
                           {/* Delete Action */}
                           <button
                             type="button"
-                            onClick={() => handleDeleteCampaign(c)}
+                            onClick={() => setDeletingCampaign(c)}
                             className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
                             title="Delete Campaign"
                           >
@@ -713,6 +721,17 @@ export default function CampaignsClient({
             );
           }
         }}
+      />
+
+      {/* Campaign Delete Confirmation Modal */}
+      <DeleteCampaignModal
+        isOpen={Boolean(deletingCampaign)}
+        onClose={() => {
+          if (!isDeleting) setDeletingCampaign(null);
+        }}
+        onConfirm={handleConfirmDelete}
+        campaign={deletingCampaign}
+        isDeleting={isDeleting}
       />
     </div>
   );

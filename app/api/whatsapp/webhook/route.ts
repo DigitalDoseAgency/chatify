@@ -396,22 +396,50 @@ export async function POST(req: NextRequest) {
         }
 
         if (field === "template_category_update") {
+          const tplName = value.message_template_name;
+          const newCategory = value.new_category;
+
           WebhookLogger.logLifecycleEvent("template_category_update", userId, {
             wabaId: effectiveWabaId,
             templateId: value.message_template_id,
-            templateName: value.message_template_name,
+            templateName: tplName,
             previousCategory: value.current_category || value.previous_category,
             currentCategory: value.current_category || value.previous_category,
-            newCategory: value.new_category,
+            newCategory: newCategory,
           });
+
+          // Automatically sync reclassified template category into campaigns using this template
+          if (tplName && newCategory) {
+            try {
+              const { db } = await import("@/lib/db");
+              const { campaigns } = await import("@/lib/db/schema");
+              const { sql } = await import("drizzle-orm");
+              await db
+                .update(campaigns)
+                .set({
+                  whatsappTemplateData: sql`jsonb_set(
+                    COALESCE(${campaigns.whatsappTemplateData}, '{}'::jsonb),
+                    '{category}',
+                    to_jsonb(${newCategory}::text)
+                  )`,
+                  updatedAt: new Date(),
+                })
+                .where(
+                  sql`${campaigns.userId} = ${userId} AND ${campaigns.whatsappTemplateData}->>'templateName' = ${tplName}`
+                );
+            } catch (syncErr) {
+              console.warn("[Webhook]: Could not sync reclassified template category into campaigns:", syncErr);
+            }
+          }
+
           publishRealtimeEvent("account:status", userId, {
             type: "template_category_update",
             wabaId: effectiveWabaId,
             templateId: value.message_template_id,
-            templateName: value.message_template_name,
+            templateName: tplName,
             previousCategory: value.current_category || value.previous_category,
             currentCategory: value.current_category || value.previous_category,
-            newCategory: value.new_category,
+            newCategory: newCategory,
             correctCategory: value.correct_category,
           }).catch(() => {});
           continue;

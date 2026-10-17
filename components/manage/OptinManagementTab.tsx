@@ -263,7 +263,7 @@ export default function OptinManagementTab({
     <div className="space-y-6 max-w-5xl animate-in fade-in duration-150">
       {/* Fallback Toast */}
       {internalToast && (
-        <div className="fixed bottom-6 right-6 z-50 flex items-center gap-2 px-4 py-3 rounded-xl bg-[#075e54] text-white shadow-xl text-xs font-semibold animate-in slide-in-from-bottom-2 duration-200">
+        <div className="fixed bottom-6 right-6 z-50 flex items-center gap-2 px-4 py-3 rounded-xl bg-[#008069] text-white shadow-xl text-xs font-semibold animate-in slide-in-from-bottom-2 duration-200">
           <svg
             className="w-4 h-4 text-emerald-300 shrink-0"
             fill="none"
@@ -281,8 +281,20 @@ export default function OptinManagementTab({
         </div>
       )}
 
-      {/* CARD 1: API Campaign Opt-out (Exact match to screenshot 2) */}
-      <div className="rounded-2xl bg-white border border-slate-200/90 p-5 sm:p-6 shadow-xs">
+      {/* Page Header */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div>
+          <h1 className="text-xl sm:text-2xl font-bold text-slate-800 tracking-tight">
+            Opt-in & Consent Management
+          </h1>
+          <p className="text-xs sm:text-sm text-slate-500 mt-1">
+            Manage customer consent keywords, automated opt-out compliance, and response messages
+          </p>
+        </div>
+      </div>
+
+      {/* CARD 1: API Campaign Opt-out */}
+      <div className="rounded-xl bg-white border border-slate-200/90 p-5 sm:p-6 shadow-xs">
         <div className="flex items-start justify-between gap-4">
           <div className="space-y-1">
             <h3 className="text-base font-semibold text-slate-800">
@@ -298,7 +310,7 @@ export default function OptinManagementTab({
             type="button"
             onClick={handleToggleApiCampaign}
             className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none ${
-              apiCampaignOptout ? "bg-[#075e54]" : "bg-slate-300"
+              apiCampaignOptout ? "bg-[#008069]" : "bg-slate-300"
             }`}
             role="switch"
             aria-checked={apiCampaignOptout}
@@ -312,8 +324,8 @@ export default function OptinManagementTab({
         </div>
       </div>
 
-      {/* CARD 2: Opt-out Keywords & Opt-out Response (Exact match to screenshot 2) */}
-      <div className="rounded-2xl bg-white border border-slate-200/90 p-5 sm:p-6 shadow-xs">
+      {/* CARD 2: Opt-out Keywords & Opt-out Response */}
+      <div className="rounded-xl bg-white border border-slate-200/90 p-5 sm:p-6 shadow-xs">
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
           {/* Left Column: Opt-out Keywords */}
           <div className="space-y-4 flex flex-col justify-between">
@@ -332,7 +344,7 @@ export default function OptinManagementTab({
                 {optoutKeywords.map((kw, idx) => (
                   <div
                     key={`${kw}-${idx}`}
-                    className="flex items-center justify-between px-4 py-2.5 rounded-lg bg-[#f1f3f5] text-slate-800 text-sm font-medium w-full sm:w-64 max-w-sm group shadow-2xs"
+                    className="flex items-center justify-between px-4 py-2.5 rounded-lg bg-slate-100 text-slate-800 text-sm font-medium w-full sm:w-64 max-w-sm group border border-slate-200/60 shadow-2xs"
                   >
                     <span>{kw}</span>
                     {optoutKeywords.length > 1 && (
@@ -365,13 +377,13 @@ export default function OptinManagementTab({
                       }
                     }}
                     placeholder="Enter keyword (e.g. Stop)"
-                    className="flex-1 px-3 py-1.5 rounded-lg border border-slate-300 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-[#075e54]"
+                    className="flex-1 px-3 py-1.5 rounded-lg border border-slate-300 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#008069]/20 focus:border-[#008069]"
                     autoFocus
                   />
                   <button
                     type="button"
                     onClick={handleAddOptoutKeyword}
-                    className="px-3 py-1.5 rounded-lg bg-[#075e54] text-white text-xs font-semibold hover:bg-[#064e46] transition-colors cursor-pointer"
+                    className="px-3 py-1.5 rounded-lg bg-[#008069] text-white text-xs font-semibold hover:bg-[#006a57] transition-colors cursor-pointer"
                   >
                     Add
                   </button>
@@ -391,7 +403,7 @@ export default function OptinManagementTab({
                   <button
                     type="button"
                     onClick={() => setIsAddingOptout(true)}
-                    className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#075e54] hover:text-[#064e46] transition-colors cursor-pointer pt-1"
+                    className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#008069] hover:text-[#006a57] transition-colors cursor-pointer pt-1"
                   >
                     <svg
                       className="w-4 h-4"
@@ -417,7 +429,7 @@ export default function OptinManagementTab({
               <button
                 type="button"
                 onClick={handleSaveOptoutSettings}
-                className="px-5 py-2.5 rounded-lg bg-[#075e54] hover:bg-[#064e46] text-white text-sm font-semibold shadow-xs transition-colors cursor-pointer"
+                className="px-5 py-2.5 rounded-lg bg-[#008069] hover:bg-[#006a57] text-white text-sm font-semibold shadow-xs transition-colors cursor-pointer"
               >
                 Save Settings
               </button>
@@ -437,7 +449,7 @@ export default function OptinManagementTab({
                     type="button"
                     onClick={handleToggleOptoutResponse}
                     className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none ${
-                      optoutResponseEnabled ? "bg-[#075e54]" : "bg-slate-300"
+                      optoutResponseEnabled ? "bg-[#008069]" : "bg-slate-300"
                     }`}
                     role="switch"
                     aria-checked={optoutResponseEnabled}
@@ -507,8 +519,8 @@ export default function OptinManagementTab({
         </div>
       </div>
 
-      {/* CARD 3: Opt-in Keywords & Opt-in Response (Exact match to screenshot 1) */}
-      <div className="rounded-2xl bg-white border border-slate-200/90 p-5 sm:p-6 shadow-xs">
+      {/* CARD 3: Opt-in Keywords & Opt-in Response */}
+      <div className="rounded-xl bg-white border border-slate-200/90 p-5 sm:p-6 shadow-xs">
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
           {/* Left Column: Opt-in Keywords */}
           <div className="space-y-4 flex flex-col justify-between">
@@ -527,7 +539,7 @@ export default function OptinManagementTab({
                 {optinKeywords.map((kw, idx) => (
                   <div
                     key={`${kw}-${idx}`}
-                    className="flex items-center justify-between px-4 py-2.5 rounded-lg bg-[#f1f3f5] text-slate-800 text-sm font-medium w-full sm:w-64 max-w-sm group shadow-2xs"
+                    className="flex items-center justify-between px-4 py-2.5 rounded-lg bg-slate-100 text-slate-800 text-sm font-medium w-full sm:w-64 max-w-sm group border border-slate-200/60 shadow-2xs"
                   >
                     <span>{kw}</span>
                     {optinKeywords.length > 1 && (
@@ -560,13 +572,13 @@ export default function OptinManagementTab({
                       }
                     }}
                     placeholder="Enter keyword (e.g. Allow)"
-                    className="flex-1 px-3 py-1.5 rounded-lg border border-slate-300 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-[#075e54]"
+                    className="flex-1 px-3 py-1.5 rounded-lg border border-slate-300 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#008069]/20 focus:border-[#008069]"
                     autoFocus
                   />
                   <button
                     type="button"
                     onClick={handleAddOptinKeyword}
-                    className="px-3 py-1.5 rounded-lg bg-[#075e54] text-white text-xs font-semibold hover:bg-[#064e46] transition-colors cursor-pointer"
+                    className="px-3 py-1.5 rounded-lg bg-[#008069] text-white text-xs font-semibold hover:bg-[#006a57] transition-colors cursor-pointer"
                   >
                     Add
                   </button>
@@ -586,7 +598,7 @@ export default function OptinManagementTab({
                   <button
                     type="button"
                     onClick={() => setIsAddingOptin(true)}
-                    className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#075e54] hover:text-[#064e46] transition-colors cursor-pointer pt-1"
+                    className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#008069] hover:text-[#006a57] transition-colors cursor-pointer pt-1"
                   >
                     <svg
                       className="w-4 h-4"
@@ -612,7 +624,7 @@ export default function OptinManagementTab({
               <button
                 type="button"
                 onClick={handleSaveOptinSettings}
-                className="px-5 py-2.5 rounded-lg bg-[#075e54] hover:bg-[#064e46] text-white text-sm font-semibold shadow-xs transition-colors cursor-pointer"
+                className="px-5 py-2.5 rounded-lg bg-[#008069] hover:bg-[#006a57] text-white text-sm font-semibold shadow-xs transition-colors cursor-pointer"
               >
                 Save Settings
               </button>
@@ -632,7 +644,7 @@ export default function OptinManagementTab({
                     type="button"
                     onClick={handleToggleOptinResponse}
                     className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none ${
-                      optinResponseEnabled ? "bg-[#075e54]" : "bg-slate-300"
+                      optinResponseEnabled ? "bg-[#008069]" : "bg-slate-300"
                     }`}
                     role="switch"
                     aria-checked={optinResponseEnabled}
@@ -704,10 +716,10 @@ export default function OptinManagementTab({
 
       {/* CONFIGURE MESSAGE MODAL */}
       {editingModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-xs animate-in fade-in duration-150">
-          <div className="bg-white rounded-2xl shadow-xl border border-slate-200 w-full max-w-md overflow-hidden p-6 space-y-4 animate-in zoom-in-95 duration-150">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-emerald-950/40 backdrop-blur-xs animate-in fade-in duration-150">
+          <div className="bg-white rounded-xl shadow-xl border border-slate-200 w-full max-w-md overflow-hidden p-6 space-y-4 animate-in zoom-in-95 duration-150">
             <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-              <h3 className="text-sm font-bold text-slate-900">
+              <h3 className="text-sm font-bold text-slate-800">
                 {editingModal === "optout"
                   ? "Configure Opt-out Response Message"
                   : "Configure Opt-in Response Message"}
@@ -730,7 +742,7 @@ export default function OptinManagementTab({
                 value={tempModalText}
                 onChange={(e) => setTempModalText(e.target.value)}
                 placeholder="Enter response message text..."
-                className="w-full rounded-xl border border-slate-200 p-3 text-xs sm:text-sm text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-[#075e54]"
+                className="w-full rounded-xl border border-slate-200 p-3 text-xs sm:text-sm text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#008069]/20 focus:border-[#008069]"
               />
               <span className="text-[10px] text-slate-400 block text-right">
                 {tempModalText.length} characters
@@ -748,7 +760,7 @@ export default function OptinManagementTab({
               <button
                 type="button"
                 onClick={handleSaveConfigureModal}
-                className="px-4 py-2 rounded-xl bg-[#075e54] hover:bg-[#064e46] text-white text-xs font-semibold shadow-xs transition-colors cursor-pointer"
+                className="px-4 py-2 rounded-xl bg-[#008069] hover:bg-[#006a57] text-white text-xs font-semibold shadow-xs transition-colors cursor-pointer"
               >
                 Save Message
               </button>

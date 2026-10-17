@@ -1,7 +1,10 @@
 "use client";
 
 import React, { useState, useMemo, useTransition } from "react";
-import { type MetaTemplate } from "@/lib/meta/templates";
+import {
+  type MetaTemplate,
+  getTemplatePreviewBodyText,
+} from "@/lib/meta/templates";
 import {
   getTemplatesAction,
   deleteTemplateAction,
@@ -42,7 +45,7 @@ export default function TemplatesClient({
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
 
-  // Sync with Meta API
+  // Sync templates
   const handleSync = () => {
     setErrorMessage(null);
     setSuccessMessage(null);
@@ -50,10 +53,10 @@ export default function TemplatesClient({
       const res = await getTemplatesAction();
       if (res.success && res.data) {
         setTemplates(res.data);
-        setSuccessMessage(`Successfully synchronized ${res.data.length} template(s) from Meta.`);
+        setSuccessMessage(`Successfully synchronized ${res.data.length} template(s).`);
         setTimeout(() => setSuccessMessage(null), 4000);
       } else {
-        setErrorMessage(res.error || "Failed to sync templates from Meta.");
+        setErrorMessage(res.error || "Failed to sync templates.");
       }
     });
   };
@@ -78,7 +81,7 @@ export default function TemplatesClient({
       const deletedName = templateToDelete.name;
       setTemplates((prev) => prev.filter((t) => t.name !== deletedName));
       setTemplateToDelete(null);
-      setSuccessMessage(`Template "${deletedName}" was deleted successfully from Meta.`);
+      setSuccessMessage(`Template "${deletedName}" was deleted successfully.`);
       setTimeout(() => setSuccessMessage(null), 4000);
     } else {
       setErrorMessage(res.error || `Failed to delete template "${templateToDelete.name}".`);
@@ -122,12 +125,12 @@ export default function TemplatesClient({
   const filteredTemplates = useMemo(() => {
     return templates.filter((t) => {
       const q = searchQuery.toLowerCase().trim();
-      const bodyComponent = t.components?.find((c) => c.type === "BODY");
-      const bodyText = bodyComponent?.text?.toLowerCase() || "";
+      const previewBody = getTemplatePreviewBodyText(t).toLowerCase();
       const matchesSearch =
         !q ||
         t.name.toLowerCase().includes(q) ||
-        bodyText.includes(q) ||
+        previewBody.includes(q) ||
+        t.category?.toLowerCase().includes(q) ||
         t.id.includes(q);
 
       if (!matchesSearch) return false;
@@ -158,35 +161,35 @@ export default function TemplatesClient({
   }, [templates, searchQuery, statusFilter, categoryFilter, languageFilter]);
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-4">
       {/* 1. Top Header Card */}
-      <div className="bg-white rounded-2xl border border-slate-200/90 p-5 sm:p-6 shadow-2xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div className="bg-white rounded-xl border border-slate-200 p-5 sm:p-6 shadow-2xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <div className="flex items-center gap-2.5 flex-wrap">
-            <h1 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">
+            <h1 className="text-xl sm:text-2xl font-bold text-emerald-950 tracking-tight">
               Message Templates
             </h1>
-            <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-50 border border-emerald-200 text-emerald-700">
-              Meta WhatsApp Cloud API
+            <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-semibold bg-emerald-50 border border-emerald-200 text-emerald-800 tracking-wide">
+              WhatsApp Business Templates
             </span>
             {wabaId && (
-              <span className="font-mono text-[11px] text-slate-400">
+              <span className="font-mono text-[11px] text-slate-500 font-medium">
                 WABA: {wabaId}
               </span>
             )}
           </div>
-          <p className="text-xs text-slate-500 mt-1.5">
-            Create, view, preview, and manage verified WhatsApp Business notification templates directly with Meta.
+          <p className="text-xs text-slate-600 mt-1 font-normal leading-relaxed">
+            Create, view, preview, and manage verified WhatsApp Business notification templates.
           </p>
         </div>
 
-        <div className="flex items-center gap-2.5 shrink-0 flex-wrap">
-          {/* Sync with Meta button */}
+        <div className="flex items-center gap-2 shrink-0 flex-wrap">
+          {/* Sync Templates button */}
           <button
             type="button"
             onClick={handleSync}
             disabled={isPending}
-            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 hover:border-slate-300 transition-all shadow-2xs cursor-pointer disabled:opacity-60"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 hover:border-slate-300 transition-all shadow-2xs cursor-pointer disabled:opacity-60"
           >
             <svg
               xmlns="http://www.w3.org/2000/svg"
@@ -196,24 +199,24 @@ export default function TemplatesClient({
               strokeWidth="2"
               strokeLinecap="round"
               strokeLinejoin="round"
-              className={`w-4 h-4 text-slate-600 ${isPending ? "animate-spin" : ""}`}
+              className={`w-3.5 h-3.5 text-slate-600 ${isPending ? "animate-spin" : ""}`}
             >
               <path d="M21.5 2v6h-6M21.34 15.57a10 10 0 1 1-.57-8.38l5.67-5.67" />
             </svg>
-            <span>{isPending ? "Syncing..." : "Sync with Meta"}</span>
+            <span>{isPending ? "Syncing..." : "Sync Templates"}</span>
           </button>
 
           {/* Create Template button (Opens Modal) */}
           <button
             type="button"
             onClick={() => setIsCreateModalOpen(true)}
-            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold text-white bg-[#008069] hover:bg-[#006e5a] shadow-md shadow-emerald-700/20 transition-all cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-semibold text-white bg-[#075e54] hover:bg-[#064e46] shadow-xs hover:shadow-sm transition-all cursor-pointer"
           >
             <svg
               xmlns="http://www.w3.org/2000/svg"
               viewBox="0 0 20 20"
               fill="currentColor"
-              className="w-4 h-4"
+              className="w-3.5 h-3.5"
             >
               <path d="M10.75 4.75a.75.75 0 0 0-1.5 0v4.5h-4.5a.75.75 0 0 0 0 1.5h4.5v4.5a.75.75 0 0 0 1.5 0v-4.5h4.5a.75.75 0 0 0 0-1.5h-4.5v-4.5Z" />
             </svg>
@@ -224,13 +227,13 @@ export default function TemplatesClient({
 
       {/* Alert Messages */}
       {errorMessage && (
-        <div className="p-4 rounded-2xl bg-red-50 border border-red-200 text-red-800 flex items-start justify-between gap-3 shadow-2xs">
+        <div className="p-3.5 rounded-xl bg-red-50 border border-red-200 text-red-800 flex items-start justify-between gap-3 shadow-2xs">
           <div className="flex items-start gap-2.5">
             <svg
               xmlns="http://www.w3.org/2000/svg"
               viewBox="0 0 20 20"
               fill="currentColor"
-              className="w-5 h-5 text-red-500 shrink-0 mt-0.5"
+              className="w-4 h-4 text-red-500 shrink-0 mt-0.5"
             >
               <path
                 fillRule="evenodd"
@@ -239,7 +242,7 @@ export default function TemplatesClient({
               />
             </svg>
             <div>
-              <p className="text-xs font-bold text-red-900">Meta API Notice</p>
+              <p className="text-xs font-bold text-red-900 tracking-tight">Template Notice</p>
               <p className="text-xs text-red-700 mt-0.5">{errorMessage}</p>
             </div>
           </div>
@@ -253,7 +256,7 @@ export default function TemplatesClient({
               xmlns="http://www.w3.org/2000/svg"
               viewBox="0 0 20 20"
               fill="currentColor"
-              className="w-4 h-4"
+              className="w-3.5 h-3.5"
             >
               <path d="M6.28 5.22a.75.75 0 0 0-1.06 1.06L8.94 10l-3.72 3.72a.75.75 0 1 0 1.06 1.06L10 11.06l3.72 3.72a.75.75 0 1 0 1.06-1.06L11.06 10l3.72-3.72a.75.75 0 0 0-1.06-1.06L10 8.94 6.28 5.22z" />
             </svg>
@@ -262,10 +265,10 @@ export default function TemplatesClient({
       )}
 
       {successMessage && (
-        <div className="p-4 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-800 flex items-center justify-between gap-3 shadow-2xs">
-          <div className="flex items-center gap-2.5">
-            <span className="h-2 w-2 rounded-full bg-emerald-500"></span>
-            <p className="text-xs font-semibold">{successMessage}</p>
+        <div className="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 flex items-center justify-between gap-3 shadow-2xs">
+          <div className="flex items-center gap-2">
+            <span className="h-1.5 w-1.5 rounded-full bg-emerald-600"></span>
+            <p className="text-xs font-semibold text-emerald-900">{successMessage}</p>
           </div>
           <button
             type="button"
@@ -277,7 +280,7 @@ export default function TemplatesClient({
               xmlns="http://www.w3.org/2000/svg"
               viewBox="0 0 20 20"
               fill="currentColor"
-              className="w-4 h-4"
+              className="w-3.5 h-3.5"
             >
               <path d="M6.28 5.22a.75.75 0 0 0-1.06 1.06L8.94 10l-3.72 3.72a.75.75 0 1 0 1.06 1.06L10 11.06l3.72 3.72a.75.75 0 1 0 1.06-1.06L11.06 10l3.72-3.72a.75.75 0 0 0-1.06-1.06L10 8.94 6.28 5.22z" />
             </svg>
@@ -286,11 +289,11 @@ export default function TemplatesClient({
       )}
 
       {/* 2. Four Metric Stats Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
         {/* Card 1: Total Templates */}
-        <div className="bg-white rounded-2xl border border-slate-200/90 p-5 shadow-2xs flex flex-col justify-between">
+        <div className="bg-white rounded-xl border border-slate-200 p-4 sm:p-5 shadow-2xs flex flex-col justify-between">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold text-slate-500">Total Templates</span>
+            <span className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Total Templates</span>
             <svg
               xmlns="http://www.w3.org/2000/svg"
               viewBox="0 0 24 24"
@@ -305,42 +308,42 @@ export default function TemplatesClient({
               <polyline points="14 2 14 8 20 8" />
             </svg>
           </div>
-          <div className="my-2.5">
-            <span className="text-2xl sm:text-3xl font-bold text-slate-900 tracking-tight">
+          <div className="my-2">
+            <span className="text-2xl sm:text-3xl font-bold text-emerald-950 tracking-tight font-mono">
               {metrics.total}
             </span>
           </div>
-          <span className="text-[11px] text-slate-400">Meta Business Account</span>
+          <span className="text-[11px] text-slate-500 font-medium">WhatsApp Account</span>
         </div>
 
         {/* Card 2: Approved */}
-        <div className="bg-white rounded-2xl border border-slate-200/90 p-5 shadow-2xs flex flex-col justify-between">
+        <div className="bg-white rounded-xl border border-slate-200 p-4 sm:p-5 shadow-2xs flex flex-col justify-between">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold text-emerald-600">Approved</span>
+            <span className="text-[11px] font-semibold text-emerald-700 uppercase tracking-wider">Approved</span>
             <svg
               xmlns="http://www.w3.org/2000/svg"
               viewBox="0 0 20 20"
               fill="none"
               stroke="currentColor"
               strokeWidth="1.75"
-              className="w-4 h-4 text-emerald-500"
+              className="w-4 h-4 text-emerald-600"
             >
               <circle cx="10" cy="10" r="8" />
               <path d="m7 10 2 2 4-4" />
             </svg>
           </div>
-          <div className="my-2.5">
-            <span className="text-2xl sm:text-3xl font-bold text-emerald-600 tracking-tight">
+          <div className="my-2">
+            <span className="text-2xl sm:text-3xl font-bold text-emerald-700 tracking-tight font-mono">
               {metrics.approved}
             </span>
           </div>
-          <span className="text-[11px] text-slate-400">Ready to broadcast</span>
+          <span className="text-[11px] text-slate-500 font-medium">Ready to broadcast</span>
         </div>
 
         {/* Card 3: Pending Review */}
-        <div className="bg-white rounded-2xl border border-slate-200/90 p-5 shadow-2xs flex flex-col justify-between">
+        <div className="bg-white rounded-xl border border-slate-200 p-4 sm:p-5 shadow-2xs flex flex-col justify-between">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold text-amber-600">Pending Review</span>
+            <span className="text-[11px] font-semibold text-amber-700 uppercase tracking-wider">Pending Review</span>
             <svg
               xmlns="http://www.w3.org/2000/svg"
               viewBox="0 0 24 24"
@@ -349,24 +352,24 @@ export default function TemplatesClient({
               strokeWidth="1.75"
               strokeLinecap="round"
               strokeLinejoin="round"
-              className="w-4 h-4 text-amber-500"
+              className="w-4 h-4 text-amber-600"
             >
               <circle cx="12" cy="12" r="10" />
               <polyline points="12 6 12 12 16 14" />
             </svg>
           </div>
-          <div className="my-2.5">
-            <span className="text-2xl sm:text-3xl font-bold text-amber-600 tracking-tight">
+          <div className="my-2">
+            <span className="text-2xl sm:text-3xl font-bold text-amber-700 tracking-tight font-mono">
               {metrics.pending}
             </span>
           </div>
-          <span className="text-[11px] text-slate-400">Under Meta review</span>
+          <span className="text-[11px] text-slate-500 font-medium">In review</span>
         </div>
 
         {/* Card 4: Rejected */}
-        <div className="bg-white rounded-2xl border border-slate-200/90 p-5 shadow-2xs flex flex-col justify-between">
+        <div className="bg-white rounded-xl border border-slate-200 p-4 sm:p-5 shadow-2xs flex flex-col justify-between">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold text-red-600">Rejected</span>
+            <span className="text-[11px] font-semibold text-red-700 uppercase tracking-wider">Rejected</span>
             <svg
               xmlns="http://www.w3.org/2000/svg"
               viewBox="0 0 24 24"
@@ -375,24 +378,24 @@ export default function TemplatesClient({
               strokeWidth="1.75"
               strokeLinecap="round"
               strokeLinejoin="round"
-              className="w-4 h-4 text-red-500"
+              className="w-4 h-4 text-red-600"
             >
               <circle cx="12" cy="12" r="10" />
               <line x1="15" y1="9" x2="9" y2="15" />
               <line x1="9" y1="9" x2="15" y2="15" />
             </svg>
           </div>
-          <div className="my-2.5">
-            <span className="text-2xl sm:text-3xl font-bold text-red-600 tracking-tight">
+          <div className="my-2">
+            <span className="text-2xl sm:text-3xl font-bold text-red-600 tracking-tight font-mono">
               {metrics.rejected}
             </span>
           </div>
-          <span className="text-[11px] text-slate-400">Requires modification</span>
+          <span className="text-[11px] text-slate-500 font-medium">Requires modification</span>
         </div>
       </div>
 
       {/* 3. Search & Filter Bar */}
-      <div className="bg-white rounded-2xl border border-slate-200/90 p-3 sm:p-3.5 shadow-2xs flex flex-col sm:flex-row items-center gap-3">
+      <div className="bg-white rounded-xl border border-slate-200 p-3 shadow-2xs flex flex-col sm:flex-row items-center gap-2.5">
         {/* Search */}
         <div className="relative flex-1 w-full">
           <span className="absolute inset-y-0 left-3 flex items-center text-slate-400 pointer-events-none">
@@ -400,7 +403,7 @@ export default function TemplatesClient({
               xmlns="http://www.w3.org/2000/svg"
               viewBox="0 0 20 20"
               fill="currentColor"
-              className="w-4 h-4"
+              className="w-3.5 h-3.5"
             >
               <path
                 fillRule="evenodd"
@@ -414,16 +417,16 @@ export default function TemplatesClient({
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Search template name, ID, or text..."
-            className="w-full pl-9 pr-4 py-2 text-xs rounded-xl bg-slate-50/90 border border-slate-200/80 text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-1 focus:ring-emerald-500 focus:bg-white transition-all"
+            className="w-full pl-8 pr-4 py-1.5 text-xs rounded-lg bg-white border border-slate-200 text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-1 focus:ring-emerald-600 focus:border-emerald-600 transition-all"
           />
         </div>
 
         {/* Status Dropdown */}
-        <div className="relative w-full sm:w-auto min-w-[100px]">
+        <div className="relative w-full sm:w-auto min-w-[105px]">
           <select
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value)}
-            className="w-full sm:w-auto px-3 py-2 pr-8 text-xs font-medium text-slate-700 bg-white border border-slate-200/80 rounded-xl focus:outline-none appearance-none cursor-pointer"
+            className="w-full sm:w-auto px-3 py-1.5 pr-7 text-xs font-semibold text-slate-700 bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-1 focus:ring-emerald-600 focus:border-emerald-600 appearance-none cursor-pointer"
           >
             <option value="all">All Statuses</option>
             <option value="approved">Approved</option>
@@ -436,7 +439,7 @@ export default function TemplatesClient({
               xmlns="http://www.w3.org/2000/svg"
               viewBox="0 0 20 20"
               fill="currentColor"
-              className="w-3.5 h-3.5"
+              className="w-3 h-3"
             >
               <path
                 fillRule="evenodd"
@@ -448,11 +451,11 @@ export default function TemplatesClient({
         </div>
 
         {/* Category Dropdown */}
-        <div className="relative w-full sm:w-auto min-w-[110px]">
+        <div className="relative w-full sm:w-auto min-w-[115px]">
           <select
             value={categoryFilter}
             onChange={(e) => setCategoryFilter(e.target.value)}
-            className="w-full sm:w-auto px-3 py-2 pr-8 text-xs font-medium text-slate-700 bg-white border border-slate-200/80 rounded-xl focus:outline-none appearance-none cursor-pointer"
+            className="w-full sm:w-auto px-3 py-1.5 pr-7 text-xs font-semibold text-slate-700 bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-1 focus:ring-emerald-600 focus:border-emerald-600 appearance-none cursor-pointer"
           >
             <option value="all">All Categories</option>
             <option value="marketing">Marketing</option>
@@ -464,7 +467,7 @@ export default function TemplatesClient({
               xmlns="http://www.w3.org/2000/svg"
               viewBox="0 0 20 20"
               fill="currentColor"
-              className="w-3.5 h-3.5"
+              className="w-3 h-3"
             >
               <path
                 fillRule="evenodd"
@@ -476,11 +479,11 @@ export default function TemplatesClient({
         </div>
 
         {/* Language Dropdown */}
-        <div className="relative w-full sm:w-auto min-w-[100px]">
+        <div className="relative w-full sm:w-auto min-w-[105px]">
           <select
             value={languageFilter}
             onChange={(e) => setLanguageFilter(e.target.value)}
-            className="w-full sm:w-auto px-3 py-2 pr-8 text-xs font-medium text-slate-700 bg-white border border-slate-200/80 rounded-xl focus:outline-none appearance-none cursor-pointer"
+            className="w-full sm:w-auto px-3 py-1.5 pr-7 text-xs font-semibold text-slate-700 bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-1 focus:ring-emerald-600 focus:border-emerald-600 appearance-none cursor-pointer"
           >
             <option value="all">All Languages</option>
             {availableLanguages.map((lang) => (
@@ -494,7 +497,7 @@ export default function TemplatesClient({
               xmlns="http://www.w3.org/2000/svg"
               viewBox="0 0 20 20"
               fill="currentColor"
-              className="w-3.5 h-3.5"
+              className="w-3 h-3"
             >
               <path
                 fillRule="evenodd"
@@ -506,13 +509,13 @@ export default function TemplatesClient({
         </div>
 
         {/* View Mode Toggle (Grid vs Table) */}
-        <div className="flex items-center gap-1 p-0.5 bg-slate-100 rounded-xl border border-slate-200/80 shrink-0">
+        <div className="flex items-center gap-0.5 p-0.5 bg-slate-100 rounded-lg border border-slate-200 shrink-0">
           <button
             type="button"
             onClick={() => setViewMode("grid")}
-            className={`p-1.5 rounded-lg transition-colors cursor-pointer ${
+            className={`p-1.5 rounded-md transition-all cursor-pointer ${
               viewMode === "grid"
-                ? "bg-white text-slate-900 shadow-2xs"
+                ? "bg-white text-emerald-950 shadow-2xs font-bold"
                 : "text-slate-400 hover:text-slate-700"
             }`}
             title="Card Grid View"
@@ -522,7 +525,7 @@ export default function TemplatesClient({
               xmlns="http://www.w3.org/2000/svg"
               viewBox="0 0 20 20"
               fill="currentColor"
-              className="w-4 h-4"
+              className="w-3.5 h-3.5"
             >
               <path
                 fillRule="evenodd"
@@ -534,9 +537,9 @@ export default function TemplatesClient({
           <button
             type="button"
             onClick={() => setViewMode("table")}
-            className={`p-1.5 rounded-lg transition-colors cursor-pointer ${
+            className={`p-1.5 rounded-md transition-all cursor-pointer ${
               viewMode === "table"
-                ? "bg-white text-slate-900 shadow-2xs"
+                ? "bg-white text-emerald-950 shadow-2xs font-bold"
                 : "text-slate-400 hover:text-slate-700"
             }`}
             title="List Table View"
@@ -546,7 +549,7 @@ export default function TemplatesClient({
               xmlns="http://www.w3.org/2000/svg"
               viewBox="0 0 20 20"
               fill="currentColor"
-              className="w-4 h-4"
+              className="w-3.5 h-3.5"
             >
               <path
                 fillRule="evenodd"
@@ -560,15 +563,15 @@ export default function TemplatesClient({
 
       {/* 4. Display Templates: Grid or Table View */}
       {filteredTemplates.length === 0 ? (
-        <div className="bg-white rounded-2xl border border-slate-200/90 p-12 text-center shadow-2xs space-y-4">
-          <div className="h-16 w-16 mx-auto rounded-3xl bg-emerald-50 border border-emerald-200 text-emerald-600 flex items-center justify-center">
+        <div className="bg-white rounded-xl border border-slate-200 p-10 text-center shadow-2xs space-y-3.5">
+          <div className="h-14 w-14 mx-auto rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-600 flex items-center justify-center">
             <svg
               xmlns="http://www.w3.org/2000/svg"
               viewBox="0 0 24 24"
               fill="none"
               stroke="currentColor"
               strokeWidth="1.5"
-              className="w-8 h-8"
+              className="w-7 h-7"
             >
               <rect width="18" height="7" x="3" y="3" rx="1" />
               <rect width="9" height="7" x="3" y="14" rx="1" />
@@ -576,28 +579,28 @@ export default function TemplatesClient({
             </svg>
           </div>
           <div className="space-y-1">
-            <h3 className="text-base font-bold text-slate-900">
+            <h3 className="text-base font-bold text-emerald-950 tracking-tight">
               {templates.length === 0
                 ? "No WhatsApp Templates Found"
                 : "No matching templates found"}
             </h3>
-            <p className="text-xs text-slate-500 max-w-sm mx-auto">
+            <p className="text-xs text-slate-500 max-w-sm mx-auto font-normal leading-relaxed">
               {templates.length === 0
-                ? "Create your first WhatsApp message template or synchronize existing templates from your Meta WhatsApp Business Account."
+                ? "Create your first WhatsApp message template or synchronize existing templates from your WhatsApp Business Account."
                 : "Try adjusting your search terms or filters to find what you're looking for."}
             </p>
           </div>
-          <div className="pt-2 flex items-center justify-center gap-3">
+          <div className="pt-2 flex items-center justify-center gap-2.5">
             <button
               type="button"
               onClick={() => setIsCreateModalOpen(true)}
-              className="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold text-white bg-[#008069] hover:bg-[#006e5a] shadow-md shadow-emerald-700/20 transition-all cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-semibold text-white bg-[#075e54] hover:bg-[#064e46] shadow-xs hover:shadow-sm transition-all cursor-pointer"
             >
               <svg
                 xmlns="http://www.w3.org/2000/svg"
                 viewBox="0 0 20 20"
                 fill="currentColor"
-                className="w-4 h-4"
+                className="w-3.5 h-3.5"
               >
                 <path d="M10.75 4.75a.75.75 0 0 0-1.5 0v4.5h-4.5a.75.75 0 0 0 0 1.5h4.5v4.5a.75.75 0 0 0 1.5 0v-4.5h4.5a.75.75 0 0 0 0-1.5h-4.5v-4.5Z" />
               </svg>
@@ -606,13 +609,13 @@ export default function TemplatesClient({
             <button
               type="button"
               onClick={handleSync}
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 transition-all cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 transition-all cursor-pointer shadow-2xs"
             >
               <svg
                 xmlns="http://www.w3.org/2000/svg"
                 viewBox="0 0 20 20"
                 fill="currentColor"
-                className="w-4 h-4 text-slate-500"
+                className="w-3.5 h-3.5 text-slate-500"
               >
                 <path
                   fillRule="evenodd"
@@ -620,12 +623,12 @@ export default function TemplatesClient({
                   clipRule="evenodd"
                 />
               </svg>
-              <span>Sync with Meta</span>
+              <span>Sync Templates</span>
             </button>
           </div>
         </div>
       ) : viewMode === "grid" ? (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
           {filteredTemplates.map((template) => (
             <TemplateCard
               key={template.id || template.name}
@@ -637,17 +640,17 @@ export default function TemplatesClient({
         </div>
       ) : (
         /* Table View */
-        <div className="bg-white rounded-2xl border border-slate-200/90 shadow-2xs overflow-hidden">
+        <div className="bg-white rounded-xl border border-slate-200 shadow-2xs overflow-hidden">
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
-              <thead className="bg-slate-50/80 border-b border-slate-200/90 text-slate-500 font-bold uppercase tracking-wider text-[10px]">
+              <thead className="bg-slate-50 border-b border-slate-200 text-slate-600 font-semibold uppercase tracking-wider text-[10px]">
                 <tr>
-                  <th className="py-3 px-4">Template Name</th>
-                  <th className="py-3 px-4">Category</th>
-                  <th className="py-3 px-4">Language</th>
-                  <th className="py-3 px-4">Status</th>
-                  <th className="py-3 px-4">Components</th>
-                  <th className="py-3 px-4 text-right">Actions</th>
+                  <th className="py-2.5 px-4">Template Name</th>
+                  <th className="py-2.5 px-4">Category</th>
+                  <th className="py-2.5 px-4">Language</th>
+                  <th className="py-2.5 px-4">Status</th>
+                  <th className="py-2.5 px-4">Components</th>
+                  <th className="py-2.5 px-4 text-right">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
@@ -660,33 +663,35 @@ export default function TemplatesClient({
                   return (
                     <tr
                       key={tpl.id || tpl.name}
-                      className="hover:bg-slate-50/60 transition-colors"
+                      className="hover:bg-slate-50/70 transition-colors"
                     >
-                      <td className="py-3.5 px-4">
-                        <div className="font-bold text-slate-900">{tpl.name}</div>
-                        <div className="text-[11px] text-slate-400 font-mono truncate max-w-xs">
-                          {bodyComp?.text || "No body defined"}
+                      <td className="py-3 px-4">
+                        <div className="font-bold text-emerald-950 tracking-tight text-xs">{tpl.name}</div>
+                        <div className="text-[11px] text-slate-500 font-sans truncate max-w-xs leading-snug">
+                          {getTemplatePreviewBodyText(tpl)}
                         </div>
                       </td>
-                      <td className="py-3.5 px-4">
+                      <td className="py-3 px-4">
                         <span
-                          className={`text-[10px] font-bold px-2 py-0.5 rounded-md uppercase tracking-wider ${
+                          className={`text-[10px] font-semibold px-2 py-0.5 rounded-md uppercase tracking-wider ${
                             tpl.category === "MARKETING"
-                              ? "bg-purple-50 text-purple-700 border border-purple-200/80"
+                              ? "bg-purple-50 text-purple-700 border border-purple-200"
                               : tpl.category === "UTILITY"
-                              ? "bg-blue-50 text-blue-700 border border-blue-200/80"
-                              : "bg-amber-50 text-amber-700 border border-amber-200/80"
+                              ? "bg-blue-50 text-blue-700 border border-blue-200"
+                              : tpl.category === "AUTHENTICATION"
+                              ? "bg-amber-50 text-amber-800 border border-amber-200"
+                              : "bg-slate-50 text-slate-700 border border-slate-200"
                           }`}
                         >
                           {tpl.category}
                         </span>
                       </td>
-                      <td className="py-3.5 px-4 font-mono font-medium text-slate-600">
+                      <td className="py-3 px-4 font-mono font-medium text-slate-600">
                         {tpl.language}
                       </td>
-                      <td className="py-3.5 px-4">
+                      <td className="py-3 px-4">
                         <span
-                          className={`text-[10px] font-bold px-2.5 py-0.5 rounded-full inline-flex items-center gap-1.5 ${
+                          className={`text-[10px] font-bold px-2 py-0.5 rounded-full inline-flex items-center gap-1.5 ${
                             tpl.status === "APPROVED"
                               ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
                               : tpl.status === "PENDING"
@@ -710,26 +715,30 @@ export default function TemplatesClient({
                           <span>{tpl.status}</span>
                         </span>
                       </td>
-                      <td className="py-3.5 px-4">
+                      <td className="py-3 px-4">
                         <div className="flex items-center gap-1.5 flex-wrap">
                           {headerComp && (
-                            <span className="text-[10px] bg-slate-100 text-slate-600 px-1.5 py-0.5 rounded font-medium">
+                            <span className="text-[10px] bg-slate-100 text-slate-600 px-1.5 py-0.5 rounded font-medium border border-slate-200/60">
                               {headerComp.format || "TEXT"}
                             </span>
                           )}
-                          {btnCount > 0 && (
-                            <span className="text-[10px] bg-purple-50 text-purple-700 px-1.5 py-0.5 rounded font-medium">
+                          {buttonsComp?.buttons?.some((b) => b.type === "OTP") ? (
+                            <span className="text-[10px] bg-emerald-50 text-emerald-800 border border-emerald-200 px-1.5 py-0.5 rounded font-mono font-bold">
+                              OTP ({buttonsComp.buttons.find((b) => b.type === "OTP")?.otp_type || "CODE"})
+                            </span>
+                          ) : btnCount > 0 ? (
+                            <span className="text-[10px] bg-purple-50 text-purple-700 px-1.5 py-0.5 rounded font-medium border border-purple-200/60">
                               {btnCount} {btnCount === 1 ? "Btn" : "Btns"}
                             </span>
-                          )}
+                          ) : null}
                         </div>
                       </td>
-                      <td className="py-3.5 px-4 text-right">
-                        <div className="flex items-center justify-end gap-2">
+                      <td className="py-3 px-4 text-right">
+                        <div className="flex items-center justify-end gap-1.5">
                           <button
                             type="button"
                             onClick={() => setSelectedTemplate(tpl)}
-                            className="px-2.5 py-1 text-xs font-semibold rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 transition-colors cursor-pointer"
+                            className="px-2.5 py-1 text-xs font-semibold rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 transition-colors cursor-pointer shadow-2xs hover:border-slate-300"
                           >
                             Preview
                           </button>

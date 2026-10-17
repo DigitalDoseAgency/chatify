@@ -139,7 +139,7 @@ export function AdsTable({
   const handleSyncInsights = async (ad: MetaAd) => {
     const identifier = ad.id || ad.metaAdId || ad.metaCampaignId;
     if (!identifier) {
-      setActionError("Cannot sync telemetry: Missing ad identifier.");
+      setActionError("Cannot sync performance: Missing ad identifier.");
       return;
     }
 
@@ -183,7 +183,7 @@ export function AdsTable({
           } else if (res.status === 404) {
             errorMsg = "The selected campaign or ad was not found.";
           } else {
-            errorMsg = `Server error (${res.status}). Failed to sync telemetry.`;
+            errorMsg = `Server error (${res.status}). Failed to sync performance.`;
           }
         }
         throw new Error(errorMsg);
@@ -194,7 +194,7 @@ export function AdsTable({
       setTimeout(() => setActionSuccess(null), 4000);
     } catch (err: any) {
       console.error("Sync error:", err);
-      setActionError(err.message || "Failed to fetch telemetry from Meta.");
+      setActionError(err.message || "Failed to fetch performance from Meta.");
     } finally {
       setSyncingId(null);
     }
@@ -314,17 +314,6 @@ export function AdsTable({
     return badge;
   };
 
-  // Helper for deep-linking into Meta Ads Manager campaigns view
-  const getAdsManagerDeepLink = (campaignId: string) => {
-    const act = (adAccountId || "").replace("act_", "").trim();
-    if (act && campaignId) {
-      return `https://adsmanager.facebook.com/adsmanager/manage/campaigns?act=${act}&selected_campaign_ids=${campaignId}`;
-    }
-    if (campaignId) {
-      return `https://adsmanager.facebook.com/adsmanager/manage/campaigns?selected_campaign_ids=${campaignId}`;
-    }
-    return `https://adsmanager.facebook.com/adsmanager/manage/campaigns`;
-  };
 
   // Group ads into distinct campaigns by metaCampaignId
   const campaignMap = new Map<
@@ -455,11 +444,11 @@ export function AdsTable({
   // Zero campaigns in entire account
   if (ads.length === 0) {
     return (
-      <div className="bg-white border border-slate-200 rounded-3xl p-10 text-center shadow-xs">
-        <div className="w-14 h-14 rounded-2xl bg-emerald-50 text-emerald-600 mx-auto flex items-center justify-center mb-3.5 border border-emerald-100">
+      <div className="bg-white border border-slate-200 rounded-xl p-10 text-center shadow-xs">
+        <div className="w-14 h-14 rounded-xl bg-emerald-50 text-[#008069] mx-auto flex items-center justify-center mb-3.5 border border-emerald-100">
           <Megaphone className="w-6 h-6" />
         </div>
-        <h3 className="text-base font-bold text-slate-900">
+        <h3 className="text-base font-bold text-slate-800">
           No Campaigns Found Yet
         </h3>
         <p className="text-xs text-slate-500 max-w-md mx-auto mt-1 mb-6 leading-relaxed">
@@ -476,7 +465,7 @@ export function AdsTable({
               className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-bold shadow-2xs cursor-pointer transition-all disabled:opacity-60"
             >
               <RefreshCw
-                className={`w-3.5 h-3.5 ${isSyncingAll ? "animate-spin text-emerald-600" : "text-slate-500"}`}
+                className={`w-3.5 h-3.5 ${isSyncingAll ? "animate-spin text-[#008069]" : "text-slate-500"}`}
               />
               <span>{isSyncingAll ? "Syncing from Meta..." : "Sync from Meta"}</span>
             </button>
@@ -485,7 +474,7 @@ export function AdsTable({
           <button
             type="button"
             onClick={onCreateNew}
-            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold shadow-md shadow-emerald-600/20 cursor-pointer transition-all active:scale-[0.98]"
+            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#008069] hover:bg-[#006a57] text-white text-xs font-bold shadow-md shadow-[#008069]/20 cursor-pointer transition-all active:scale-[0.98]"
           >
             <Plus className="w-4 h-4" /> Create WhatsApp Campaign
           </button>
@@ -498,20 +487,20 @@ export function AdsTable({
     <div className="space-y-4">
       {/* Action Notification Banners */}
       {actionError && (
-        <div className="p-3.5 rounded-2xl bg-rose-50 border border-rose-200 text-rose-800 text-xs flex items-center gap-2 shadow-2xs">
+        <div className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs flex items-center gap-2 shadow-2xs">
           <AlertCircle className="w-4 h-4 shrink-0 text-rose-600" />
           <span>{actionError}</span>
         </div>
       )}
       {actionSuccess && (
-        <div className="p-3.5 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs flex items-center gap-2 shadow-2xs">
-          <CheckCircle2 className="w-4 h-4 shrink-0 text-emerald-600" />
+        <div className="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs flex items-center gap-2 shadow-2xs">
+          <CheckCircle2 className="w-4 h-4 shrink-0 text-[#008069]" />
           <span>{actionSuccess}</span>
         </div>
       )}
 
       {/* Toolbar & Filter Bar */}
-      <div className="flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-3 bg-white p-3.5 rounded-2xl border border-slate-200 shadow-xs">
+      <div className="flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-3 bg-white p-3.5 rounded-xl border border-slate-200 shadow-xs">
         {/* Left: Search input */}
         <div className="relative w-full lg:w-72">
           <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
@@ -520,7 +509,7 @@ export function AdsTable({
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Search campaigns or headlines..."
-            className="w-full pl-9 pr-4 py-2 rounded-xl border border-slate-200 bg-slate-50/50 text-xs text-slate-900 placeholder:text-slate-400 outline-hidden transition-all focus:bg-white focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500"
+            className="w-full pl-9 pr-4 py-2 rounded-xl border border-slate-200 bg-slate-50/50 text-xs text-slate-800 placeholder:text-slate-400 outline-hidden transition-all focus:bg-white focus:border-[#008069] focus:ring-1 focus:ring-[#008069]"
           />
         </div>
 
@@ -534,10 +523,10 @@ export function AdsTable({
               className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg cursor-pointer transition-all ${
                 channelFilter === "whatsapp"
                   ? "bg-white text-emerald-800 shadow-2xs font-bold border border-emerald-200/80"
-                  : "text-slate-600 hover:text-slate-900"
+                  : "text-slate-600 hover:text-slate-800"
               }`}
             >
-              <MessageCircle className="w-3.5 h-3.5 text-emerald-600" />
+              <MessageCircle className="w-3.5 h-3.5 text-[#008069]" />
               <span>WhatsApp Ads</span>
               <span
                 className={`ml-0.5 px-1.5 py-0.2 rounded-full text-[10px] font-bold ${
@@ -556,7 +545,7 @@ export function AdsTable({
               className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-lg cursor-pointer transition-all ${
                 channelFilter === "all"
                   ? "bg-white text-slate-800 shadow-2xs font-bold border border-slate-200/80"
-                  : "text-slate-600 hover:text-slate-900"
+                  : "text-slate-600 hover:text-slate-800"
               }`}
             >
               <span>All Campaigns</span>
@@ -582,7 +571,7 @@ export function AdsTable({
                 className={`px-3 py-1.5 rounded-lg cursor-pointer transition-all capitalize ${
                   statusFilter === filter
                     ? "bg-white text-slate-800 shadow-2xs font-bold border border-slate-200/80"
-                    : "text-slate-600 hover:text-slate-900"
+                    : "text-slate-600 hover:text-slate-800"
                 }`}
               >
                 {filter === "all" ? "All Status" : filter.toLowerCase()}
@@ -597,11 +586,11 @@ export function AdsTable({
               disabled={isSyncingAll}
               onClick={() => onSyncAll()}
               className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-bold text-slate-700 transition-all shadow-2xs cursor-pointer disabled:opacity-50"
-              title="Sync latest campaigns and telemetry from Meta Ads Manager"
+              title="Sync latest campaigns and performance from Meta Ads Manager"
             >
               <RefreshCw
                 className={`w-3.5 h-3.5 ${
-                  isSyncingAll ? "animate-spin text-emerald-600" : "text-slate-500"
+                  isSyncingAll ? "animate-spin text-[#008069]" : "text-slate-500"
                 }`}
               />
               <span className="hidden sm:inline">
@@ -614,9 +603,9 @@ export function AdsTable({
 
       {/* Filtered Empty State */}
       {filteredCampaigns.length === 0 ? (
-        <div className="bg-white border border-slate-200 rounded-2xl p-8 text-center shadow-xs">
+        <div className="bg-white border border-slate-200 rounded-xl p-8 text-center shadow-xs">
           <Filter className="w-8 h-8 text-slate-400 mx-auto mb-2" />
-          <h4 className="text-sm font-bold text-slate-900">
+          <h4 className="text-sm font-bold text-slate-800">
             No matching campaigns found
           </h4>
           <p className="text-xs text-slate-500 max-w-sm mx-auto mt-1 mb-4">
@@ -629,7 +618,7 @@ export function AdsTable({
               <button
                 type="button"
                 onClick={() => setChannelFilter("all")}
-                className="px-3.5 py-1.5 rounded-xl bg-emerald-600 text-white text-xs font-bold cursor-pointer hover:bg-emerald-500 transition-all shadow-xs"
+                className="px-3.5 py-1.5 rounded-xl bg-[#008069] text-white text-xs font-bold cursor-pointer hover:bg-[#006a57] transition-all shadow-xs"
               >
                 View All {allCampaigns.length} Campaigns
               </button>
@@ -649,7 +638,7 @@ export function AdsTable({
         </div>
       ) : (
         /* Main Table Container */
-        <div className="bg-white border border-slate-200 rounded-2xl shadow-xs overflow-hidden">
+        <div className="bg-white border border-slate-200 rounded-xl shadow-xs overflow-hidden">
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse">
               <thead>
@@ -668,7 +657,6 @@ export function AdsTable({
                   const isToggling = togglingId === camp.primaryAd.id;
                   const isSyncing = syncingId === camp.primaryAd.id;
                   const isCtwa = camp.isWhatsApp;
-                  const deepLink = getAdsManagerDeepLink(camp.campaignId);
 
                   return (
                     <tr
@@ -721,7 +709,7 @@ export function AdsTable({
                                 setInspectingAd(camp.primaryAd);
                                 setInspectingTab("campaign");
                               }}
-                              className="font-bold text-slate-900 block truncate text-left hover:text-emerald-700 hover:underline cursor-pointer"
+                              className="font-bold text-slate-800 block truncate text-left hover:text-[#008069] hover:underline cursor-pointer"
                               title={camp.name}
                             >
                               {camp.name}
@@ -760,7 +748,7 @@ export function AdsTable({
                               className={`text-[10px] font-semibold underline underline-offset-2 transition-colors cursor-pointer ${
                                 camp.status === "ACTIVE"
                                     ? "text-slate-500 hover:text-slate-800"
-                                    : "text-emerald-600 hover:text-emerald-700"
+                                    : "text-[#008069] hover:text-[#006a57]"
                               } ${isToggling ? "opacity-40 cursor-wait" : ""}`}
                             >
                               {isToggling
@@ -775,7 +763,7 @@ export function AdsTable({
 
                       {/* Daily Budget */}
                       <td className="py-3.5 px-4">
-                        <span className="font-bold text-slate-900">
+                        <span className="font-bold text-slate-800">
                           {formatBudgetFromCents(camp.dailyBudget, camp.currency)}
                         </span>
                         {camp.dailyBudget !== null && camp.dailyBudget !== undefined ? (
@@ -791,10 +779,10 @@ export function AdsTable({
 
                       {/* Results */}
                       <td className="py-3.5 px-4">
-                        <div className="flex items-center gap-1.5 font-bold text-slate-900">
+                        <div className="flex items-center gap-1.5 font-bold text-slate-800">
                           <MessageCircle
                             className={`w-3.5 h-3.5 ${
-                              isCtwa ? "text-emerald-600" : "text-slate-400"
+                              isCtwa ? "text-[#008069]" : "text-slate-400"
                             }`}
                           />
                           <span>{camp.totalResults.toLocaleString()}</span>
@@ -810,7 +798,7 @@ export function AdsTable({
                       {/* Cost per Result */}
                       <td className="py-3.5 px-4">
                         {camp.costPerResult ? (
-                          <span className="font-semibold text-slate-900">
+                          <span className="font-semibold text-slate-800">
                             {formatCurrencyAmount(camp.costPerResult, camp.currency)}
                           </span>
                         ) : (
@@ -852,10 +840,10 @@ export function AdsTable({
                             </a>
                           )}
 
-                          {/* Sync Individual Campaign Telemetry */}
+                          {/* Sync Individual Campaign Performance */}
                           <button
                             type="button"
-                            title="Sync real-time telemetry from Meta Insights API"
+                            title="Sync latest campaign performance from Meta"
                             disabled={isSyncing}
                             onClick={() => handleSyncInsights(camp.primaryAd)}
                             className={`p-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 hover:text-emerald-700 transition-all cursor-pointer shadow-2xs ${
@@ -865,10 +853,10 @@ export function AdsTable({
                             <RefreshCw className="w-3.5 h-3.5" />
                           </button>
 
-                          {/* Inspect Full Meta API Data */}
+                          {/* View Ad Details */}
                           <button
                             type="button"
-                            title="View complete Meta API data, parameters & raw JSON"
+                            title="View ad details and performance"
                             onClick={() => {
                               setInspectingAd(camp.primaryAd);
                               setInspectingTab("campaign");
@@ -878,16 +866,6 @@ export function AdsTable({
                             <Info className="w-3.5 h-3.5" />
                           </button>
 
-                          {/* Open Deep Link in Meta Ads Manager */}
-                          <a
-                            href={deepLink}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            title="Open campaign in official Meta Ads Manager"
-                            className="p-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 hover:text-emerald-700 transition-all inline-flex items-center shadow-2xs"
-                          >
-                            <ExternalLink className="w-3.5 h-3.5" />
-                          </a>
                         </div>
                       </td>
                     </tr>

@@ -741,7 +741,7 @@ export default function CampaignForm({
       currentTemplate.status.toUpperCase() !== "APPROVED"
     ) {
       setError(
-        `Template "${currentTemplate.name}" is currently ${currentTemplate.status} on Meta. Broadcast messages can only be sent using APPROVED templates.`,
+        `Template "${currentTemplate.name}" is currently ${currentTemplate.status}. Broadcast messages can only be sent using approved templates.`,
       );
       setActiveStep(2);
       return;
@@ -796,6 +796,7 @@ export default function CampaignForm({
       status: finalStatus,
       whatsappTemplateData: {
         templateName: currentTemplate.name,
+        category: currentTemplate.category || "MARKETING",
         language: (currentTemplate as any).language || "en_US",
         components: (currentTemplate as any).components || undefined,
         headerType,
@@ -861,33 +862,33 @@ export default function CampaignForm({
   return (
     <div className=" mx-auto space-y-4 animate-in fade-in duration-200 pb-16">
       {/* 1. TOP HEADER BOX */}
-      <div className="bg-white rounded-2xl border border-slate-200/80 p-5 px-6 shadow-xs flex items-center gap-4">
+      <div className="bg-white rounded-xl border border-slate-200/80 p-4 px-5 shadow-xs flex items-center gap-3.5">
         <button
           type="button"
           onClick={() => router.push("/campaigns")}
-          className="w-9 h-9 rounded-xl border border-slate-200 hover:border-slate-300 hover:bg-slate-50 flex items-center justify-center text-slate-600 transition-all cursor-pointer shrink-0 shadow-2xs"
+          className="w-8 h-8 rounded-lg border border-slate-200 hover:border-emerald-300 hover:bg-emerald-50 flex items-center justify-center text-slate-600 hover:text-emerald-800 transition-all cursor-pointer shrink-0 shadow-2xs"
           title="Back to Campaigns"
         >
-          <ChevronLeftIcon className="w-5 h-5" />
+          <ChevronLeftIcon className="w-4 h-4" />
         </button>
 
         <div>
           <div className="flex items-center gap-2.5">
-            <h1 className="text-base font-bold text-slate-900 tracking-tight">
+            <h1 className="text-xl font-bold text-emerald-950 tracking-tight">
               Create New Campaign
             </h1>
-            <span className="px-2.5 py-0.5 rounded-lg text-[11px] font-semibold bg-slate-100 text-slate-800 border border-slate-200/70 font-mono">
+            <span className="px-2.5 py-0.5 rounded-md text-xs font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200/70 font-mono">
               Step {activeStep} of 4
             </span>
           </div>
-          <p className="text-xs text-slate-500 mt-0.5">
+          <p className="text-sm text-slate-500 mt-1">
             Configure audience targeting, select template, attach interactive flows, and launch.
           </p>
         </div>
       </div>
 
       {/* 2. STEPPER CARD */}
-      <div className="bg-white rounded-3xl border border-slate-200/90 p-2 sm:p-2.5 shadow-xs">
+      <div className="bg-white rounded-xl border border-slate-200/90 p-2 sm:p-2.5 shadow-xs">
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
           {[
             { step: 1, title: "Setup", subtitle: "Audience & Timing" },
@@ -902,16 +903,16 @@ export default function CampaignForm({
                 key={s.step}
                 type="button"
                 onClick={() => setActiveStep(s.step as 1 | 2 | 3 | 4)}
-                className={`p-2.5 px-3 rounded-2xl text-left transition-all cursor-pointer flex items-center gap-2.5 ${
+                className={`p-2.5 px-3 rounded-lg text-left transition-all cursor-pointer flex items-center gap-2.5 ${
                   isActive
-                    ? "bg-slate-900 text-white shadow-xs font-bold"
+                    ? "bg-[#075e54] text-white shadow-xs font-bold"
                     : isCompleted
                       ? "hover:bg-slate-50 text-slate-800"
                       : "hover:bg-slate-50 text-slate-400"
                 }`}
               >
                 <div
-                  className={`w-6 h-6 rounded-lg flex items-center justify-center font-bold text-xs shrink-0 ${
+                  className={`w-6 h-6 rounded-md flex items-center justify-center font-bold text-xs shrink-0 ${
                     isActive
                       ? "bg-white/20 text-white"
                       : isCompleted
@@ -923,19 +924,19 @@ export default function CampaignForm({
                 </div>
                 <div className="min-w-0">
                   <div
-                    className={`text-xs font-bold leading-tight truncate ${
+                    className={`text-sm font-semibold leading-tight truncate ${
                       isActive
                         ? "text-white"
                         : isCompleted
-                          ? "text-slate-900"
+                          ? "text-emerald-950"
                           : "text-slate-500"
                     }`}
                   >
                     {s.title}
                   </div>
                   <div
-                    className={`text-[10px] leading-tight truncate mt-0.5 ${
-                      isActive ? "text-slate-300" : "text-slate-400"
+                    className={`text-xs leading-tight truncate mt-0.5 ${
+                      isActive ? "text-emerald-100" : "text-slate-400"
                     }`}
                   >
                     {s.subtitle}
@@ -949,7 +950,7 @@ export default function CampaignForm({
 
       {/* Error Alert */}
       {error && (
-        <div className="p-3.5 rounded-2xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-medium flex items-center justify-between">
+        <div className="p-3.5 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 text-xs font-medium flex items-center justify-between">
           <span>{error}</span>
           <button
             type="button"
@@ -965,21 +966,21 @@ export default function CampaignForm({
       {/* STEP 1: CAMPAIGN SETUP */}
       {/* ========================================================= */}
       {activeStep === 1 && (
-        <div className="bg-white rounded-3xl border border-slate-200/90 shadow-xs p-6 sm:p-8 space-y-6">
+        <div className="bg-white rounded-xl border border-slate-200/90 shadow-xs p-5 sm:p-7 space-y-5">
           {/* Header with Live Audience Badge */}
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-slate-100">
             <div className="space-y-0.5">
               <div className="flex items-center gap-2">
-                <AdjustmentsSlidersIcon className="w-4 h-4 text-emerald-600" />
-                <h2 className="text-base font-bold text-slate-900 tracking-tight">
+                <AdjustmentsSlidersIcon className="w-5 h-5 text-emerald-600" />
+                <h2 className="text-lg font-bold text-emerald-950 tracking-tight">
                   Campaign Setup & Audience
                 </h2>
               </div>
-              <p className="text-xs text-slate-500">
+              <p className="text-sm text-slate-600 leading-relaxed">
                 Configure your broadcast parameters, schedule, and targeted customer segments.
               </p>
             </div>
-            <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-xl bg-emerald-50 border border-emerald-200/80 text-emerald-800 text-xs font-semibold self-start sm:self-auto shadow-2xs">
+            <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-emerald-50 border border-emerald-200/80 text-emerald-800 text-xs font-semibold self-start sm:self-auto shadow-2xs">
               <UsersIcon className="w-3.5 h-3.5 text-emerald-600" />
               <span>
                 Target Audience: <strong className="font-mono text-emerald-950">{matchedContacts.length}</strong> contacts
@@ -989,7 +990,7 @@ export default function CampaignForm({
 
           {/* Field 1: Campaign Name * */}
           <div className="space-y-1.5">
-            <label className="text-xs font-bold text-slate-800 block">
+            <label className="text-sm font-semibold text-slate-800 block">
               Campaign Name <span className="text-red-500">*</span>
             </label>
             <input
@@ -998,21 +999,21 @@ export default function CampaignForm({
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder="e.g., Summer VIP Product Launch"
-              className="w-full px-4 py-2.5 rounded-xl border border-slate-200 bg-slate-50/70 text-xs text-slate-900 placeholder:text-slate-400 focus:bg-white focus:outline-none focus:border-slate-400 focus:ring-2 focus:ring-slate-900/5 transition-all"
+              className="w-full px-4 py-2.5 rounded-lg border border-slate-200 bg-slate-50/70 text-sm text-emerald-950 placeholder:text-slate-400 focus:bg-white focus:outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-500/10 transition-all font-normal"
             />
           </div>
 
           {/* Field 2: Daily Message Limit */}
           <div className="space-y-1.5">
             <div className="flex justify-between items-center text-xs">
-              <label className="font-bold text-slate-800 flex items-center gap-1.5">
+              <label className="text-sm font-semibold text-slate-800 flex items-center gap-1.5">
                 <span>Daily Message Limit</span>
-                <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 flex items-center gap-1">
+                <span className="px-2 py-0.5 rounded-md text-xs font-medium bg-emerald-50 text-emerald-700 border border-emerald-200 flex items-center gap-1">
                   <CheckIcon className="w-3 h-3 text-emerald-600" />
-                  <span>Meta Tier Limit</span>
+                  <span>Sending Tier</span>
                 </span>
               </label>
-              <span className="text-emerald-700 font-mono text-[11px] font-bold">
+              <span className="text-emerald-700 font-mono text-xs font-bold">
                 {formatMessagingTier(credential?.messageLimitByMeta).badge}
               </span>
             </div>
@@ -1022,11 +1023,11 @@ export default function CampaignForm({
                 readOnly
                 disabled
                 value={`${metaDailyLimit.toLocaleString()} messages / day (${formatMessagingTier(credential?.messageLimitByMeta).display})`}
-                className="w-full px-4 py-2.5 rounded-xl border border-slate-200 bg-slate-100/80 text-xs text-slate-700 font-medium cursor-not-allowed select-none pr-28 shadow-xs"
+                className="w-full px-4 py-2.5 rounded-lg border border-slate-200 bg-slate-100/80 text-sm text-slate-700 font-medium cursor-not-allowed select-none pr-32 shadow-xs"
               />
-              <div className="absolute right-3 flex items-center gap-1 text-[11px] text-slate-400 font-medium pointer-events-none">
+              <div className="absolute right-3 flex items-center gap-1 text-xs text-slate-500 font-medium pointer-events-none">
                 <LockClosedIcon className="w-3.5 h-3.5 text-emerald-600" />
-                <span>Fixed by Meta</span>
+                <span>Standard Limit</span>
               </div>
             </div>
           </div>
@@ -1035,7 +1036,7 @@ export default function CampaignForm({
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             {/* Audience Gender */}
             <div className="space-y-1.5">
-              <label className="text-xs font-bold text-slate-800 block">
+              <label className="text-sm font-semibold text-slate-800 block">
                 Audience Gender
               </label>
               <div className="relative">
@@ -1046,7 +1047,7 @@ export default function CampaignForm({
                       e.target.value as "all" | "male" | "female" | "other",
                     )
                   }
-                  className="w-full px-4 py-2.5 rounded-xl border border-slate-200 bg-slate-50/70 text-xs text-slate-900 focus:bg-white focus:outline-none focus:border-slate-400 focus:ring-2 focus:ring-slate-900/5 transition-all appearance-none cursor-pointer pr-10 font-medium"
+                  className="w-full px-4 py-2.5 rounded-lg border border-slate-200 bg-slate-50/70 text-sm text-emerald-950 focus:bg-white focus:outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-500/10 transition-all appearance-none cursor-pointer pr-10 font-medium"
                 >
                   <option value="all">All Genders</option>
                   <option value="male">Male Only</option>
@@ -1061,19 +1062,19 @@ export default function CampaignForm({
 
             {/* Target Age Range */}
             <div className="space-y-2">
-              <div className="flex justify-between items-center text-xs">
-                <label className="font-bold text-slate-800">
+              <div className="flex justify-between items-center">
+                <label className="text-sm font-semibold text-slate-800">
                   Target Age Range
                 </label>
-                <span className="px-2.5 py-0.5 rounded-md text-[11px] font-semibold border border-slate-200 bg-slate-50 text-slate-700">
+                <span className="px-2.5 py-0.5 rounded-md text-xs font-semibold border border-slate-200 bg-slate-50 text-slate-700 font-mono">
                   {ageMin} - {ageMax >= 80 ? "80+" : ageMax} years
                 </span>
               </div>
 
               {/* Min & Max Inputs for Exact Precise Control */}
               <div className="grid grid-cols-2 gap-2">
-                <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 bg-slate-50/70 text-xs">
-                  <span className="text-slate-400 text-[11px] font-medium">
+                <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 bg-slate-50/70 text-xs">
+                  <span className="text-slate-500 text-xs font-medium">
                     Min:
                   </span>
                   <input
@@ -1085,13 +1086,13 @@ export default function CampaignForm({
                       const v = Number(e.target.value);
                       if (v >= 18 && v < ageMax) setAgeMin(v);
                     }}
-                    className="w-full bg-transparent text-slate-900 font-bold focus:outline-none text-xs"
+                    className="w-full bg-transparent text-emerald-950 font-semibold focus:outline-none text-sm font-mono"
                   />
-                  <span className="text-slate-400 text-[10px]">yrs</span>
+                  <span className="text-slate-500 text-xs">yrs</span>
                 </div>
 
-                <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 bg-slate-50/70 text-xs">
-                  <span className="text-slate-400 text-[11px] font-medium">
+                <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 bg-slate-50/70 text-xs">
+                  <span className="text-slate-500 text-xs font-medium">
                     Max:
                   </span>
                   <input
@@ -1103,9 +1104,9 @@ export default function CampaignForm({
                       const v = Number(e.target.value);
                       if (v > ageMin && v <= 80) setAgeMax(v);
                     }}
-                    className="w-full bg-transparent text-slate-900 font-bold focus:outline-none text-xs"
+                    className="w-full bg-transparent text-emerald-950 font-semibold focus:outline-none text-sm font-mono"
                   />
-                  <span className="text-slate-400 text-[10px]">yrs</span>
+                  <span className="text-slate-500 text-xs">yrs</span>
                 </div>
               </div>
 
@@ -1113,7 +1114,7 @@ export default function CampaignForm({
               <div className="pt-1.5 pb-1 space-y-1">
                 <div className="relative h-1.5 w-full bg-slate-200 rounded-full flex items-center">
                   <div
-                    className="absolute h-1.5 bg-slate-900 rounded-full transition-all"
+                    className="absolute h-1.5 bg-[#075e54] rounded-full transition-all"
                     style={{
                       left: `${((ageMin - 18) / (80 - 18)) * 100}%`,
                       width: `${Math.max(2, ((ageMax - ageMin) / (80 - 18)) * 100)}%`,
@@ -1128,7 +1129,7 @@ export default function CampaignForm({
                       const val = Number(e.target.value);
                       if (val <= ageMax - 1) setAgeMin(val);
                     }}
-                    className="absolute w-full h-1.5 appearance-none bg-transparent pointer-events-auto cursor-pointer accent-slate-900"
+                    className="absolute w-full h-1.5 appearance-none bg-transparent pointer-events-auto cursor-pointer accent-[#075e54]"
                     style={{ zIndex: ageMin > 45 ? 25 : 20 }}
                   />
                   <input
@@ -1140,11 +1141,11 @@ export default function CampaignForm({
                       const val = Number(e.target.value);
                       if (val >= ageMin + 1) setAgeMax(val);
                     }}
-                    className="absolute w-full h-1.5 appearance-none bg-transparent pointer-events-auto cursor-pointer accent-slate-900"
+                    className="absolute w-full h-1.5 appearance-none bg-transparent pointer-events-auto cursor-pointer accent-[#075e54]"
                     style={{ zIndex: 21 }}
                   />
                 </div>
-                <div className="flex justify-between text-[10px] text-slate-400 pt-0.5">
+                <div className="flex justify-between text-xs text-slate-500 pt-0.5">
                   <span>18 yrs</span>
                   <span>80+ yrs</span>
                 </div>
@@ -1152,7 +1153,7 @@ export default function CampaignForm({
 
               {/* Quick Age Presets */}
               <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
-                <span className="text-[10px] text-slate-400 font-medium">
+                <span className="text-xs text-slate-500 font-medium">
                   Presets:
                 </span>
                 {[
@@ -1171,10 +1172,10 @@ export default function CampaignForm({
                         setAgeMin(p.min);
                         setAgeMax(p.max);
                       }}
-                      className={`px-2 py-0.5 rounded text-[10px] font-semibold transition-colors cursor-pointer ${
+                      className={`px-2.5 py-1 rounded-md text-xs font-semibold transition-colors cursor-pointer ${
                         isPActive
-                          ? "bg-slate-900 text-white shadow-2xs"
-                          : "bg-slate-100 hover:bg-slate-200 text-slate-600"
+                          ? "bg-[#075e54] text-white shadow-2xs"
+                          : "bg-slate-100 hover:bg-slate-200 text-slate-700"
                       }`}
                     >
                       {p.label}
@@ -1189,26 +1190,26 @@ export default function CampaignForm({
           <div className="space-y-2 pt-1">
             <div className="flex justify-between items-start">
               <div>
-                <label className="text-xs font-bold text-slate-800 flex items-center gap-1.5">
-                  <UsersIcon className="w-3.5 h-3.5 text-slate-600" />
+                <label className="text-sm font-semibold text-slate-800 flex items-center gap-1.5">
+                  <UsersIcon className="w-4 h-4 text-slate-600" />
                   <span>Target Contact Categories</span>
                 </label>
-                <p className="text-[11px] text-slate-500 mt-0.5">
+                <p className="text-xs text-slate-500 mt-0.5">
                   Select target segments to include in this broadcast.
                 </p>
               </div>
-              <div className="flex items-center gap-3 text-[11px]">
+              <div className="flex items-center gap-3 text-xs">
                 <button
                   type="button"
                   onClick={handleSelectAllCategories}
-                  className="text-slate-800 hover:text-slate-950 font-semibold cursor-pointer underline underline-offset-2"
+                  className="text-emerald-700 hover:text-emerald-900 font-semibold cursor-pointer underline underline-offset-2"
                 >
                   Select All
                 </button>
                 <button
                   type="button"
                   onClick={handleClearCategories}
-                  className="text-slate-400 hover:text-slate-600 font-semibold cursor-pointer"
+                  className="text-slate-500 hover:text-slate-700 font-semibold cursor-pointer"
                 >
                   Clear
                 </button>
@@ -1223,9 +1224,9 @@ export default function CampaignForm({
                     key={cat}
                     type="button"
                     onClick={() => handleToggleCategory(cat)}
-                    className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold transition-all cursor-pointer flex items-center gap-1.5 ${
+                    className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer flex items-center gap-1.5 ${
                       isSelected
-                        ? "bg-slate-900 text-white shadow-xs"
+                        ? "bg-[#075e54] text-white shadow-xs"
                         : "bg-slate-100 hover:bg-slate-200 text-slate-700"
                     }`}
                   >
@@ -1244,17 +1245,17 @@ export default function CampaignForm({
             <div className="flex justify-between items-start">
               <div>
                 <div className="flex items-center gap-2">
-                  <PhoneIcon className="w-3.5 h-3.5 text-slate-600" />
-                  <label className="text-xs font-bold text-slate-800">
+                  <PhoneIcon className="w-4 h-4 text-slate-600" />
+                  <label className="text-sm font-semibold text-slate-800">
                     Direct Phone Numbers (Optional)
                   </label>
                   {customPhoneNumbers.length > 0 && (
-                    <span className="px-2 py-0.5 rounded-md text-[10px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200/70 font-mono">
+                    <span className="px-2 py-0.5 rounded-md text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200/70 font-mono">
                       +{customPhoneNumbers.length} added
                     </span>
                   )}
                 </div>
-                <p className="text-[11px] text-slate-500 mt-0.5">
+                <p className="text-xs text-slate-500 mt-0.5">
                   Add specific recipient numbers to target directly (separate multiple with commas or spaces).
                 </p>
               </div>
@@ -1263,7 +1264,7 @@ export default function CampaignForm({
                 <button
                   type="button"
                   onClick={handleClearCustomPhoneNumbers}
-                  className="text-[11px] text-slate-400 hover:text-rose-600 font-semibold cursor-pointer transition-colors"
+                  className="text-xs text-slate-500 hover:text-rose-600 font-semibold cursor-pointer transition-colors"
                 >
                   Clear All ({customPhoneNumbers.length})
                 </button>
@@ -1272,14 +1273,14 @@ export default function CampaignForm({
 
             {/* Added Phone Numbers Chips */}
             {customPhoneNumbers.length > 0 && (
-              <div className="p-3 rounded-2xl border border-slate-200 bg-slate-50/60 max-h-36 overflow-y-auto flex flex-wrap gap-2">
+              <div className="p-3 rounded-lg border border-slate-200 bg-slate-50/60 max-h-36 overflow-y-auto flex flex-wrap gap-2">
                 {customPhoneNumbers.map((phone) => (
                   <span
                     key={phone}
-                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-slate-200 bg-white text-slate-800 text-xs font-medium shadow-2xs group"
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md border border-slate-200 bg-white text-slate-800 text-xs font-medium shadow-2xs group"
                   >
                     <PhoneIcon className="w-3 h-3 text-slate-400 group-hover:text-emerald-600 transition-colors" />
-                    <span className="font-mono text-[11px]">{phone}</span>
+                    <span className="font-mono text-xs">{phone}</span>
                     <button
                       type="button"
                       onClick={() => handleRemovePhoneNumber(phone)}
@@ -1310,18 +1311,18 @@ export default function CampaignForm({
                       handleAddPhoneNumber(e);
                     }
                   }}
-                  className="flex-1 px-4 py-2.5 rounded-xl border border-slate-200 bg-slate-50/70 text-xs text-slate-900 placeholder:text-slate-400 focus:bg-white focus:outline-none focus:border-slate-400 focus:ring-2 focus:ring-slate-900/5 transition-all font-mono"
+                  className="flex-1 px-4 py-2.5 rounded-lg border border-slate-200 bg-slate-50/70 text-sm text-emerald-950 placeholder:text-slate-400 focus:bg-white focus:outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-500/10 transition-all font-mono"
                 />
                 <button
                   type="button"
                   onClick={handleAddPhoneNumber}
-                  className="px-4 py-2.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-800 text-xs font-semibold cursor-pointer transition-colors shadow-2xs whitespace-nowrap"
+                  className="px-4 py-2.5 rounded-lg border border-slate-300 bg-white hover:bg-emerald-50 hover:border-emerald-300 hover:text-emerald-800 text-slate-800 text-sm font-semibold cursor-pointer transition-colors shadow-2xs whitespace-nowrap"
                 >
                   + Add Number
                 </button>
               </div>
               {phoneInputError && (
-                <p className="text-[11px] text-rose-600 font-medium px-1">
+                <p className="text-xs text-rose-600 font-medium px-1">
                   {phoneInputError}
                 </p>
               )}
@@ -1333,15 +1334,15 @@ export default function CampaignForm({
             <div className="flex justify-between items-start">
               <div>
                 <div className="flex items-center gap-2">
-                  <NoSymbolIcon className="w-3.5 h-3.5 text-slate-400" />
-                  <label className="text-xs font-bold text-slate-800">
+                  <NoSymbolIcon className="w-4 h-4 text-slate-400" />
+                  <label className="text-sm font-semibold text-slate-800">
                     Opt Out Keywords
                   </label>
-                  <span className="px-2 py-0.5 rounded-md text-[10px] font-semibold bg-slate-100 text-slate-700 border border-slate-200">
+                  <span className="px-2 py-0.5 rounded-md text-xs font-semibold bg-slate-100 text-slate-700 border border-slate-200">
                     {optOutKeywords.length} active
                   </span>
                 </div>
-                <p className="text-[11px] text-slate-500 mt-0.5">
+                <p className="text-xs text-slate-500 mt-0.5">
                   Subscribers replying with these keywords will be opted out automatically.
                 </p>
               </div>
@@ -1349,7 +1350,7 @@ export default function CampaignForm({
               <button
                 type="button"
                 onClick={handleResetKeywords}
-                className="text-[11px] text-slate-600 hover:text-slate-900 font-semibold flex items-center gap-1.5 cursor-pointer"
+                className="text-xs text-slate-600 hover:text-emerald-700 font-semibold flex items-center gap-1.5 cursor-pointer"
               >
                 <ArrowPathIcon className="w-3.5 h-3.5" />
                 <span>Reset Defaults</span>
@@ -1357,13 +1358,13 @@ export default function CampaignForm({
             </div>
 
             {/* Keyword Chips Box */}
-            <div className="p-3 rounded-2xl border border-slate-200 bg-slate-50/50 min-h-[50px] flex flex-wrap gap-2">
+            <div className="p-3 rounded-lg border border-slate-200 bg-slate-50/50 min-h-[50px] flex flex-wrap gap-2">
               {optOutKeywords.map((kw) => (
                 <span
                   key={kw}
-                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-slate-200 bg-white text-slate-700 text-xs font-medium"
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md border border-slate-200 bg-white text-slate-700 text-xs font-medium"
                 >
-                  <span className="font-mono">{kw}</span>
+                  <span className="font-mono text-xs">{kw}</span>
                   <button
                     type="button"
                     onClick={() => handleRemoveKeyword(kw)}
@@ -1385,12 +1386,12 @@ export default function CampaignForm({
                 onKeyDown={(e) => {
                   if (e.key === "Enter") handleAddKeyword(e);
                 }}
-                className="flex-1 px-4 py-2.5 rounded-xl border border-slate-200 bg-slate-50/70 text-xs text-slate-900 focus:bg-white focus:outline-none focus:border-slate-400 focus:ring-2 focus:ring-slate-900/5 transition-all"
+                className="flex-1 px-4 py-2.5 rounded-lg border border-slate-200 bg-slate-50/70 text-sm text-emerald-950 focus:bg-white focus:outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-500/10 transition-all font-normal"
               />
               <button
                 type="button"
                 onClick={() => handleAddKeyword()}
-                className="px-4 py-2.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-800 text-xs font-semibold cursor-pointer transition-colors shadow-2xs"
+                className="px-4 py-2.5 rounded-lg border border-slate-300 bg-white hover:bg-emerald-50 hover:border-emerald-300 hover:text-emerald-800 text-slate-800 text-sm font-semibold cursor-pointer transition-colors shadow-2xs"
               >
                 + Add Keyword
               </button>
@@ -1409,7 +1410,7 @@ export default function CampaignForm({
                 setError(null);
                 setActiveStep(2);
               }}
-              className="px-6 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold transition-all flex items-center gap-2 cursor-pointer shadow-xs"
+              className="px-6 py-2.5 rounded-lg bg-[#075e54] hover:bg-[#064e46] text-white text-sm font-semibold transition-all flex items-center gap-2 cursor-pointer shadow-xs"
             >
               <span>Next: Select Template</span>
               <ChevronRightIcon className="w-4 h-4" />
@@ -1424,20 +1425,38 @@ export default function CampaignForm({
       {activeStep === 2 && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
           {/* LEFT COLUMN: SELECT MESSAGE TEMPLATE */}
-          <div className="lg:col-span-7 bg-white rounded-3xl border border-slate-200/90 p-6 sm:p-7 shadow-xs space-y-5">
+          <div className="lg:col-span-7 bg-white rounded-xl border border-slate-200/90 p-6 sm:p-7 shadow-xs space-y-5">
             <div className="flex items-start justify-between pb-3 border-b border-slate-100">
               <div>
-                <h2 className="text-base font-bold text-slate-900 flex items-center gap-2">
-                  <DocumentTextIcon className="w-4 h-4 text-emerald-600" />
+                <h2 className="text-lg font-bold text-emerald-950 flex items-center gap-2 tracking-tight">
+                  <DocumentTextIcon className="w-5 h-5 text-emerald-600" />
                   <span>Select WhatsApp Template</span>
                 </h2>
-                <p className="text-xs text-slate-500 mt-0.5">
-                  Choose an approved Meta template for your broadcast message.
+                <p className="text-sm text-slate-600 leading-relaxed mt-0.5">
+                  Choose an approved WhatsApp template for your broadcast message.
                 </p>
               </div>
-              <span className="px-2.5 py-1 rounded-lg text-xs font-semibold border border-slate-200 bg-slate-50 text-slate-700">
+              <span className="px-2.5 py-1 rounded-md text-xs font-semibold border border-slate-200 bg-slate-50 text-slate-700">
                 {filteredTemplates.length} Available
               </span>
+            </div>
+
+            {/* Meta Marketing Messages API Migration & Ad-Sync Advisory */}
+            <div
+              data-testid="marketing-messages-advisory-banner"
+              className="p-3.5 rounded-xl bg-emerald-50/70 border border-emerald-200/80 text-xs text-emerald-950 flex items-start gap-2.5"
+            >
+              <span className="flex h-5 w-5 rounded-full bg-emerald-200 text-emerald-800 items-center justify-center shrink-0 font-bold text-[11px]">
+                ℹ
+              </span>
+              <div className="space-y-0.5">
+                <p className="font-semibold text-emerald-900">
+                  Meta Marketing Messages API Routing Active
+                </p>
+                <p className="text-emerald-800/90 text-[11px] leading-relaxed">
+                  Marketing templates dispatch via Meta&apos;s dedicated Marketing Messages API for enhanced delivery and pacing. <em>Note:</em> Newly created or updated templates in Meta Manager require up to 10 minutes for ad-sync propagation.
+                </p>
+              </div>
             </div>
 
             {/* Search row with filter */}
@@ -1448,7 +1467,7 @@ export default function CampaignForm({
                   placeholder="Search templates by name, body, or category..."
                   value={templateSearch}
                   onChange={(e) => setTemplateSearch(e.target.value)}
-                  className="w-full pl-9 pr-3 py-2.5 rounded-xl border border-slate-200 bg-slate-50/70 text-xs text-slate-900 placeholder:text-slate-400 focus:bg-white focus:outline-none focus:border-slate-400 focus:ring-2 focus:ring-slate-900/5 transition-all font-medium"
+                  className="w-full pl-9 pr-3 py-2.5 rounded-lg border border-slate-200 bg-slate-50/70 text-sm text-emerald-950 placeholder:text-slate-400 focus:bg-white focus:outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-500/10 transition-all font-normal"
                 />
                 <span className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400">
                   <MagnifyingGlassIcon className="w-4 h-4" />
@@ -1458,7 +1477,7 @@ export default function CampaignForm({
                 <select
                   value={templateFilter}
                   onChange={(e) => setTemplateFilter(e.target.value)}
-                  className="px-3 py-2.5 pr-8 rounded-xl border border-slate-200 bg-slate-50/70 text-xs font-semibold text-slate-800 appearance-none cursor-pointer focus:bg-white focus:outline-none focus:border-slate-400 transition-all capitalize"
+                  className="px-3 py-2.5 pr-8 rounded-lg border border-slate-200 bg-slate-50/70 text-sm font-medium text-slate-800 appearance-none cursor-pointer focus:bg-white focus:outline-none focus:border-emerald-600 transition-all capitalize"
                 >
                   <option value="all">All Categories</option>
                   <option value="marketing">Marketing</option>
@@ -1473,21 +1492,21 @@ export default function CampaignForm({
 
             {/* Template Cards List or Empty State */}
             {filteredTemplates.length === 0 ? (
-              <div className="p-10 rounded-2xl border border-dashed border-slate-200 text-center space-y-3 bg-slate-50/50">
+              <div className="p-8 rounded-lg border border-dashed border-slate-200 text-center space-y-3 bg-slate-50/50">
                 <DocumentTextIcon className="w-8 h-8 text-slate-400 mx-auto" />
                 <div>
-                  <h4 className="text-xs font-bold text-slate-800">
-                    No Meta WhatsApp Templates Found
+                  <h4 className="text-sm font-bold text-slate-800">
+                    No WhatsApp Templates Found
                   </h4>
-                  <p className="text-[11px] text-slate-500 max-w-sm mx-auto mt-0.5">
+                  <p className="text-xs text-slate-500 max-w-sm mx-auto mt-0.5">
                     There are no verified templates matching your search criteria.
                   </p>
                 </div>
                 <Link
                   href="/templates"
-                  className="inline-block px-4 py-2 rounded-xl bg-slate-900 text-white text-xs font-semibold hover:bg-slate-800 shadow-xs cursor-pointer transition-colors"
+                  className="inline-block px-4 py-2 rounded-lg bg-[#075e54] hover:bg-[#064e46] text-white text-xs font-semibold shadow-xs cursor-pointer transition-colors"
                 >
-                  Sync Meta Templates
+                  Manage Templates
                 </Link>
               </div>
             ) : (
@@ -1499,9 +1518,9 @@ export default function CampaignForm({
                     <div
                       key={t.id}
                       onClick={() => handleSelectTemplate(t)}
-                      className={`p-4 rounded-2xl border transition-all cursor-pointer ${
+                      className={`p-3.5 rounded-lg border transition-all cursor-pointer ${
                         isSelected
-                          ? "border-slate-900 bg-slate-900/5 ring-1 ring-slate-900 shadow-xs"
+                          ? "border-[#075e54] bg-emerald-50/40 ring-1 ring-[#075e54] shadow-xs"
                           : "border-slate-200/90 hover:border-slate-300 bg-white"
                       }`}
                     >
@@ -1510,23 +1529,23 @@ export default function CampaignForm({
                           <div
                             className={`w-4 h-4 rounded-full flex items-center justify-center text-[9px] font-black transition-colors ${
                               isSelected
-                                ? "bg-slate-900 text-white"
+                                ? "bg-[#075e54] text-white"
                                 : "border border-slate-300 bg-white"
                             }`}
                           >
                             {isSelected && <CheckIcon className="w-3 h-3" />}
                           </div>
-                          <span className="text-xs font-bold text-slate-900">
+                          <span className="text-sm font-semibold text-emerald-950">
                             {t.name}
                           </span>
                         </div>
 
                         <div className="flex items-center gap-1.5">
-                          <span className="px-2 py-0.5 rounded text-[9px] font-bold bg-slate-100 text-slate-600 uppercase font-mono">
+                          <span className="px-2 py-0.5 rounded text-xs font-semibold bg-slate-100 text-slate-600 uppercase font-mono">
                             {t.category}
                           </span>
                           <span
-                            className={`px-2 py-0.5 rounded text-[9px] font-bold uppercase font-mono ${
+                            className={`px-2 py-0.5 rounded text-xs font-semibold uppercase font-mono ${
                               isApproved
                                 ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
                                 : t.status?.toUpperCase() === "PENDING"
@@ -1539,7 +1558,7 @@ export default function CampaignForm({
                         </div>
                       </div>
 
-                      <p className="text-[11px] text-slate-500 line-clamp-2 leading-relaxed pl-6">
+                      <p className="text-xs text-slate-600 line-clamp-2 leading-relaxed pl-6">
                         {t.body}
                       </p>
                     </div>
@@ -1553,7 +1572,7 @@ export default function CampaignForm({
               <button
                 type="button"
                 onClick={() => setActiveStep(1)}
-                className="px-4 py-2.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 cursor-pointer flex items-center gap-1.5 transition-colors"
+                className="px-4 py-2.5 rounded-lg border border-slate-200 bg-white hover:bg-emerald-50 hover:border-emerald-300 hover:text-emerald-800 text-sm font-semibold text-slate-700 cursor-pointer flex items-center gap-1.5 transition-colors"
               >
                 <ChevronLeftIcon className="w-4 h-4" />
                 <span>Back</span>
@@ -1561,7 +1580,7 @@ export default function CampaignForm({
               <button
                 type="button"
                 onClick={() => setActiveStep(3)}
-                className="px-6 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold transition-all shadow-xs cursor-pointer flex items-center gap-2"
+                className="px-6 py-2.5 rounded-lg bg-[#075e54] hover:bg-[#064e46] text-white text-sm font-semibold transition-all shadow-xs cursor-pointer flex items-center gap-2"
               >
                 <span>Next: Select Flows</span>
                 <ChevronRightIcon className="w-4 h-4" />
@@ -1573,34 +1592,34 @@ export default function CampaignForm({
           <div className="lg:col-span-5 space-y-4 lg:sticky lg:top-6">
             {/* Header with Category tag */}
             <div className="flex items-center justify-between px-1">
-              <div className="flex items-center gap-2 text-xs font-bold text-slate-900">
+              <div className="flex items-center gap-2 text-sm font-semibold text-emerald-950">
                 <SparklesIcon className="w-4 h-4 text-emerald-600" />
                 <span>Template Preview</span>
               </div>
-              <span className="px-2 py-0.5 rounded-md text-[9px] font-bold bg-slate-100 text-slate-700 uppercase font-mono">
+              <span className="px-2 py-0.5 rounded-md text-xs font-semibold bg-slate-100 text-slate-700 uppercase font-mono">
                 {currentTemplate?.category || "MARKETING"}
               </span>
             </div>
 
             {/* Header Image Selection Card */}
             {headerType === "image" && (
-              <div className="p-4 rounded-2xl border border-slate-200/90 bg-white shadow-xs space-y-3">
+              <div className="p-4 rounded-lg border border-slate-200/90 bg-white shadow-xs space-y-3">
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-2">
                     <PhotoIcon className="w-4 h-4 text-emerald-600" />
-                    <span className="text-xs font-bold text-slate-900">
+                    <span className="text-sm font-semibold text-emerald-950">
                       Header Image
                     </span>
                   </div>
-                  <span className="px-2 py-0.5 rounded text-[9px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 font-mono">
+                  <span className="px-2 py-0.5 rounded text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 font-mono">
                     IMAGE HEADER
                   </span>
                 </div>
 
                 {/* Selected Image Preview & Direct Upload Bar */}
-                <div className="p-2.5 rounded-xl border border-slate-200 bg-slate-50/80 flex items-center justify-between gap-2.5">
+                <div className="p-2.5 rounded-lg border border-slate-200 bg-slate-50/80 flex items-center justify-between gap-2.5">
                   <div className="flex items-center gap-2.5 min-w-0">
-                    <div className="w-12 h-12 rounded-lg overflow-hidden bg-slate-800 shrink-0 border border-slate-200">
+                    <div className="w-12 h-12 rounded-lg overflow-hidden bg-emerald-50 border border-emerald-200/80 shrink-0 flex items-center justify-center">
                       {headerMediaUrl ? (
                         /* eslint-disable-next-line @next/next/no-img-element */
                         <img
@@ -1609,20 +1628,20 @@ export default function CampaignForm({
                           className="w-full h-full object-cover"
                         />
                       ) : (
-                        <div className="w-full h-full flex items-center justify-center text-slate-400">
+                        <div className="w-full h-full flex items-center justify-center text-emerald-600">
                           <PhotoIcon className="w-5 h-5" />
                         </div>
                       )}
                     </div>
                     <div className="min-w-0">
                       <span
-                        className="text-xs font-bold text-slate-800 block truncate"
+                        className="text-sm font-semibold text-slate-800 block truncate"
                         title={headerFilename || "Selected image"}
                       >
                         {headerFilename || (headerMediaUrl ? "Image Selected" : "No Image Uploaded")}
                       </span>
-                      <span className="text-[10px] text-emerald-600 font-semibold flex items-center gap-1">
-                        <CheckIcon className="w-3 h-3" />
+                      <span className="text-xs text-emerald-600 font-semibold flex items-center gap-1">
+                        <CheckIcon className="w-3.5 h-3.5" />
                         <span>Ready for Broadcast</span>
                       </span>
                     </div>
@@ -1649,20 +1668,20 @@ export default function CampaignForm({
                   </button>
                 </div>
                 {uploadError && (
-                  <p className="text-[11px] text-rose-600">{uploadError}</p>
+                  <p className="text-xs text-rose-600 font-medium">{uploadError}</p>
                 )}
               </div>
             )}
 
             {/* Dynamic Variables & Media Configuration Card */}
-            <div className="p-4 rounded-2xl border border-slate-200/90 bg-white shadow-xs flex items-center justify-between gap-3">
+            <div className="p-4 rounded-lg border border-slate-200/90 bg-white shadow-xs flex items-center justify-between gap-3">
               <div className="space-y-0.5 min-w-0">
                 <div className="flex items-center gap-2">
-                  <span className="text-xs font-bold text-slate-900 truncate">
+                  <span className="text-sm font-semibold text-emerald-950 truncate">
                     Variables & Settings
                   </span>
                   <span
-                    className={`px-2 py-0.5 rounded-md text-[9px] font-bold uppercase font-mono ${
+                    className={`px-2 py-0.5 rounded-md text-xs font-semibold uppercase font-mono ${
                       detectedVariables.length > 0
                         ? "bg-amber-50 text-amber-800 border border-amber-200"
                         : "bg-emerald-50 text-emerald-700 border border-emerald-200"
@@ -1671,7 +1690,7 @@ export default function CampaignForm({
                     {detectedVariables.length > 0 ? "Config Needed" : "Ready"}
                   </span>
                 </div>
-                <p className="text-[11px] text-slate-500 truncate">
+                <p className="text-xs text-slate-500 truncate">
                   {detectedVariables.length > 0
                     ? `${detectedVariables.length} variable placeholder(s) to map.`
                     : "No variable mapping required."}
@@ -1682,7 +1701,7 @@ export default function CampaignForm({
               <button
                 type="button"
                 onClick={() => setIsConfigModalOpen(true)}
-                className="px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold transition-all shadow-xs flex items-center gap-1.5 cursor-pointer shrink-0"
+                className="px-3.5 py-2 rounded-lg bg-[#075e54] hover:bg-[#064e46] text-white text-xs font-semibold transition-all shadow-xs flex items-center gap-1.5 cursor-pointer shrink-0"
               >
                 <AdjustmentsSlidersIcon className="w-3.5 h-3.5" />
                 <span>Configure</span>
@@ -1694,13 +1713,13 @@ export default function CampaignForm({
               businessName="ChatSync Broadcast"
               businessSubtitle="Verified Business Account"
               isVerified={true}
-              theme="dark"
+              theme="light"
               maxWidth="max-w-[340px]"
             >
               {/* Message Bubble */}
-              <div className="bg-[#005c4b] text-[#e9edef] p-3.5 rounded-2xl rounded-tl-xs shadow-md space-y-2.5 max-w-[95%]">
+              <div className="bg-white text-slate-800 p-3.5 rounded-xl rounded-tl-xs border border-slate-200/90 shadow-[0_1px_1px_rgba(0,0,0,0.06)] space-y-2.5 max-w-[95%]">
                 {headerType === "image" && (
-                  <div className="aspect-video w-full rounded-xl overflow-hidden bg-slate-800 flex items-center justify-center">
+                  <div className="aspect-video w-full rounded-lg overflow-hidden bg-emerald-50/70 border border-emerald-100/80 flex items-center justify-center">
                     {headerMediaUrl ? (
                       <img
                         src={headerMediaUrl}
@@ -1708,34 +1727,34 @@ export default function CampaignForm({
                         className="w-full h-full object-cover"
                       />
                     ) : (
-                      <div className="flex flex-col items-center justify-center text-slate-400 text-xs">
-                        <PhotoIcon className="w-5 h-5 mb-1 text-slate-500" />
-                        <span>SAMPLE IMAGE</span>
+                      <div className="flex flex-col items-center justify-center text-emerald-700 text-xs">
+                        <PhotoIcon className="w-5 h-5 mb-1 text-emerald-600" />
+                        <span className="font-semibold text-[11px]">SAMPLE IMAGE</span>
                       </div>
                     )}
                   </div>
                 )}
 
                 {headerType === "text" && renderedHeader && (
-                  <div className="font-bold border-b border-emerald-700/60 pb-1 text-xs">
+                  <div className="font-bold border-b border-slate-100 pb-1 text-xs text-emerald-950">
                     {renderedHeader}
                   </div>
                 )}
 
-                <p className="text-xs whitespace-pre-wrap leading-relaxed text-[#d1d7db]">
+                <p className="text-xs whitespace-pre-wrap leading-relaxed text-slate-700">
                   {renderedBody ||
                     "Select a verified template to preview message content..."}
                 </p>
 
                 {templateFooter && (
-                  <p className="text-[10px] text-[#8696a0] italic border-t border-emerald-800/40 pt-1">
+                  <p className="text-xs text-slate-400 italic border-t border-slate-100 pt-1">
                     {templateFooter}
                   </p>
                 )}
 
-                <div className="flex items-center justify-end gap-1 text-[9px] text-[#8696a0] pt-0.5">
+                <div className="flex items-center justify-end gap-1 text-xs text-slate-400 pt-0.5 font-medium">
                   <span>10:45 AM</span>
-                  <span className="text-emerald-400">✓✓</span>
+                  <span className="text-emerald-600">✓✓</span>
                 </div>
               </div>
 
@@ -1745,7 +1764,7 @@ export default function CampaignForm({
                   {templateButtons.map((btn, i) => (
                     <div
                       key={i}
-                      className="w-full py-2 rounded-xl bg-[#202c33] text-emerald-400 text-xs font-semibold text-center border border-slate-800 shadow-xs cursor-pointer hover:bg-[#2a3942] transition-colors"
+                      className="w-full py-2 rounded-lg bg-white text-[#075e54] text-xs font-semibold text-center border border-slate-200 shadow-2xs cursor-pointer hover:bg-emerald-50/70 transition-colors"
                     >
                       {btn}
                     </div>
@@ -1762,15 +1781,15 @@ export default function CampaignForm({
       {/* ========================================================= */}
       {isConfigModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs animate-in fade-in duration-150">
-          <div className="relative w-full max-w-5xl bg-white rounded-3xl border border-gray-200 shadow-2xl overflow-hidden flex flex-col max-h-[92vh]">
+          <div className="relative w-full max-w-5xl bg-white rounded-xl border border-gray-200 shadow-2xl overflow-hidden flex flex-col max-h-[92vh]">
             {/* Modal Header */}
             <div className="p-6 pb-4 border-b border-gray-100 flex justify-between items-start">
               <div>
-                <h2 className="text-base font-bold text-slate-900 flex items-center gap-2">
+                <h2 className="text-lg font-bold text-emerald-950 flex items-center gap-2 tracking-tight">
                   <AdjustmentsSlidersIcon className="w-5 h-5 text-emerald-600" />
                   <span>Configure Template Variables & Media</span>
                 </h2>
-                <p className="text-xs text-gray-500 mt-0.5">
+                <p className="text-sm text-slate-600 leading-relaxed mt-0.5">
                   Template:{" "}
                   <span className="font-semibold text-slate-800">
                     {currentTemplate?.name || "Template"}
@@ -1782,7 +1801,7 @@ export default function CampaignForm({
               <button
                 type="button"
                 onClick={() => setIsConfigModalOpen(false)}
-                className="w-8 h-8 rounded-full border border-gray-200 hover:bg-gray-100 flex items-center justify-center text-gray-400 hover:text-gray-700 text-sm cursor-pointer"
+                className="w-8 h-8 rounded-full border border-gray-200 hover:bg-emerald-50 hover:border-emerald-200 hover:text-emerald-800 flex items-center justify-center text-gray-400 text-sm cursor-pointer transition-colors"
               >
                 <XMarkIcon className="w-4 h-4" />
               </button>
@@ -1793,20 +1812,20 @@ export default function CampaignForm({
               {/* Left Column: Media Asset & Body Variables */}
               <div className="lg:col-span-7 space-y-5">
                 {/* 1. Header IMAGE Asset */}
-                <div className="p-4 rounded-2xl border border-gray-200 bg-white space-y-3">
+                <div className="p-4 rounded-lg border border-gray-200 bg-white space-y-3">
                   <div className="flex items-center justify-between text-xs">
-                    <span className="font-bold text-slate-800 flex items-center gap-1.5">
-                      <PhotoIcon className="w-3.5 h-3.5 text-emerald-600" />
+                    <span className="text-sm font-semibold text-slate-800 flex items-center gap-1.5">
+                      <PhotoIcon className="w-4 h-4 text-emerald-600" />
                       <span>Header IMAGE Asset</span>
                     </span>
-                    <span className="px-2 py-0.5 rounded text-[9px] font-bold bg-emerald-50 text-emerald-700 uppercase font-mono border border-emerald-200">
+                    <span className="px-2 py-0.5 rounded text-xs font-semibold bg-emerald-50 text-emerald-700 uppercase font-mono border border-emerald-200">
                       UPLOAD IMAGE
                     </span>
                   </div>
 
-                  <div className="p-3 rounded-xl border border-gray-200 bg-gray-50/50 flex items-center justify-between gap-3">
+                  <div className="p-3 rounded-lg border border-gray-200 bg-gray-50/50 flex items-center justify-between gap-3">
                     <div className="flex items-center gap-3">
-                      <div className="w-12 h-12 rounded-xl overflow-hidden bg-slate-800 shrink-0 border border-gray-200">
+                      <div className="w-12 h-12 rounded-lg overflow-hidden bg-emerald-50 border border-emerald-200/80 shrink-0 flex items-center justify-center">
                         {headerMediaUrl ? (
                           /* eslint-disable-next-line @next/next/no-img-element */
                           <img
@@ -1815,16 +1834,16 @@ export default function CampaignForm({
                             className="w-full h-full object-cover"
                           />
                         ) : (
-                          <div className="w-full h-full flex items-center justify-center text-slate-400 text-xs">
-                            <PhotoIcon className="w-5 h-5 text-slate-400" />
+                          <div className="w-full h-full flex items-center justify-center text-emerald-600 text-xs">
+                            <PhotoIcon className="w-5 h-5 text-emerald-600" />
                           </div>
                         )}
                       </div>
                       <div>
-                        <span className="text-xs font-bold text-slate-900 block truncate max-w-[200px]" title={headerFilename || "Selected image"}>
+                        <span className="text-sm font-semibold text-emerald-950 block truncate max-w-[200px]" title={headerFilename || "Selected image"}>
                           {headerFilename || (headerMediaUrl ? "Image Selected" : "No Image Uploaded")}
                         </span>
-                        <span className="text-[11px] text-emerald-600 font-medium flex items-center gap-1">
+                        <span className="text-xs text-emerald-600 font-medium flex items-center gap-1">
                           <CheckIcon className="w-3.5 h-3.5" />
                           <span>Direct Image Upload</span>
                         </span>
@@ -1835,7 +1854,7 @@ export default function CampaignForm({
                       type="button"
                       onClick={() => fileInputRef.current?.click()}
                       disabled={isUploadingMedia}
-                      className="px-3.5 py-2 rounded-xl border border-emerald-600 bg-emerald-50 hover:bg-emerald-100 text-xs font-semibold text-emerald-700 flex items-center gap-1.5 cursor-pointer shadow-2xs"
+                      className="px-3.5 py-2 rounded-lg border border-emerald-600 bg-emerald-50 hover:bg-emerald-100 text-xs font-semibold text-emerald-700 flex items-center gap-1.5 cursor-pointer shadow-2xs"
                     >
                       <svg className="w-3.5 h-3.5 text-emerald-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
@@ -1848,13 +1867,13 @@ export default function CampaignForm({
                 {/* 2. Body Variables Box */}
                 <div className="space-y-3">
                   <div className="flex items-center justify-between">
-                    <span className="text-xs font-bold text-slate-800 flex items-center gap-1.5">
-                      <ChatBubbleIcon className="w-3.5 h-3.5 text-emerald-600" />
+                    <span className="text-sm font-semibold text-slate-800 flex items-center gap-1.5">
+                      <ChatBubbleIcon className="w-4 h-4 text-emerald-600" />
                       <span>
                         Body Variables ({detectedVariables.length} Required)
                       </span>
                     </span>
-                    <span className="text-[11px] text-gray-400">
+                    <span className="text-xs text-slate-500 font-medium">
                       Click tags to map contact attributes
                     </span>
                   </div>
@@ -1864,28 +1883,28 @@ export default function CampaignForm({
                       {detectedVariables.map((varKey) => (
                         <div
                           key={varKey}
-                          className="p-4 rounded-2xl border border-gray-200 bg-white space-y-2.5"
+                          className="p-4 rounded-lg border border-gray-200 bg-white space-y-2.5"
                         >
                           <div className="flex items-center justify-between">
                             <div className="flex items-center gap-2">
-                              <span className="text-xs font-bold text-slate-800">
+                              <span className="text-sm font-semibold text-emerald-950 font-mono">
                                 Placeholder {`{{${varKey}}}`}
                               </span>
-                              <span className="px-2 py-0.5 rounded text-[9px] font-semibold bg-gray-100 text-gray-600 border border-gray-200">
+                              <span className="px-2 py-0.5 rounded text-xs font-semibold bg-gray-100 text-slate-700 border border-gray-200">
                                 Required
                               </span>
                             </div>
 
                             {/* Quick Tag Pills with Proper Vector Icons */}
-                            <div className="flex items-center gap-1.5 text-[11px]">
+                            <div className="flex items-center gap-1.5 text-xs">
                               <button
                                 type="button"
                                 onClick={() =>
                                   handleAttributeTagClick(varKey, "name")
                                 }
-                                className="px-2 py-0.5 rounded-md border border-gray-200 bg-white hover:bg-gray-50 text-gray-600 font-medium flex items-center gap-1 cursor-pointer"
+                                className="px-2.5 py-1 rounded-md border border-gray-200 bg-white hover:bg-gray-50 text-slate-700 font-medium flex items-center gap-1 cursor-pointer"
                               >
-                                <UserIcon className="w-3 h-3 text-gray-500" />
+                                <UserIcon className="w-3.5 h-3.5 text-slate-500" />
                                 <span>Name</span>
                               </button>
                               <button
@@ -1893,9 +1912,9 @@ export default function CampaignForm({
                                 onClick={() =>
                                   handleAttributeTagClick(varKey, "phone")
                                 }
-                                className="px-2 py-0.5 rounded-md border border-gray-200 bg-white hover:bg-gray-50 text-gray-600 font-medium flex items-center gap-1 cursor-pointer"
+                                className="px-2.5 py-1 rounded-md border border-gray-200 bg-white hover:bg-gray-50 text-slate-700 font-medium flex items-center gap-1 cursor-pointer"
                               >
-                                <PhoneIcon className="w-3 h-3 text-gray-500" />
+                                <PhoneIcon className="w-3.5 h-3.5 text-slate-500" />
                                 <span>Phone</span>
                               </button>
                               <button
@@ -1903,9 +1922,9 @@ export default function CampaignForm({
                                 onClick={() =>
                                   handleAttributeTagClick(varKey, "category")
                                 }
-                                className="px-2 py-0.5 rounded-md border border-gray-200 bg-white hover:bg-gray-50 text-gray-600 font-medium flex items-center gap-1 cursor-pointer"
+                                className="px-2.5 py-1 rounded-md border border-gray-200 bg-white hover:bg-gray-50 text-slate-700 font-medium flex items-center gap-1 cursor-pointer"
                               >
-                                <TagIcon className="w-3 h-3 text-gray-500" />
+                                <TagIcon className="w-3.5 h-3.5 text-slate-500" />
                                 <span>Category</span>
                               </button>
                             </div>
@@ -1918,13 +1937,13 @@ export default function CampaignForm({
                               handleVariableSampleChange(varKey, e.target.value)
                             }
                             placeholder="Name"
-                            className="w-full px-4 py-2 rounded-xl border border-gray-200 bg-gray-50/60 text-xs text-slate-900 focus:bg-white focus:outline-none focus:border-emerald-500 font-medium"
+                            className="w-full px-4 py-2.5 rounded-lg border border-gray-200 bg-gray-50/60 text-sm text-emerald-950 focus:bg-white focus:outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-500/10 font-normal"
                           />
                         </div>
                       ))}
                     </div>
                   ) : (
-                    <div className="p-4 rounded-2xl border border-gray-200 bg-gray-50 text-xs text-gray-400 text-center">
+                    <div className="p-4 rounded-lg border border-gray-200 bg-gray-50 text-sm text-gray-400 text-center">
                       No variable placeholders detected in this template.
                     </div>
                   )}
@@ -1934,11 +1953,11 @@ export default function CampaignForm({
               {/* Right Column: Live WhatsApp Message Preview */}
               <div className="lg:col-span-5 space-y-3">
                 <div className="flex items-center justify-between px-1">
-                  <div className="flex items-center gap-1.5 text-xs font-bold text-slate-800">
+                  <div className="flex items-center gap-1.5 text-sm font-semibold text-emerald-950">
                     <SparklesIcon className="w-4 h-4 text-emerald-600" />
                     <span>Live WhatsApp Message Preview</span>
                   </div>
-                  <span className="text-[10px] text-gray-400">
+                  <span className="text-xs text-slate-500 font-medium">
                     Updates in Realtime
                   </span>
                 </div>
@@ -1947,13 +1966,13 @@ export default function CampaignForm({
                   businessName="ChatSync Broadcast"
                   businessSubtitle="Verified Business Account"
                   isVerified={true}
-                  theme="dark"
+                  theme="light"
                   maxWidth="max-w-[340px]"
                 >
                   {/* Chat Bubble with Green Highlighted Variable */}
-                  <div className="bg-[#005c4b] text-[#e9edef] p-3.5 rounded-2xl rounded-tl-xs shadow-md space-y-2.5 max-w-[95%]">
+                  <div className="bg-white text-slate-800 p-3.5 rounded-xl rounded-tl-xs border border-slate-200/90 shadow-[0_1px_1px_rgba(0,0,0,0.06)] space-y-2.5 max-w-[95%]">
                     {headerMediaUrl && (
-                      <div className="aspect-video w-full rounded-xl overflow-hidden bg-slate-800">
+                      <div className="aspect-video w-full rounded-lg overflow-hidden bg-emerald-50/70 border border-emerald-100/80">
                         <img
                           src={headerMediaUrl}
                           alt="Header asset"
@@ -1962,11 +1981,11 @@ export default function CampaignForm({
                       </div>
                     )}
 
-                    <p className="text-xs whitespace-pre-wrap leading-relaxed text-[#d1d7db]">
+                    <p className="text-xs whitespace-pre-wrap leading-relaxed text-slate-700">
                       {renderedBody.includes("Name") ? (
                         <>
                           Hello{" "}
-                          <span className="bg-emerald-600 text-white px-1.5 py-0.2 rounded font-semibold text-[11px]">
+                          <span className="bg-emerald-50 text-emerald-700 border border-emerald-200/80 px-1.5 py-0.5 rounded font-semibold text-xs">
                             {variableMappings["1"]?.sampleValue || "Name"}
                           </span>{" "}
                           {renderedBody.replace(/^Hello\s*Name\s*/i, "")}
@@ -1976,9 +1995,9 @@ export default function CampaignForm({
                       )}
                     </p>
 
-                    <div className="flex items-center justify-end gap-1 text-[9px] text-[#8696a0] pt-0.5">
+                    <div className="flex items-center justify-end gap-1 text-xs text-slate-400 pt-0.5 font-medium">
                       <span>10:45 AM</span>
-                      <span className="text-emerald-400">✓✓</span>
+                      <span className="text-emerald-600">✓✓</span>
                     </div>
                   </div>
 
@@ -1987,7 +2006,7 @@ export default function CampaignForm({
                       {templateButtons.map((btn, i) => (
                         <div
                           key={i}
-                          className="w-full py-2 rounded-xl bg-[#202c33] text-emerald-400 text-xs font-semibold text-center border border-slate-800 shadow-xs cursor-pointer hover:bg-[#2a3942] transition-colors"
+                          className="w-full py-2 rounded-lg bg-white text-[#075e54] text-xs font-semibold text-center border border-slate-200 shadow-2xs cursor-pointer hover:bg-emerald-50/70 transition-colors"
                         >
                           {btn}
                         </div>
@@ -1996,7 +2015,7 @@ export default function CampaignForm({
                   )}
                 </PhoneMockupFrame>
 
-                <div className="flex justify-between items-center text-[10px] text-gray-400 px-1 pt-1">
+                <div className="flex justify-between items-center text-xs text-slate-500 px-1 pt-1 font-medium">
                   <span>Template Message Output</span>
                   <span className="uppercase font-semibold text-emerald-600">
                     {currentTemplate?.category || "MARKETING"}
@@ -2010,14 +2029,14 @@ export default function CampaignForm({
               <button
                 type="button"
                 onClick={() => setIsConfigModalOpen(false)}
-                className="px-4 py-2 rounded-xl border border-gray-200 bg-white hover:bg-gray-50 text-xs font-semibold text-gray-700 cursor-pointer"
+                className="px-4 py-2.5 rounded-lg border border-gray-200 bg-white hover:bg-emerald-50 hover:border-emerald-200 hover:text-emerald-800 text-sm font-semibold text-gray-700 cursor-pointer transition-colors"
               >
                 Cancel
               </button>
               <button
                 type="button"
                 onClick={() => setIsConfigModalOpen(false)}
-                className="px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold shadow-md shadow-emerald-600/20 flex items-center gap-1.5 cursor-pointer"
+                className="px-5 py-2.5 rounded-lg bg-[#075e54] hover:bg-[#064e46] text-white text-sm font-bold shadow-md shadow-emerald-900/10 flex items-center gap-1.5 cursor-pointer transition-colors"
               >
                 <CheckIcon className="w-4 h-4 text-white" />
                 <span>Apply & Save Configuration</span>
@@ -2033,17 +2052,17 @@ export default function CampaignForm({
       {/* STEP 3: AUTOMATION FLOWS */}
       {/* ========================================================= */}
       {activeStep === 3 && (
-        <div className="bg-white rounded-3xl border border-slate-200/90 p-6 sm:p-8 shadow-xs space-y-6">
+        <div className="bg-white rounded-xl border border-slate-200/90 p-6 sm:p-8 shadow-xs space-y-6">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-4">
             <div>
-              <h2 className="text-base font-bold text-slate-900 flex items-center gap-2">
-                <BoltIcon className="w-4 h-4 text-purple-600" />
+              <h2 className="text-lg font-bold text-emerald-950 flex items-center gap-2 tracking-tight">
+                <BoltIcon className="w-5 h-5 text-purple-600" />
                 <span>Connect Automation Flow</span>
                 <span className="text-xs font-normal text-slate-400 font-sans">
                   (Optional)
                 </span>
               </h2>
-              <p className="text-xs text-slate-500 mt-0.5">
+              <p className="text-sm text-slate-600 leading-relaxed mt-0.5">
                 Attach an automated chatbot flow to trigger when recipients respond.
               </p>
             </div>
@@ -2053,10 +2072,10 @@ export default function CampaignForm({
                 placeholder="Search flows..."
                 value={flowSearch}
                 onChange={(e) => setFlowSearch(e.target.value)}
-                className="pl-8 pr-3.5 py-2 rounded-xl border border-slate-200 text-xs w-full sm:w-60 bg-slate-50/70 text-slate-900 placeholder:text-slate-400 focus:bg-white focus:outline-none focus:border-slate-400 font-medium"
+                className="pl-8 pr-3.5 py-2.5 rounded-lg border border-slate-200 text-sm w-full sm:w-64 bg-slate-50/70 text-emerald-950 placeholder:text-slate-400 focus:bg-white focus:outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-500/10 font-normal"
               />
               <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400">
-                <MagnifyingGlassIcon className="w-3.5 h-3.5" />
+                <MagnifyingGlassIcon className="w-4 h-4" />
               </span>
             </div>
           </div>
@@ -2065,15 +2084,15 @@ export default function CampaignForm({
             {/* Direct Message (No Flow) */}
             <div
               onClick={() => setSelectedFlowId(null)}
-              className={`p-4 rounded-2xl border cursor-pointer flex flex-col justify-between transition-all ${
+              className={`p-4 rounded-lg border cursor-pointer flex flex-col justify-between transition-all ${
                 selectedFlowId === null
-                  ? "bg-slate-900 text-white border-slate-900 shadow-xs"
+                  ? "bg-[#075e54] text-white border-[#075e54] shadow-xs"
                   : "bg-white hover:bg-slate-50 text-slate-800 border-slate-200/90"
               }`}
             >
               <div>
                 <div className="flex items-center justify-between mb-1">
-                  <span className="text-xs font-bold block">
+                  <span className="text-sm font-semibold block">
                     No Flow (Direct Message)
                   </span>
                   {selectedFlowId === null && (
@@ -2083,16 +2102,16 @@ export default function CampaignForm({
                   )}
                 </div>
                 <p
-                  className={`text-[11px] leading-relaxed ${
-                    selectedFlowId === null ? "text-slate-300" : "text-slate-500"
+                  className={`text-xs leading-relaxed ${
+                    selectedFlowId === null ? "text-emerald-100" : "text-slate-600"
                   }`}
                 >
                   Standard one-way broadcast without automated chatbot response sequence.
                 </p>
               </div>
               <span
-                className={`text-[10px] font-mono mt-3 ${
-                  selectedFlowId === null ? "text-slate-400" : "text-slate-400"
+                className={`text-xs font-mono mt-3 ${
+                  selectedFlowId === null ? "text-emerald-200" : "text-slate-400"
                 }`}
               >
                 One-way Broadcast
@@ -2105,19 +2124,19 @@ export default function CampaignForm({
                 <div
                   key={flow.id}
                   onClick={() => setSelectedFlowId(flow.id)}
-                  className={`p-4 rounded-2xl border cursor-pointer flex flex-col justify-between transition-all ${
+                  className={`p-4 rounded-lg border cursor-pointer flex flex-col justify-between transition-all ${
                     isSelected
-                      ? "bg-slate-900 text-white border-slate-900 shadow-xs"
+                      ? "bg-[#075e54] text-white border-[#075e54] shadow-xs"
                       : "bg-white hover:bg-slate-50 border-slate-200/90 text-slate-800"
                   }`}
                 >
                   <div>
                     <div className="flex justify-between items-center mb-1">
-                      <span className="text-xs font-bold truncate">
+                      <span className="text-sm font-semibold truncate">
                         {flow.name}
                       </span>
                       <span
-                        className={`text-[9px] px-2 py-0.5 rounded-md uppercase font-mono font-bold ${
+                        className={`text-xs px-2 py-0.5 rounded-md uppercase font-mono font-semibold ${
                           isSelected
                             ? "bg-white/20 text-white"
                             : "bg-slate-100 text-slate-700"
@@ -2127,8 +2146,8 @@ export default function CampaignForm({
                       </span>
                     </div>
                     <p
-                      className={`text-[11px] line-clamp-2 leading-relaxed ${
-                        isSelected ? "text-slate-300" : "text-slate-500"
+                      className={`text-xs line-clamp-2 leading-relaxed ${
+                        isSelected ? "text-emerald-100" : "text-slate-600"
                       }`}
                     >
                       {flow.description || "Automated multi-node chatbot sequence."}
@@ -2136,15 +2155,15 @@ export default function CampaignForm({
                   </div>
                   <div className="flex items-center justify-between mt-3 pt-2 border-t border-slate-100/10">
                     <span
-                      className={`text-[10px] font-mono ${
-                        isSelected ? "text-slate-300" : "text-slate-400"
+                      className={`text-xs font-mono ${
+                        isSelected ? "text-emerald-200" : "text-slate-400"
                       }`}
                     >
                       {flow.nodeCount} Nodes
                     </span>
                     {isSelected && (
-                      <span className="text-[10px] font-semibold text-emerald-400 flex items-center gap-1">
-                        <CheckIcon className="w-3 h-3" />
+                      <span className="text-xs font-semibold text-emerald-200 flex items-center gap-1">
+                        <CheckIcon className="w-3.5 h-3.5" />
                         <span>Attached</span>
                       </span>
                     )}
@@ -2158,7 +2177,7 @@ export default function CampaignForm({
             <button
               type="button"
               onClick={() => setActiveStep(2)}
-              className="px-4 py-2.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 flex items-center gap-1.5 cursor-pointer transition-colors"
+              className="px-4 py-2.5 rounded-lg border border-slate-200 bg-white hover:bg-emerald-50 hover:border-emerald-300 hover:text-emerald-800 text-sm font-semibold text-slate-700 flex items-center gap-1.5 cursor-pointer transition-colors"
             >
               <ChevronLeftIcon className="w-4 h-4" />
               <span>Back to Template</span>
@@ -2166,7 +2185,7 @@ export default function CampaignForm({
             <button
               type="button"
               onClick={() => setActiveStep(4)}
-              className="px-6 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold transition-all shadow-xs flex items-center gap-2 cursor-pointer"
+              className="px-6 py-2.5 rounded-lg bg-[#075e54] hover:bg-[#064e46] text-white text-sm font-semibold transition-all shadow-xs flex items-center gap-2 cursor-pointer"
             >
               <span>Next: Review & Launch</span>
               <ChevronRightIcon className="w-4 h-4" />
@@ -2181,41 +2200,41 @@ export default function CampaignForm({
       {activeStep === 4 && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
           {/* LEFT COLUMN: CONFIRMATION DETAILS */}
-          <div className="lg:col-span-7 bg-white rounded-3xl border border-slate-200/90 p-6 sm:p-7 shadow-xs space-y-5">
+          <div className="lg:col-span-7 bg-white rounded-xl border border-slate-200/90 p-6 sm:p-7 shadow-xs space-y-5">
             {/* Header */}
             <div className="flex items-start justify-between pb-3 border-b border-slate-100">
               <div>
-                <h2 className="text-base font-bold text-slate-900 flex items-center gap-2">
-                  <RocketIcon className="w-4 h-4 text-emerald-600" />
+                <h2 className="text-lg font-bold text-emerald-950 flex items-center gap-2 tracking-tight">
+                  <RocketIcon className="w-5 h-5 text-emerald-600" />
                   <span>Review & Launch</span>
                 </h2>
-                <p className="text-xs text-slate-500 mt-0.5">
+                <p className="text-sm text-slate-600 leading-relaxed mt-0.5">
                   Confirm recipient audience, template parameters, and dispatch options.
                 </p>
               </div>
-              <span className="px-2.5 py-1 rounded-lg text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 font-mono uppercase tracking-wide">
+              <span className="px-2.5 py-1 rounded-md text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 font-mono uppercase tracking-wide">
                 Ready to Launch
               </span>
             </div>
 
             {/* Section 1: Target Audience Reach Box */}
-            <div className="p-4 rounded-2xl border border-slate-200/90 bg-slate-50/50 flex items-center justify-between">
+            <div className="p-4 rounded-lg border border-slate-200/90 bg-slate-50/50 flex items-center justify-between">
               <div className="space-y-0.5">
-                <div className="flex items-center gap-1.5 text-xs font-bold text-slate-900">
-                  <UsersIcon className="w-3.5 h-3.5 text-slate-700" />
+                <div className="flex items-center gap-1.5 text-sm font-semibold text-emerald-950">
+                  <UsersIcon className="w-4 h-4 text-slate-700" />
                   <span>Target Audience Reach</span>
                 </div>
-                <p className="text-[11px] text-slate-500">
+                <p className="text-xs text-slate-600">
                   {customPhoneNumbers.length > 0
                     ? `Filtered criteria + ${customPhoneNumbers.length} direct recipient number${customPhoneNumbers.length > 1 ? "s" : ""}.`
                     : "Contacts filtered by category, gender, and age criteria."}
                 </p>
               </div>
               <div className="text-right">
-                <span className="text-2xl font-black text-slate-900 font-mono leading-none">
+                <span className="text-2xl font-black text-emerald-950 font-mono leading-none">
                   {matchedContactsCount.toLocaleString()}
                 </span>
-                <span className="text-[10px] text-slate-400 block mt-0.5 font-medium">
+                <span className="text-xs text-slate-500 block mt-0.5 font-medium">
                   Recipients Targeted
                 </span>
               </div>
@@ -2223,38 +2242,38 @@ export default function CampaignForm({
 
             {/* Section 2: Target Contacts Preview (First 10 Records) */}
             <div className="space-y-2">
-              <div className="flex items-center justify-between text-xs">
-                <span className="font-bold text-slate-900">
+              <div className="flex items-center justify-between">
+                <span className="text-sm font-semibold text-emerald-950">
                   Recipient Sample Preview
                 </span>
-                <span className="text-[11px] text-slate-400 font-mono">
+                <span className="text-xs text-slate-500 font-mono font-medium">
                   Showing {previewContacts.length} of {matchedContactsCount}
                 </span>
               </div>
 
-              <div className="rounded-2xl border border-slate-200/90 overflow-hidden bg-white shadow-2xs">
+              <div className="rounded-lg border border-slate-200/90 overflow-hidden bg-white shadow-2xs">
                 <div className="overflow-x-auto">
                   <table className="w-full text-left text-xs border-collapse">
                     <thead>
-                      <tr className="border-b border-slate-100 bg-slate-50/70 text-[11px] text-slate-500 font-medium">
-                        <th className="py-2 px-3">Name</th>
-                        <th className="py-2 px-3">Phone</th>
-                        <th className="py-2 px-3">Category</th>
-                        <th className="py-2 px-3">Age</th>
-                        <th className="py-2 px-3">Gender</th>
-                        <th className="py-2 px-3">Location</th>
+                      <tr className="border-b border-slate-100 bg-slate-50/70 text-xs font-semibold uppercase tracking-wider text-slate-600">
+                        <th className="py-2.5 px-3">Name</th>
+                        <th className="py-2.5 px-3">Phone</th>
+                        <th className="py-2.5 px-3">Category</th>
+                        <th className="py-2.5 px-3">Age</th>
+                        <th className="py-2.5 px-3">Gender</th>
+                        <th className="py-2.5 px-3">Location</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-slate-100 text-[11px] text-slate-800">
+                    <tbody className="divide-y divide-slate-100 text-xs text-slate-800">
                       {previewContacts.length === 0 ? (
                         <tr>
                           <td colSpan={6} className="py-8 text-center text-slate-500">
                             <div className="flex flex-col items-center justify-center gap-1.5">
                               <UsersIcon className="w-6 h-6 text-slate-400" />
-                              <span className="font-semibold text-slate-700 text-xs">
+                              <span className="font-semibold text-slate-700 text-sm">
                                 No matching contacts found
                               </span>
-                              <span className="text-[11px] text-slate-400 max-w-sm">
+                              <span className="text-xs text-slate-500 max-w-sm">
                                 No contacts in your database match the selected demographic filters. Import contacts or adjust filters to target recipients.
                               </span>
                             </div>
@@ -2266,26 +2285,26 @@ export default function CampaignForm({
                           key={c.id || i}
                           className="hover:bg-slate-50/50 transition-colors"
                         >
-                          <td className="py-2 px-3 font-semibold text-slate-900 truncate max-w-[130px]">
+                          <td className="py-2.5 px-3 font-semibold text-emerald-950 truncate max-w-[130px]">
                             {c.name || "Subscriber"}
                           </td>
-                          <td className="py-2 px-3 font-mono text-slate-600">
+                          <td className="py-2.5 px-3 font-mono text-slate-600">
                             {c.phoneNumber}
                           </td>
-                          <td className="py-2 px-3">
-                            <span className="px-2 py-0.5 rounded-md text-[10px] font-medium bg-slate-100 text-slate-700">
+                          <td className="py-2.5 px-3">
+                            <span className="px-2 py-0.5 rounded-md text-xs font-medium bg-slate-100 text-slate-700">
                               {c.category || "General"}
                             </span>
                           </td>
-                          <td className="py-2 px-3 text-slate-600 font-mono">
+                          <td className="py-2.5 px-3 text-slate-600 font-mono">
                             {(c as Record<string, unknown>).age
                               ? String((c as Record<string, unknown>).age)
                               : "—"}
                           </td>
-                          <td className="py-2 px-3 text-slate-600 capitalize">
+                          <td className="py-2.5 px-3 text-slate-600 capitalize">
                             {c.gender || "All"}
                           </td>
-                          <td className="py-2 px-3 text-slate-600">
+                          <td className="py-2.5 px-3 text-slate-600">
                             {String(
                               (c as Record<string, unknown>).location ||
                                 (c as Record<string, unknown>).city ||
@@ -2304,44 +2323,44 @@ export default function CampaignForm({
             {/* Section 3: General Parameters & Attached Flows (2-Column Grid) */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 pt-1">
               {/* General Parameters */}
-              <div className="p-4 rounded-2xl border border-slate-200/90 bg-white space-y-2.5">
-                <h4 className="text-xs font-bold text-slate-900">
+              <div className="p-4 rounded-lg border border-slate-200/90 bg-white space-y-2.5">
+                <h4 className="text-sm font-semibold text-emerald-950">
                   Broadcast Parameters
                 </h4>
-                <div className="space-y-1.5 text-[11px]">
+                <div className="space-y-1.5 text-xs">
                   <div className="flex justify-between items-center">
-                    <span className="text-slate-400">Campaign Name:</span>
-                    <span className="font-semibold text-slate-900 truncate max-w-[150px]">
+                    <span className="text-slate-500">Campaign Name:</span>
+                    <span className="font-semibold text-emerald-950 truncate max-w-[150px]">
                       {name}
                     </span>
                   </div>
                   <div className="flex justify-between items-center">
-                    <span className="text-slate-400">Meta Daily Limit:</span>
-                    <span className="font-semibold text-slate-900 font-mono">
+                    <span className="text-slate-400">Daily Message Limit:</span>
+                    <span className="font-semibold text-emerald-950 font-mono">
                       {formatMessagingTier(credential?.messageLimitByMeta).display} ({formatMessagingTier(credential?.messageLimitByMeta).badge})
                     </span>
                   </div>
                   <div className="flex justify-between items-center">
-                    <span className="text-slate-400">Schedule Date:</span>
-                    <span className="font-semibold text-slate-900 font-mono">
+                    <span className="text-slate-500">Schedule Date:</span>
+                    <span className="font-semibold text-emerald-950 font-mono">
                       {scheduledDate || "Immediate"}
                     </span>
                   </div>
                   <div className="flex justify-between items-center">
-                    <span className="text-slate-400">Gender Filter:</span>
-                    <span className="font-semibold text-slate-900 capitalize">
+                    <span className="text-slate-500">Gender Filter:</span>
+                    <span className="font-semibold text-emerald-950 capitalize">
                       {gender === "all" ? "All Genders" : gender}
                     </span>
                   </div>
                   <div className="flex justify-between items-center">
-                    <span className="text-slate-400">Age Range:</span>
-                    <span className="font-semibold text-slate-900 font-mono">
+                    <span className="text-slate-500">Age Range:</span>
+                    <span className="font-semibold text-emerald-950 font-mono">
                       {ageMin} - {ageMax} yrs
                     </span>
                   </div>
                   {customPhoneNumbers.length > 0 && (
                     <div className="flex justify-between items-center">
-                      <span className="text-slate-400">Direct Numbers:</span>
+                      <span className="text-slate-500">Direct Numbers:</span>
                       <span className="font-semibold text-emerald-700 font-mono">
                         +{customPhoneNumbers.length} added
                       </span>
@@ -2351,22 +2370,22 @@ export default function CampaignForm({
               </div>
 
               {/* Attached Flows */}
-              <div className="p-4 rounded-2xl border border-slate-200/90 bg-white space-y-2.5">
-                <h4 className="text-xs font-bold text-slate-900">
+              <div className="p-4 rounded-lg border border-slate-200/90 bg-white space-y-2.5">
+                <h4 className="text-sm font-semibold text-emerald-950">
                   Automation Response Flow
                 </h4>
-                <div className="space-y-2 text-[11px]">
+                <div className="space-y-2 text-xs">
                   {selectedFlow ? (
-                    <div className="flex items-center justify-between p-2.5 rounded-xl bg-slate-50 border border-slate-200/80">
-                      <span className="font-semibold text-slate-900 truncate">
+                    <div className="flex items-center justify-between p-2.5 rounded-lg bg-slate-50 border border-slate-200/80">
+                      <span className="font-semibold text-emerald-950 truncate">
                         {selectedFlow.name}
                       </span>
-                      <span className="text-[10px] text-slate-500 font-mono">
+                      <span className="text-xs text-slate-500 font-mono">
                         {selectedFlow.nodeCount} nodes
                       </span>
                     </div>
                   ) : (
-                    <div className="p-3 text-center text-slate-400 text-xs rounded-xl bg-slate-50 border border-slate-200/60">
+                    <div className="p-3 text-center text-slate-400 text-xs rounded-lg bg-slate-50 border border-slate-200/60">
                       No flow attached (Direct Broadcast)
                     </div>
                   )}
@@ -2375,16 +2394,16 @@ export default function CampaignForm({
             </div>
 
             {/* Section 4: Opt Out Keywords */}
-            <div className="p-4 rounded-2xl border border-slate-200/90 bg-white space-y-2">
-              <div className="flex items-center gap-1.5 text-xs font-bold text-slate-900">
-                <NoSymbolIcon className="w-3.5 h-3.5 text-slate-400" />
+            <div className="p-4 rounded-lg border border-slate-200/90 bg-white space-y-2">
+              <div className="flex items-center gap-1.5 text-sm font-semibold text-emerald-950">
+                <NoSymbolIcon className="w-4 h-4 text-slate-400" />
                 <span>Opt-out Trigger Keywords ({optOutKeywords.length})</span>
               </div>
               <div className="flex flex-wrap gap-1.5">
                 {optOutKeywords.map((kw) => (
                   <span
                     key={kw}
-                    className="px-2 py-0.5 rounded-md border border-slate-200 bg-slate-50 text-slate-700 text-[10px] font-mono font-medium"
+                    className="px-2.5 py-1 rounded-md border border-slate-200 bg-slate-50 text-slate-700 text-xs font-mono font-medium"
                   >
                     {kw}
                   </span>
@@ -2397,7 +2416,7 @@ export default function CampaignForm({
               <button
                 type="button"
                 onClick={() => setActiveStep(3)}
-                className="px-4 py-2.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 flex items-center gap-1.5 cursor-pointer transition-colors"
+                className="px-4 py-2.5 rounded-lg border border-slate-200 bg-white hover:bg-emerald-50 hover:border-emerald-300 hover:text-emerald-800 text-sm font-semibold text-slate-700 flex items-center gap-1.5 cursor-pointer transition-colors"
               >
                 <ChevronLeftIcon className="w-4 h-4" />
                 <span>Back</span>
@@ -2408,18 +2427,18 @@ export default function CampaignForm({
                   type="button"
                   onClick={() => handleFinalSubmit("schedule_later")}
                   disabled={isPending}
-                  className="px-4 py-2.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-800 text-xs font-semibold shadow-xs flex items-center gap-1.5 cursor-pointer transition-colors"
+                  className="px-4 py-2.5 rounded-lg border border-slate-200 bg-white hover:bg-emerald-50 hover:border-emerald-300 hover:text-emerald-800 text-slate-800 text-sm font-semibold shadow-xs flex items-center gap-1.5 cursor-pointer transition-colors"
                 >
-                  <ClockIcon className="w-3.5 h-3.5 text-slate-500" />
+                  <ClockIcon className="w-4 h-4 text-slate-500" />
                   <span>Schedule Later</span>
                 </button>
                 <button
                   type="button"
                   onClick={() => handleFinalSubmit("launch_now")}
                   disabled={isPending}
-                  className="px-6 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold transition-all shadow-xs flex items-center gap-2 cursor-pointer disabled:opacity-50"
+                  className="px-6 py-2.5 rounded-lg bg-[#075e54] hover:bg-[#064e46] text-white text-sm font-semibold transition-all shadow-xs flex items-center gap-2 cursor-pointer disabled:opacity-50"
                 >
-                  <RocketIcon className="w-4 h-4 text-emerald-400" />
+                  <RocketIcon className="w-4 h-4 text-emerald-200" />
                   <span>Launch Campaign</span>
                 </button>
               </div>
@@ -2429,11 +2448,11 @@ export default function CampaignForm({
           {/* RIGHT COLUMN: WHATSAPP LIVE PREVIEW */}
           <div className="lg:col-span-5 space-y-4 lg:sticky lg:top-6">
             <div className="flex items-center justify-between px-1">
-              <div className="flex items-center gap-2 text-xs font-bold text-slate-900">
+              <div className="flex items-center gap-2 text-sm font-semibold text-emerald-950">
                 <SparklesIcon className="w-4 h-4 text-emerald-600" />
                 <span>Message Preview</span>
               </div>
-              <span className="px-2 py-0.5 rounded-md text-[9px] font-bold bg-slate-100 text-slate-700 uppercase font-mono">
+              <span className="px-2 py-0.5 rounded-md text-xs font-semibold bg-slate-100 text-slate-700 uppercase font-mono">
                 {currentTemplate?.category || "MARKETING"}
               </span>
             </div>
@@ -2443,13 +2462,13 @@ export default function CampaignForm({
               businessName="ChatSync Broadcast"
               businessSubtitle="Verified Business Account"
               isVerified={true}
-              theme="dark"
+              theme="light"
               maxWidth="max-w-[340px]"
             >
               {/* Message Bubble */}
-              <div className="bg-[#005c4b] text-[#e9edef] p-3.5 rounded-2xl rounded-tl-xs shadow-md space-y-2.5 max-w-[95%]">
+              <div className="bg-white text-slate-800 p-3.5 rounded-xl rounded-tl-xs border border-slate-200/90 shadow-[0_1px_1px_rgba(0,0,0,0.06)] space-y-2.5 max-w-[95%]">
                 {headerType === "image" && (
-                  <div className="aspect-video w-full rounded-xl overflow-hidden bg-slate-800 flex items-center justify-center">
+                  <div className="aspect-video w-full rounded-lg overflow-hidden bg-emerald-50/70 border border-emerald-100/80 flex items-center justify-center">
                     {headerMediaUrl ? (
                       <img
                         src={headerMediaUrl}
@@ -2457,34 +2476,34 @@ export default function CampaignForm({
                         className="w-full h-full object-cover"
                       />
                     ) : (
-                      <div className="flex flex-col items-center justify-center text-slate-400 text-xs">
-                        <PhotoIcon className="w-5 h-5 mb-1 text-slate-500" />
-                        <span>SAMPLE IMAGE</span>
+                      <div className="flex flex-col items-center justify-center text-emerald-700 text-xs">
+                        <PhotoIcon className="w-5 h-5 mb-1 text-emerald-600" />
+                        <span className="font-semibold text-[11px]">SAMPLE IMAGE</span>
                       </div>
                     )}
                   </div>
                 )}
 
                 {headerType === "text" && renderedHeader && (
-                  <div className="font-bold border-b border-emerald-700/60 pb-1 text-xs">
+                  <div className="font-bold border-b border-slate-100 pb-1 text-xs text-emerald-950">
                     {renderedHeader}
                   </div>
                 )}
 
-                <p className="text-xs whitespace-pre-wrap leading-relaxed text-[#d1d7db]">
+                <p className="text-xs whitespace-pre-wrap leading-relaxed text-slate-700">
                   {renderedBody ||
                     "Select a verified template to preview message content..."}
                 </p>
 
                 {templateFooter && (
-                  <p className="text-[10px] text-[#8696a0] italic border-t border-emerald-800/40 pt-1">
+                  <p className="text-xs text-slate-400 italic border-t border-slate-100 pt-1">
                     {templateFooter}
                   </p>
                 )}
 
-                <div className="flex items-center justify-end gap-1 text-[9px] text-[#8696a0] pt-0.5">
+                <div className="flex items-center justify-end gap-1 text-xs text-slate-400 pt-0.5 font-medium">
                   <span>10:45 AM</span>
-                  <span className="text-emerald-400">✓✓</span>
+                  <span className="text-emerald-600">✓✓</span>
                 </div>
               </div>
 
@@ -2494,7 +2513,7 @@ export default function CampaignForm({
                   {templateButtons.map((btn, i) => (
                     <div
                       key={i}
-                      className="w-full py-2 rounded-xl bg-[#202c33] text-emerald-400 text-xs font-semibold text-center border border-slate-800 shadow-xs cursor-pointer hover:bg-[#2a3942] transition-colors"
+                      className="w-full py-2 rounded-lg bg-white text-[#075e54] text-xs font-semibold text-center border border-slate-200 shadow-2xs cursor-pointer hover:bg-emerald-50/70 transition-colors"
                     >
                       {btn}
                     </div>

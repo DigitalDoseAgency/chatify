@@ -19,9 +19,9 @@ import { type Plan, type BillingCycle } from "@/lib/db/schema/plans";
 
 const FEATURE_PRESETS = [
   { key: "flow_builder", label: "Interactive Flows Builder" },
-  { key: "catalog_sync", label: "Meta Catalog Commerce Sync" },
-  { key: "ai_copilot", label: "AI Smart Chat Assistant" },
-  { key: "click_to_whatsapp_ads", label: "Click-to-WhatsApp Ads Integration" },
+  { key: "catalog_sync", label: "Catalog Commerce Sync" },
+  { key: "ai_copilot", label: "Smart Assistant" },
+  { key: "click_to_whatsapp_ads", label: "WhatsApp Ads Integration" },
   { key: "adaptive_throttling", label: "Adaptive Rate-Limit Throttling" },
   { key: "dedicated_webhook", label: "Dedicated Webhook Infrastructure" },
   { key: "priority_support", label: "Priority 24/7 SLA Support" },
@@ -447,15 +447,15 @@ export default function PlanManagementPage() {
         <div className="space-y-2">
           <div className="flex items-center gap-2">
             <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md text-[10px] font-semibold uppercase tracking-wider bg-emerald-50 text-emerald-700 border border-emerald-200/70">
-              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
-              Drizzle ORM Plans Engine
+              <span className="w-1.5 h-1.5 rounded-full bg-[#008069]" />
+              Subscription & Quota Management
             </span>
           </div>
-          <h2 className="text-xl sm:text-2xl font-semibold tracking-tight text-slate-900">
+          <h2 className="text-xl sm:text-2xl font-semibold tracking-tight text-slate-800">
             Plan Management
           </h2>
           <p className="text-xs text-slate-500 max-w-xl leading-relaxed">
-            Configure subscription plans, messaging quotas, contact limits, WhatsApp numbers, agent seats, and JSONB feature entitlements directly in PostgreSQL.
+            Configure subscription plans, messaging quotas, contact limits, WhatsApp numbers, agent seats, and feature entitlements.
           </p>
         </div>
 
@@ -463,7 +463,7 @@ export default function PlanManagementPage() {
           <button
             type="button"
             onClick={handleOpenCreateModal}
-            className="px-3.5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold transition cursor-pointer shadow-2xs inline-flex items-center gap-1.5"
+            className="px-3.5 py-2 rounded-lg bg-[#008069] hover:bg-[#00725c] text-white text-xs font-semibold transition cursor-pointer shadow-2xs inline-flex items-center gap-1.5"
           >
             <IconCreditCard className="w-3.5 h-3.5" />
             <span>Create New Plan</span>
@@ -506,7 +506,7 @@ export default function PlanManagementPage() {
             <IconCreditCard className="w-4 h-4 text-emerald-600" />
           </div>
           <div className="mt-3 flex items-baseline gap-2">
-            <span className="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900 tabular-nums">
+            <span className="text-2xl sm:text-3xl font-bold tracking-tight text-slate-800 tabular-nums">
               {plans.filter((p) => p.isActive).length}
             </span>
             <span className="text-xs text-slate-400">of {plans.length} total</span>
@@ -521,7 +521,7 @@ export default function PlanManagementPage() {
             <IconCheckCircle className="w-4 h-4 text-blue-600" />
           </div>
           <div className="mt-3 flex items-baseline gap-2">
-            <span className="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900 tabular-nums">
+            <span className="text-2xl sm:text-3xl font-bold tracking-tight text-slate-800 tabular-nums">
               {plans.filter((p) => p.isPublic).length}
             </span>
             <span className="text-xs text-slate-400">visible on catalog</span>
@@ -536,10 +536,10 @@ export default function PlanManagementPage() {
             <IconUsers className="w-4 h-4 text-slate-600" />
           </div>
           <div className="mt-3 flex items-baseline gap-2">
-            <span className="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900 tabular-nums">
+            <span className="text-2xl sm:text-3xl font-bold tracking-tight text-slate-800 tabular-nums">
               {usersList.length}
             </span>
-            <span className="text-xs text-emerald-600 font-medium">all assigned</span>
+            <span className="text-xs text-[#008069] font-medium">all assigned</span>
           </div>
         </div>
 
@@ -551,7 +551,7 @@ export default function PlanManagementPage() {
             <IconMessageSquare className="w-4 h-4 text-emerald-600" />
           </div>
           <div className="mt-3 flex items-baseline gap-2">
-            <span className="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900 tabular-nums">
+            <span className="text-2xl sm:text-3xl font-bold tracking-tight text-slate-800 tabular-nums">
               {metrics.connected}
             </span>
             <span className="text-xs text-slate-400">
@@ -569,8 +569,8 @@ export default function PlanManagementPage() {
             onClick={() => setSelectedViewTab("cards")}
             className={`px-3 py-1.5 rounded-lg text-xs font-medium transition cursor-pointer ${
               selectedViewTab === "cards"
-                ? "bg-slate-900 text-white shadow-2xs font-semibold"
-                : "text-slate-600 hover:text-slate-900 hover:bg-slate-100"
+                ? "bg-[#008069] text-white shadow-2xs font-semibold"
+                : "text-slate-600 hover:text-slate-800 hover:bg-slate-100"
             }`}
           >
             Plan Cards Matrix ({plans.length})
@@ -580,8 +580,8 @@ export default function PlanManagementPage() {
             onClick={() => setSelectedViewTab("allocations")}
             className={`px-3 py-1.5 rounded-lg text-xs font-medium transition cursor-pointer ${
               selectedViewTab === "allocations"
-                ? "bg-slate-900 text-white shadow-2xs font-semibold"
-                : "text-slate-600 hover:text-slate-900 hover:bg-slate-100"
+                ? "bg-[#008069] text-white shadow-2xs font-semibold"
+                : "text-slate-600 hover:text-slate-800 hover:bg-slate-100"
             }`}
           >
             Tenant Plan Allocations ({usersList.length})
@@ -687,7 +687,7 @@ export default function PlanManagementPage() {
                       {/* Name & Slug */}
                       <div>
                         <div className="flex items-start justify-between gap-2">
-                          <h3 className="text-base font-bold text-slate-900 tracking-tight">{plan.name}</h3>
+                          <h3 className="text-base font-bold text-slate-800 tracking-tight">{plan.name}</h3>
                           {plan.trialDays > 0 && (
                             <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200/70">
                               {plan.trialDays}-Day Trial
@@ -705,7 +705,7 @@ export default function PlanManagementPage() {
                       {/* Pricing Display */}
                       <div className="pt-1">
                         <div className="flex items-baseline gap-1">
-                          <span className="text-2xl font-bold tracking-tight text-slate-900">
+                          <span className="text-2xl font-bold tracking-tight text-slate-800">
                             {parseFloat(plan.price) === 0 ? "Free" : `${plan.currency === "INR" ? "₹" : "$"}${parseFloat(plan.price).toLocaleString()}`}
                           </span>
                           <span className="text-xs text-slate-400 capitalize">
@@ -718,27 +718,27 @@ export default function PlanManagementPage() {
                       <div className="p-3 rounded-lg bg-slate-50/90 border border-slate-200/60 space-y-1.5 text-xs">
                         <div className="flex justify-between items-center text-[11px]">
                           <span className="text-slate-500">Max Messages</span>
-                          <span className="font-semibold text-slate-900 font-mono">
+                          <span className="font-semibold text-slate-800 font-mono">
                             {plan.maxMessages !== null ? `${plan.maxMessages.toLocaleString()}` : "Unlimited"}
                           </span>
                         </div>
                         <div className="flex justify-between items-center text-[11px]">
                           <span className="text-slate-500">Max Contacts</span>
-                          <span className="font-semibold text-slate-900 font-mono">
+                          <span className="font-semibold text-slate-800 font-mono">
                             {plan.maxContacts.toLocaleString()}
                           </span>
                         </div>
                         <div className="flex justify-between items-center text-[11px]">
                           <span className="text-slate-500">WhatsApp Numbers</span>
-                          <span className="font-semibold text-slate-900 font-mono">{plan.maxWhatsappNumbers}</span>
+                          <span className="font-semibold text-slate-800 font-mono">{plan.maxWhatsappNumbers}</span>
                         </div>
                         <div className="flex justify-between items-center text-[11px]">
                           <span className="text-slate-500">Team Members</span>
-                          <span className="font-semibold text-slate-900 font-mono">{plan.maxTeamMembers} seats</span>
+                          <span className="font-semibold text-slate-800 font-mono">{plan.maxTeamMembers} seats</span>
                         </div>
                         <div className="flex justify-between items-center text-[11px]">
                           <span className="text-slate-500">Max Campaigns</span>
-                          <span className="font-semibold text-slate-900 font-mono">{plan.maxCampaigns}</span>
+                          <span className="font-semibold text-slate-800 font-mono">{plan.maxCampaigns}</span>
                         </div>
                         <div className="flex justify-between items-center text-[11px] pt-1 border-t border-slate-200/60">
                           <span className="text-slate-500">Active Tenants</span>
@@ -858,7 +858,7 @@ export default function PlanManagementPage() {
                     setTenantSearchQuery("");
                     setTenantPlanFilter("all");
                   }}
-                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-medium text-slate-600 hover:text-slate-900 hover:bg-slate-100 transition cursor-pointer shrink-0 border border-slate-200/80"
+                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-medium text-slate-600 hover:text-slate-800 hover:bg-slate-100 transition cursor-pointer shrink-0 border border-slate-200/80"
                 >
                   <IconReset className="w-3.5 h-3.5" />
                   <span>Reset</span>
@@ -882,7 +882,7 @@ export default function PlanManagementPage() {
                   <tr>
                     <th className="px-4 py-3">Tenant Account</th>
                     <th className="px-4 py-3">Assigned Plan</th>
-                    <th className="px-4 py-3">Meta WABA Tier</th>
+                    <th className="px-4 py-3">Messaging Limit Tier</th>
                     <th className="px-4 py-3">Contacts / Campaigns</th>
                     <th className="px-4 py-3">Quick Upgrade / Change Plan</th>
                   </tr>
@@ -909,7 +909,7 @@ export default function PlanManagementPage() {
                               <div className="truncate">
                                 <Link
                                   href={`/admin/users/${u.id}`}
-                                  className="font-semibold text-slate-900 hover:text-emerald-600 transition truncate block"
+                                  className="font-semibold text-slate-800 hover:text-emerald-600 transition truncate block"
                                 >
                                   {u.username || "Unnamed Business"}
                                 </Link>
@@ -935,7 +935,7 @@ export default function PlanManagementPage() {
                                 {formatMessagingTier(u.messageLimitByMeta).display}
                               </span>
                               <p className="text-[10px] text-slate-400">
-                                {u.isWhatsAppConnected ? "WABA Connected" : "Not Linked"}
+                                {u.isWhatsAppConnected ? "WhatsApp Connected" : "Not Linked"}
                               </p>
                             </div>
                           </td>
@@ -972,15 +972,15 @@ export default function PlanManagementPage() {
 
       {/* CREATE / EDIT PLAN MODAL */}
       {isModalOpen && (
-        <div className="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-xs flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-50 bg-emerald-950/40 backdrop-blur-xs flex items-center justify-center p-4">
           <div className="bg-white rounded-xl shadow-2xl border border-slate-200 w-full max-w-2xl max-h-[90vh] overflow-y-auto animate-in fade-in-50 zoom-in-95 duration-150">
             <div className="sticky top-0 bg-white/95 backdrop-blur-sm z-10 px-6 py-4 border-b border-slate-100 flex items-center justify-between">
               <div>
-                <h3 className="text-sm font-bold text-slate-900">
+                <h3 className="text-sm font-bold text-slate-800">
                   {editingPlan ? `Edit Plan: ${editingPlan.name}` : "Create New Pricing Plan"}
                 </h3>
                 <p className="text-[11px] text-slate-400 mt-0.5">
-                  Configure limits, pricing, and JSONB entitlements according to the plans schema.
+                  Configure limits, pricing, and feature entitlements according to the plans schema.
                 </p>
               </div>
               <button
@@ -1007,7 +1007,7 @@ export default function PlanManagementPage() {
 
               {/* Section 1: Identification */}
               <div className="space-y-3">
-                <h4 className="text-xs font-bold text-slate-900 uppercase tracking-wider">Plan Identification</h4>
+                <h4 className="text-xs font-bold text-slate-800 uppercase tracking-wider">Plan Identification</h4>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div className="space-y-1">
                     <label className="text-[11px] font-semibold text-slate-700">Plan Name *</label>
@@ -1052,7 +1052,7 @@ export default function PlanManagementPage() {
 
               {/* Section 2: Pricing & Billing */}
               <div className="space-y-3 pt-3 border-t border-slate-100">
-                <h4 className="text-xs font-bold text-slate-900 uppercase tracking-wider">Pricing & Billing Cycle</h4>
+                <h4 className="text-xs font-bold text-slate-800 uppercase tracking-wider">Pricing & Billing Cycle</h4>
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                   <div className="space-y-1">
                     <label className="text-[11px] font-semibold text-slate-700">Price (Numeric 10,2)</label>
@@ -1107,7 +1107,7 @@ export default function PlanManagementPage() {
 
               {/* Section 3: Resource Quotas */}
               <div className="space-y-3 pt-3 border-t border-slate-100">
-                <h4 className="text-xs font-bold text-slate-900 uppercase tracking-wider">Resource Quotas & Capacities</h4>
+                <h4 className="text-xs font-bold text-slate-800 uppercase tracking-wider">Resource Quotas & Capacities</h4>
                 <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
                   <div className="space-y-1">
                     <label className="text-[11px] font-semibold text-slate-700">Max WhatsApp Numbers</label>
@@ -1168,7 +1168,7 @@ export default function PlanManagementPage() {
 
               {/* Section 4: Features JSONB */}
               <div className="space-y-3 pt-3 border-t border-slate-100">
-                <h4 className="text-xs font-bold text-slate-900 uppercase tracking-wider">Features & Entitlements (JSONB)</h4>
+                <h4 className="text-xs font-bold text-slate-800 uppercase tracking-wider">Features & Entitlements</h4>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                   {FEATURE_PRESETS.map((preset) => {
                     const isChecked = Boolean(formFeatures[preset.key]);
@@ -1177,7 +1177,7 @@ export default function PlanManagementPage() {
                         key={preset.key}
                         className={`flex items-center gap-2 p-2.5 rounded-lg border text-xs cursor-pointer transition select-none ${
                           isChecked
-                            ? "border-emerald-500 bg-emerald-50/50 text-slate-900"
+                            ? "border-[#008069] bg-emerald-50/50 text-slate-800"
                             : "border-slate-200 text-slate-600 hover:bg-slate-50"
                         }`}
                       >
@@ -1185,7 +1185,7 @@ export default function PlanManagementPage() {
                           type="checkbox"
                           checked={isChecked}
                           onChange={() => handleToggleFormFeature(preset.key)}
-                          className="rounded border-slate-300 text-emerald-600 focus:ring-emerald-500 h-3.5 w-3.5"
+                          className="rounded border-slate-300 text-[#008069] focus:ring-emerald-500 h-3.5 w-3.5"
                         />
                         <span className="font-medium text-[11px]">{preset.label}</span>
                       </label>
@@ -1214,7 +1214,7 @@ export default function PlanManagementPage() {
 
               {/* Section 5: Visibility & Sorting */}
               <div className="space-y-3 pt-3 border-t border-slate-100">
-                <h4 className="text-xs font-bold text-slate-900 uppercase tracking-wider">Visibility & Ordering</h4>
+                <h4 className="text-xs font-bold text-slate-800 uppercase tracking-wider">Visibility & Ordering</h4>
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                   <label className="flex items-center gap-2 p-2.5 rounded-lg border border-slate-200 text-xs cursor-pointer select-none">
                     <input
@@ -1266,7 +1266,7 @@ export default function PlanManagementPage() {
                 <button
                   type="submit"
                   disabled={isSubmitting}
-                  className="px-4 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold transition cursor-pointer shadow-2xs disabled:opacity-50 inline-flex items-center gap-1.5"
+                  className="px-4 py-1.5 rounded-lg bg-[#008069] hover:bg-[#00725c] text-white text-xs font-semibold transition cursor-pointer shadow-2xs disabled:opacity-50 inline-flex items-center gap-1.5"
                 >
                   {isSubmitting ? (
                     <>

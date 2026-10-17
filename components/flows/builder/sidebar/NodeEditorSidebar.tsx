@@ -106,7 +106,7 @@ export default function NodeEditorSidebar({
             {renderNodeIcon()}
           </div>
           <div>
-            <h3 className="text-xs font-bold text-slate-900 uppercase tracking-wide">
+            <h3 className="text-xs font-bold text-slate-800 uppercase tracking-wide">
               {node.type.replace("_", " ")} Node
             </h3>
             <p className="text-[10px] text-slate-400 font-mono">ID: {node.id}</p>
@@ -288,7 +288,7 @@ function StartEditor({
   data: StartNodeData;
   onChange: (d: Partial<StartNodeData>) => void;
 }) {
-  const triggers = data.triggers || [];
+  const triggers = Array.isArray(data?.triggers) ? data.triggers : [];
   const [newTrigger, setNewTrigger] = useState("");
 
   const handleAddTrigger = () => {
@@ -396,7 +396,7 @@ function AdReferralEditor({
     <div className="space-y-4">
       <div>
         <label className="block text-xs font-bold text-slate-800 mb-1">
-          Meta Click to WhatsApp Trigger
+          WhatsApp Ad Referral Trigger
         </label>
         <p className="text-xs text-slate-500 mb-3 leading-relaxed">
           Automatically fires this flow the moment a customer messages after tapping a Click to WhatsApp ad.
@@ -430,7 +430,7 @@ function AdReferralEditor({
         {mode === "specific" && (
           <div className="space-y-2 mb-4">
             <label className="block text-[11px] font-bold text-slate-700 uppercase tracking-wider">
-              Filter by Meta Ad ID
+              Filter by WhatsApp Ad ID
             </label>
             <input
               type="text"
@@ -440,16 +440,16 @@ function AdReferralEditor({
               className="w-full px-3.5 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 text-slate-800 font-mono"
             />
             <p className="text-[10px] text-slate-400">
-              Only leads originating from this specific Meta Ad ID will enter this flow.
+              Only leads originating from this specific WhatsApp Ad ID will enter this flow.
             </p>
           </div>
         )}
 
-        <div className="p-3 bg-indigo-50/60 border border-indigo-100 rounded-xl text-[11px] text-indigo-900 space-y-1 mt-3">
+        <div className="p-3 bg-indigo-50/60 border border-indigo-100 rounded-xl text-[11px] text-indigo-800 space-y-1 mt-3">
           <span className="font-bold block flex items-center gap-1.5 text-indigo-800">
             <Megaphone className="w-3.5 h-3.5" /> Referral Variables Available:
           </span>
-          <p className="text-[11px] text-indigo-900/80 leading-relaxed">
+          <p className="text-[11px] text-indigo-800/80 leading-relaxed">
             Use <code className="font-bold bg-white px-1 py-0.5 rounded border border-indigo-200 text-indigo-700">{"{{ad_headline}}"}</code>, <code className="font-bold bg-white px-1 py-0.5 rounded border border-indigo-200 text-indigo-700">{"{{ad_id}}"}</code>, and <code className="font-bold bg-white px-1 py-0.5 rounded border border-indigo-200 text-indigo-700">{"{{referral_body}}"}</code> in downstream message nodes to personalize responses.
           </p>
         </div>
@@ -520,7 +520,7 @@ function ImageEditor({
 
         {mediaUrl ? (
           <div className="space-y-2.5">
-            <div className="relative aspect-video w-full rounded-2xl overflow-hidden bg-slate-100 border border-slate-200">
+            <div className="relative aspect-video w-full rounded-lg overflow-hidden bg-slate-100 border border-slate-200">
               <Image
                 src={mediaUrl}
                 alt={data.filename || "Selected Image"}
@@ -529,7 +529,7 @@ function ImageEditor({
                 className="object-cover"
               />
             </div>
-            <div className="flex items-center justify-between bg-slate-50 border border-slate-200 p-2 rounded-xl">
+            <div className="flex items-center justify-between bg-slate-50 border border-slate-200 p-2 rounded-lg">
               <span className="text-xs font-medium text-slate-700 truncate pr-2">
                 {data.filename}
               </span>
@@ -562,7 +562,7 @@ function ImageEditor({
                 });
               })
             }
-            className="w-full py-8 border-2 border-dashed border-slate-300 bg-slate-50/50 hover:bg-slate-100/70 rounded-2xl flex flex-col items-center justify-center gap-2 text-slate-600 transition-colors cursor-pointer"
+            className="w-full py-8 border-2 border-dashed border-slate-300 bg-slate-50/50 hover:bg-slate-100/70 rounded-lg flex flex-col items-center justify-center gap-2 text-slate-600 transition-colors cursor-pointer"
           >
             <ImageIcon className="w-7 h-7 text-slate-400 stroke-[1.5]" />
             <span className="text-xs font-semibold">Upload Image</span>
@@ -610,9 +610,9 @@ function VideoEditor({
 
         {data.filename ? (
           <div className="space-y-2">
-            <div className="flex items-center justify-between p-3 bg-slate-50 border border-slate-200 rounded-2xl">
+            <div className="flex items-center justify-between p-3 bg-slate-50 border border-slate-200 rounded-lg">
               <div className="flex items-center gap-3 min-w-0">
-                <div className="w-9 h-9 rounded-xl bg-purple-100 text-purple-700 flex items-center justify-center shrink-0">
+                <div className="w-9 h-9 rounded-lg bg-purple-100 text-purple-700 flex items-center justify-center shrink-0">
                   <VideoIcon className="w-5 h-5 stroke-[2]" />
                 </div>
                 <div className="min-w-0">
@@ -649,7 +649,7 @@ function VideoEditor({
                 });
               })
             }
-            className="w-full py-8 border-2 border-dashed border-slate-300 bg-slate-50/50 hover:bg-slate-100/70 rounded-2xl flex flex-col items-center justify-center gap-2 text-slate-600 transition-colors cursor-pointer"
+            className="w-full py-8 border-2 border-dashed border-slate-300 bg-slate-50/50 hover:bg-slate-100/70 rounded-lg flex flex-col items-center justify-center gap-2 text-slate-600 transition-colors cursor-pointer"
           >
             <VideoIcon className="w-7 h-7 text-slate-400 stroke-[1.5]" />
             <span className="text-xs font-semibold">Upload Video</span>
@@ -696,9 +696,9 @@ function DocumentEditor({
         </p>
 
         {data.filename ? (
-          <div className="flex items-center justify-between p-3 bg-slate-50 border border-slate-200 rounded-2xl">
+          <div className="flex items-center justify-between p-3 bg-slate-50 border border-slate-200 rounded-lg">
             <div className="flex items-center gap-3 min-w-0">
-              <div className="w-9 h-9 rounded-xl bg-rose-100 text-rose-700 flex items-center justify-center shrink-0">
+              <div className="w-9 h-9 rounded-lg bg-rose-100 text-rose-700 flex items-center justify-center shrink-0">
                 <FileTextIcon className="w-5 h-5 stroke-[2]" />
               </div>
               <div className="min-w-0">
@@ -736,7 +736,7 @@ function DocumentEditor({
                 });
               })
             }
-            className="w-full py-8 border-2 border-dashed border-slate-300 bg-slate-50/50 hover:bg-slate-100/70 rounded-2xl flex flex-col items-center justify-center gap-2 text-slate-600 transition-colors cursor-pointer"
+            className="w-full py-8 border-2 border-dashed border-slate-300 bg-slate-50/50 hover:bg-slate-100/70 rounded-lg flex flex-col items-center justify-center gap-2 text-slate-600 transition-colors cursor-pointer"
           >
             <FileTextIcon className="w-7 h-7 text-slate-400 stroke-[1.5]" />
             <span className="text-xs font-semibold">Upload Document</span>
@@ -789,7 +789,7 @@ function CarouselEditor({
   onChange: (d: Partial<CarouselNodeData>) => void;
   openMediaPicker: (cb: (m: UploadedMedia) => void) => void;
 }) {
-  const cards = data.cards || [];
+  const cards = Array.isArray(data?.cards) ? data.cards : [];
 
   const handleAddCard = () => {
     const newCard: CarouselCard = {
@@ -855,7 +855,7 @@ function CarouselEditor({
           return (
             <div
               key={card.id || idx}
-              className="p-3.5 bg-slate-50 border border-slate-200 rounded-2xl space-y-3 relative group"
+              className="p-3.5 bg-slate-50 border border-slate-200 rounded-lg space-y-3 relative group"
             >
               <div className="flex items-center justify-between">
                 <span className="text-xs font-bold text-slate-800">
@@ -998,11 +998,19 @@ function ButtonsEditor({
   ) => void;
 }) {
   const headerType = data.headerType || "none";
-  const buttons: ButtonItem[] = data.buttons || [
-    { id: "btn_1", label: "Button 1" },
-    { id: "btn_2", label: "Button 2" },
-    { id: "btn_3", label: "Button 3" },
-  ];
+  const rawButtons = Array.isArray(data.buttons) ? data.buttons : [];
+  const buttons: ButtonItem[] = (
+    rawButtons.length > 0
+      ? rawButtons
+      : [
+          { id: "btn_1", label: "Button 1" },
+          { id: "btn_2", label: "Button 2" },
+          { id: "btn_3", label: "Button 3" },
+        ]
+  ).map((btn: any, idx: number) => ({
+    id: btn?.id || `btn_${idx + 1}`,
+    label: (btn?.label ?? btn?.title ?? `Button ${idx + 1}`).toString(),
+  }));
 
   // Guarantee exactly 3 buttons
   const normalizedButtons = [...buttons];
@@ -1016,7 +1024,7 @@ function ButtonsEditor({
 
   const handleButtonLabelChange = (idx: number, label: string) => {
     const updated = exact3Buttons.map((b, i) =>
-      i === idx ? { ...b, label: label.slice(0, 20) } : b
+      i === idx ? { ...b, label: (label || "").slice(0, 20) } : b
     );
     onChange({ buttons: updated });
   };
@@ -1054,7 +1062,7 @@ function ButtonsEditor({
                 className={`py-1.5 px-2 rounded-lg capitalize transition-all text-center ${
                   headerType === type
                     ? "bg-white text-teal-700 shadow-xs font-bold"
-                    : "hover:text-slate-900"
+                    : "hover:text-slate-800"
                 }`}
               >
                 {type}
@@ -1147,26 +1155,29 @@ function ButtonsEditor({
           Each button creates a separate branch handle on the canvas so you can connect it to a different next step.
         </p>
 
-        {exact3Buttons.map((btn, idx) => (
-          <div key={btn.id || idx} className="space-y-1">
-            <div className="flex items-center gap-2">
-              <span className="w-5 h-5 rounded-full bg-slate-200 text-slate-700 text-[10px] font-bold flex items-center justify-center shrink-0">
-                {idx + 1}
-              </span>
-              <input
-                type="text"
-                maxLength={20}
-                value={btn.label}
-                onChange={(e) => handleButtonLabelChange(idx, e.target.value)}
-                placeholder={`Button ${idx + 1} Label`}
-                className="flex-1 px-3 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-teal-500/20 text-slate-800"
-              />
-              <span className="text-[10px] text-slate-400 shrink-0">
-                {btn.label.length}/20
-              </span>
+        {exact3Buttons.map((btn, idx) => {
+          const btnLabel = (btn?.label ?? (btn as any)?.title ?? "").toString();
+          return (
+            <div key={btn.id || idx} className="space-y-1">
+              <div className="flex items-center gap-2">
+                <span className="w-5 h-5 rounded-full bg-slate-200 text-slate-700 text-[10px] font-bold flex items-center justify-center shrink-0">
+                  {idx + 1}
+                </span>
+                <input
+                  type="text"
+                  maxLength={20}
+                  value={btnLabel}
+                  onChange={(e) => handleButtonLabelChange(idx, e.target.value)}
+                  placeholder={`Button ${idx + 1} Label`}
+                  className="flex-1 px-3 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-teal-500/20 text-slate-800"
+                />
+                <span className="text-[10px] text-slate-400 shrink-0">
+                  {btnLabel.length}/20
+                </span>
+              </div>
             </div>
-          </div>
-        ))}
+          );
+        })}
       </div>
     </div>
   );
@@ -1182,16 +1193,29 @@ function SelectionListEditor({
   data: SelectionListNodeData;
   onChange: (d: Partial<SelectionListNodeData>) => void;
 }) {
-  const sections = data.sections || [
-    {
-      id: "sec_1",
-      title: "General Options",
-      items: [
-        { id: "item_1", title: "Option 1", description: "First choice" },
-        { id: "item_2", title: "Option 2", description: "Second choice" },
-      ],
-    },
-  ];
+  const rawSections = Array.isArray(data.sections) ? data.sections : [];
+  const sections: SelectionListSection[] = (
+    rawSections.length > 0
+      ? rawSections
+      : [
+          {
+            id: "sec_1",
+            title: "General Options",
+            items: [
+              { id: "item_1", title: "Option 1", description: "First choice" },
+              { id: "item_2", title: "Option 2", description: "Second choice" },
+            ],
+          },
+        ]
+  ).map((s: any, sIdx: number) => ({
+    id: s?.id || `sec_${sIdx + 1}`,
+    title: (s?.title || `Section ${sIdx + 1}`).toString(),
+    items: (Array.isArray(s?.items) ? s.items : []).map((it: any, itIdx: number) => ({
+      id: it?.id || `item_${itIdx + 1}`,
+      title: (it?.title || `Item ${itIdx + 1}`).toString(),
+      description: (it?.description || "").toString(),
+    })),
+  }));
 
   const handleAddSection = () => {
     const newSection: SelectionListSection = {
@@ -1218,11 +1242,12 @@ function SelectionListEditor({
   const handleAddItem = (secIdx: number) => {
     const updated = sections.map((s, i) => {
       if (i === secIdx) {
+        const currentItems = Array.isArray(s.items) ? s.items : [];
         return {
           ...s,
           items: [
-            ...s.items,
-            { id: `item_${Date.now()}`, title: `Item ${s.items.length + 1}`, description: "" },
+            ...currentItems,
+            { id: `item_${Date.now()}`, title: `Item ${currentItems.length + 1}`, description: "" },
           ],
         };
       }
@@ -1238,7 +1263,8 @@ function SelectionListEditor({
   ) => {
     const updated = sections.map((s, i) => {
       if (i === secIdx) {
-        const items = s.items.map((item, j) =>
+        const currentItems = Array.isArray(s.items) ? s.items : [];
+        const items = currentItems.map((item, j) =>
           j === itemIdx ? { ...item, ...partial } : item
         );
         return { ...s, items };
@@ -1251,11 +1277,12 @@ function SelectionListEditor({
   const handleRemoveItem = (secIdx: number, itemIdx: number) => {
     const updated = sections.map((s, i) => {
       if (i === secIdx) {
-        if (s.items.length <= 1) {
+        const currentItems = Array.isArray(s.items) ? s.items : [];
+        if (currentItems.length <= 1) {
           alert("Each section must have at least 1 list item.");
           return s;
         }
-        return { ...s, items: s.items.filter((_, j) => j !== itemIdx) };
+        return { ...s, items: currentItems.filter((_, j) => j !== itemIdx) };
       }
       return s;
     });
@@ -1271,7 +1298,7 @@ function SelectionListEditor({
         </label>
         <input
           type="text"
-          value={data.headerText || ""}
+          value={data.headerText ?? (data as any)?.title ?? ""}
           onChange={(e) => onChange({ headerText: e.target.value })}
           placeholder="e.g. Explore Our Services"
           className="w-full px-3.5 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-violet-500/20 text-slate-800"
@@ -1343,7 +1370,7 @@ function SelectionListEditor({
         {sections.map((sec, secIdx) => (
           <div
             key={sec.id || secIdx}
-            className="p-3.5 bg-slate-50 border border-slate-200 rounded-2xl space-y-3"
+            className="p-3.5 bg-slate-50 border border-slate-200 rounded-lg space-y-3"
           >
             <div className="flex items-center justify-between gap-2">
               <input
@@ -1364,7 +1391,7 @@ function SelectionListEditor({
 
             {/* Items inside section */}
             <div className="space-y-2 pl-2 border-l-2 border-slate-200">
-              {sec.items.map((item, itemIdx) => (
+              {(Array.isArray(sec.items) ? sec.items : []).map((item, itemIdx) => (
                 <div
                   key={item.id || itemIdx}
                   className="p-2.5 bg-white border border-slate-200/80 rounded-xl space-y-1.5"
@@ -1405,7 +1432,7 @@ function SelectionListEditor({
               <button
                 type="button"
                 onClick={() => handleAddItem(secIdx)}
-                className="text-xs font-semibold text-slate-600 hover:text-slate-900 flex items-center gap-1 py-1"
+                className="text-xs font-semibold text-slate-600 hover:text-slate-800 flex items-center gap-1 py-1"
               >
                 <PlusIcon className="w-3.5 h-3.5" />
                 <span>Add Item</span>

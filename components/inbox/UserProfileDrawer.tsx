@@ -262,15 +262,15 @@ export const UserProfileDrawer: React.FC<UserProfileDrawerProps> = ({
       {/* 2. Scrollable Body */}
       <div className="flex-1 overflow-y-auto overscroll-contain divide-y divide-slate-100">
         {/* Profile Hero Card */}
-        <div className="p-5 flex flex-col items-center text-center bg-linear-to-b from-slate-50/60 to-white">
+        <div className="p-5 flex flex-col items-center text-center bg-white border-b border-slate-100">
           {/* Avatar */}
           <div
-            className={`w-20 h-20 rounded-full flex items-center justify-center font-bold text-xl shadow-md border-2 mb-3.5 transition-transform hover:scale-105 ${avatarColor.bg} ${avatarColor.text} ${avatarColor.border}`}
+            className={`w-16 h-16 rounded-full flex items-center justify-center font-bold text-lg border mb-3 ${avatarColor.bg} ${avatarColor.text} ${avatarColor.border}`}
           >
             {hasContactName && initials ? (
               initials
             ) : (
-              <UserIcon className="w-10 h-10 opacity-70" />
+              <UserIcon className="w-8 h-8 opacity-70" />
             )}
           </div>
 
@@ -325,7 +325,7 @@ export const UserProfileDrawer: React.FC<UserProfileDrawerProps> = ({
           <div className="w-full mt-4 pt-3 border-t border-slate-100">
             {isWindowActive ? (
               <div className="flex items-center justify-center gap-2 p-2 rounded-xl bg-emerald-50/90 border border-emerald-200/80 text-emerald-800 text-xs font-medium shadow-2xs">
-                <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse shrink-0" />
+                <span className="w-2 h-2 rounded-full bg-emerald-500 shrink-0" />
                 <span>24h Window Active: ~{hoursLeft}h left</span>
               </div>
             ) : (

@@ -11,6 +11,7 @@ export type RealtimeEventType =
   | "conversation:updated"
   | "conversation:read"
   | "conversation:deleted"
+  | "messages:deleted"
   | "conversation:referral"
   | "account:status"
   | "contact:created"

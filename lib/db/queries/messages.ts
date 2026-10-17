@@ -1,4 +1,4 @@
-import { and, eq, desc, asc, lt, gt, lte, or } from "drizzle-orm";
+import { and, eq, desc, asc, lt, gt, lte, or, inArray } from "drizzle-orm";
 import { db } from "../index";
 import {
   messages,
@@ -274,5 +274,84 @@ export async function markInboundMessagesAsRead(
     .returning({ id: messages.id });
 
   return updated.length;
+}
+
+/**
+ * Permanently delete selected messages by their IDs, scoped to tenant user / business.
+ * If conversationId is provided or detected, updates the conversation's preview to the latest remaining message.
+ */
+export async function deleteMessagesByIds(
+  messageIds: string[],
+  businessId: string,
+  conversationId?: number
+): Promise<{ deletedCount: number; remainingLastMessage?: Message | null }> {
+  if (!messageIds || messageIds.length === 0) {
+    return { deletedCount: 0 };
+  }
+
+  // 1. Delete messages belonging to this business/tenant
+  const deleted = await db
+    .delete(messages)
+    .where(
+      and(
+        inArray(messages.id, messageIds),
+        eq(messages.businessId, businessId)
+      )
+    )
+    .returning({ id: messages.id, conversationId: messages.conversationId });
+
+  const deletedCount = deleted.length;
+  if (deletedCount === 0) {
+    return { deletedCount: 0 };
+  }
+
+  // Determine conversationId if not explicitly passed
+  const targetConvId = conversationId ?? deleted[0]?.conversationId;
+
+  let remainingLastMessage: Message | null = null;
+  if (targetConvId) {
+    // 2. Fetch the latest remaining message for this conversation
+    const [latest] = await db
+      .select()
+      .from(messages)
+      .where(eq(messages.conversationId, targetConvId))
+      .orderBy(desc(messages.createdAt))
+      .limit(1);
+
+    remainingLastMessage = latest || null;
+
+    // 3. Update the conversation preview
+    if (latest) {
+      await db
+        .update(conversations)
+        .set({
+          message: latest.content || (latest.messageType ? `[${latest.messageType}]` : ""),
+          lastMessageAt: latest.createdAt,
+          updatedAt: new Date(),
+        })
+        .where(
+          and(
+            eq(conversations.id, targetConvId),
+            eq(conversations.userId, businessId)
+          )
+        );
+    } else {
+      // No remaining messages left in conversation
+      await db
+        .update(conversations)
+        .set({
+          message: "",
+          updatedAt: new Date(),
+        })
+        .where(
+          and(
+            eq(conversations.id, targetConvId),
+            eq(conversations.userId, businessId)
+          )
+        );
+    }
+  }
+
+  return { deletedCount, remainingLastMessage };
 }
 

@@ -7,6 +7,7 @@ import {
   getTemplateBody,
   getTemplateFooter,
   getTemplateButtons,
+  getTemplatePreviewBodyText,
 } from "@/lib/meta/templates";
 
 interface TemplateCardProps {
@@ -34,7 +35,7 @@ export default function TemplateCard({
     const s = status?.toUpperCase() || "UNKNOWN";
     if (s === "APPROVED") {
       return (
-        <span className="text-[10px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200/90 px-2.5 py-0.5 rounded-full tracking-wide flex items-center gap-1.5">
+        <span className="text-[10px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full tracking-wide flex items-center gap-1.5">
           <span className="h-1.5 w-1.5 rounded-full bg-emerald-500"></span>
           APPROVED
         </span>
@@ -42,7 +43,7 @@ export default function TemplateCard({
     }
     if (s === "PENDING" || s === "IN_APPEAL") {
       return (
-        <span className="text-[10px] font-bold text-amber-700 bg-amber-50 border border-amber-200/90 px-2.5 py-0.5 rounded-full tracking-wide flex items-center gap-1.5">
+        <span className="text-[10px] font-bold text-amber-700 bg-amber-50 border border-amber-200 px-2 py-0.5 rounded-full tracking-wide flex items-center gap-1.5">
           <span className="h-1.5 w-1.5 rounded-full bg-amber-500 animate-pulse"></span>
           PENDING
         </span>
@@ -50,7 +51,7 @@ export default function TemplateCard({
     }
     if (s === "REJECTED") {
       return (
-        <span className="text-[10px] font-bold text-red-700 bg-red-50 border border-red-200/90 px-2.5 py-0.5 rounded-full tracking-wide flex items-center gap-1.5">
+        <span className="text-[10px] font-bold text-red-700 bg-red-50 border border-red-200 px-2 py-0.5 rounded-full tracking-wide flex items-center gap-1.5">
           <span className="h-1.5 w-1.5 rounded-full bg-red-500"></span>
           REJECTED
         </span>
@@ -58,14 +59,14 @@ export default function TemplateCard({
     }
     if (s === "PAUSED") {
       return (
-        <span className="text-[10px] font-bold text-slate-700 bg-slate-100 border border-slate-200 px-2.5 py-0.5 rounded-full tracking-wide flex items-center gap-1.5">
+        <span className="text-[10px] font-bold text-slate-700 bg-slate-100 border border-slate-200 px-2 py-0.5 rounded-full tracking-wide flex items-center gap-1.5">
           <span className="h-1.5 w-1.5 rounded-full bg-slate-400"></span>
           PAUSED
         </span>
       );
     }
     return (
-      <span className="text-[10px] font-bold text-slate-600 bg-slate-100 border border-slate-200 px-2.5 py-0.5 rounded-full tracking-wide">
+      <span className="text-[10px] font-bold text-slate-600 bg-slate-100 border border-slate-200 px-2 py-0.5 rounded-full tracking-wide">
         {s}
       </span>
     );
@@ -78,8 +79,8 @@ export default function TemplateCard({
     if (q === "GREEN") {
       return (
         <span
-          className="text-[10px] font-semibold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-md border border-emerald-200/80 inline-flex items-center gap-1.5"
-          title="High Quality Score evaluated by Meta"
+          className="text-[10px] font-semibold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-md border border-emerald-200 inline-flex items-center gap-1.5"
+          title="Quality Rating: High"
         >
           <span className="h-1.5 w-1.5 rounded-full bg-emerald-500"></span>
           <span>High Quality</span>
@@ -89,8 +90,8 @@ export default function TemplateCard({
     if (q === "YELLOW") {
       return (
         <span
-          className="text-[10px] font-semibold text-amber-700 bg-amber-50 px-2 py-0.5 rounded-md border border-amber-200/80 inline-flex items-center gap-1.5"
-          title="Medium Quality Score evaluated by Meta"
+          className="text-[10px] font-semibold text-amber-700 bg-amber-50 px-2 py-0.5 rounded-md border border-amber-200 inline-flex items-center gap-1.5"
+          title="Quality Rating: Medium"
         >
           <span className="h-1.5 w-1.5 rounded-full bg-amber-500"></span>
           <span>Medium Quality</span>
@@ -100,8 +101,8 @@ export default function TemplateCard({
     if (q === "RED") {
       return (
         <span
-          className="text-[10px] font-semibold text-red-700 bg-red-50 px-2 py-0.5 rounded-md border border-red-200/80 inline-flex items-center gap-1.5"
-          title="Low Quality Score - Risk of template pause by Meta"
+          className="text-[10px] font-semibold text-red-700 bg-red-50 px-2 py-0.5 rounded-md border border-red-200 inline-flex items-center gap-1.5"
+          title="Quality Rating: Low"
         >
           <span className="h-1.5 w-1.5 rounded-full bg-red-500"></span>
           <span>Low Quality</span>
@@ -119,17 +120,17 @@ export default function TemplateCard({
   };
 
   // Preview body text
-  const previewText = body?.text || header?.text || "No message body defined";
+  const previewText = getTemplatePreviewBodyText(template);
 
   return (
-    <div className="bg-white rounded-2xl border border-slate-200/90 p-4 sm:p-5 flex flex-col justify-between shadow-2xs hover:shadow-xs transition-shadow">
+    <div className="bg-white rounded-xl border border-slate-200 p-4 sm:p-5 flex flex-col justify-between shadow-2xs hover:shadow-xs hover:border-slate-300 transition-all">
       {/* Top Header: Name, Category, Language & Status */}
       <div>
         <div className="flex items-start justify-between gap-2">
           <div className="min-w-0 flex-1">
             <div className="flex items-center gap-1.5">
               <h3
-                className="font-bold text-slate-900 text-sm sm:text-base leading-snug truncate"
+                className="font-bold text-emerald-950 text-sm tracking-tight leading-snug truncate"
                 title={template.name}
               >
                 {template.name}
@@ -137,7 +138,7 @@ export default function TemplateCard({
               <button
                 type="button"
                 onClick={handleCopyName}
-                className="text-slate-400 hover:text-slate-700 p-1 rounded-md hover:bg-slate-100 transition-colors cursor-pointer"
+                className="text-slate-400 hover:text-emerald-700 p-1 rounded-md hover:bg-emerald-50 transition-colors cursor-pointer"
                 title="Copy template name"
                 aria-label="Copy template name"
               >
@@ -173,12 +174,14 @@ export default function TemplateCard({
             </div>
             <div className="flex items-center gap-1.5 mt-1 flex-wrap">
               <span
-                className={`text-[10px] font-bold px-2 py-0.5 rounded-md uppercase tracking-wider ${
+                className={`text-[10px] font-semibold px-2 py-0.5 rounded-md uppercase tracking-wider ${
                   template.category === "MARKETING"
-                    ? "bg-purple-50 text-purple-700 border border-purple-200/80"
+                    ? "bg-purple-50 text-purple-700 border border-purple-200"
                     : template.category === "UTILITY"
-                    ? "bg-blue-50 text-blue-700 border border-blue-200/80"
-                    : "bg-amber-50 text-amber-700 border border-amber-200/80"
+                    ? "bg-blue-50 text-blue-700 border border-blue-200"
+                    : template.category === "AUTHENTICATION"
+                    ? "bg-amber-50 text-amber-800 border border-amber-200"
+                    : "bg-slate-50 text-slate-700 border border-slate-200"
                 }`}
               >
                 {template.category || "MARKETING"}
@@ -193,16 +196,16 @@ export default function TemplateCard({
         </div>
 
         {/* Inner Preview Box */}
-        <div className="bg-slate-50/80 rounded-xl border border-slate-100 p-3.5 my-3.5 flex flex-col justify-between min-h-[110px]">
+        <div className="bg-slate-50 rounded-lg border border-slate-200/80 p-3 my-3 flex flex-col justify-between min-h-[105px]">
           {/* Message Text Preview */}
-          <p className="text-xs text-slate-600 font-normal leading-relaxed line-clamp-3 whitespace-pre-line font-sans">
+          <p className="text-xs text-slate-700 font-normal leading-relaxed line-clamp-3 whitespace-pre-line font-sans">
             {previewText}
           </p>
 
           {/* Component Tags Bar */}
-          <div className="flex items-center gap-1.5 flex-wrap mt-3 pt-1 border-t border-slate-200/60">
+          <div className="flex items-center gap-1.5 flex-wrap mt-2.5 pt-1.5 border-t border-slate-200/60">
             {header && (
-              <span className="text-[10px] font-semibold text-sky-700 bg-sky-50 border border-sky-200/80 px-2 py-0.5 rounded-full inline-flex items-center gap-1">
+              <span className="text-[10px] font-semibold text-sky-700 bg-sky-50 border border-sky-200 px-2 py-0.5 rounded-md inline-flex items-center gap-1">
                 <svg
                   xmlns="http://www.w3.org/2000/svg"
                   viewBox="0 0 16 16"
@@ -214,8 +217,20 @@ export default function TemplateCard({
                 <span>Header: {header.format || "TEXT"}</span>
               </span>
             )}
-            {buttons.length > 0 && (
-              <span className="text-[10px] font-semibold text-purple-700 bg-purple-50 border border-purple-200/80 px-2 py-0.5 rounded-full inline-flex items-center gap-1">
+            {buttons.some((b) => b.type === "OTP") ? (
+              <span className="text-[10px] font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-md inline-flex items-center gap-1 font-mono">
+                <svg
+                  xmlns="http://www.w3.org/2000/svg"
+                  viewBox="0 0 16 16"
+                  fill="currentColor"
+                  className="w-3 h-3 text-emerald-600"
+                >
+                  <path fillRule="evenodd" d="M10 1a4.5 4.5 0 0 0-4.5 4.5V9H5a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6a2 2 0 0 0-2-2h-.5V5.5A4.5 4.5 0 0 0 10 1Zm3 8V5.5a3 3 0 1 0-6 0V9h6Z" clipRule="evenodd" />
+                </svg>
+                <span>OTP ({buttons.find((b) => b.type === "OTP")?.otp_type || "CODE"})</span>
+              </span>
+            ) : buttons.length > 0 ? (
+              <span className="text-[10px] font-semibold text-purple-700 bg-purple-50 border border-purple-200 px-2 py-0.5 rounded-md inline-flex items-center gap-1">
                 <svg
                   xmlns="http://www.w3.org/2000/svg"
                   viewBox="0 0 16 16"
@@ -226,9 +241,9 @@ export default function TemplateCard({
                 </svg>
                 <span>{buttons.length} {buttons.length === 1 ? "Button" : "Buttons"}</span>
               </span>
-            )}
+            ) : null}
             {footer && (
-              <span className="text-[10px] font-semibold text-slate-600 bg-slate-100 border border-slate-200 px-2 py-0.5 rounded-full inline-flex items-center gap-1">
+              <span className="text-[10px] font-semibold text-slate-600 bg-slate-100 border border-slate-200 px-2 py-0.5 rounded-md inline-flex items-center gap-1">
                 <svg
                   xmlns="http://www.w3.org/2000/svg"
                   viewBox="0 0 16 16"
@@ -237,7 +252,7 @@ export default function TemplateCard({
                 >
                   <path fillRule="evenodd" d="M1 8a7 7 0 1 1 14 0A7 7 0 0 1 1 8Zm7.75-3.25a.75.75 0 0 0-1.5 0V8c0 .414.336.75.75.75h2.5a.75.75 0 0 0 0-1.5H8.75V4.75Z" clipRule="evenodd" />
                 </svg>
-                <span>Footer</span>
+                <span>{footer.code_expiration_minutes ? `Expires in ${footer.code_expiration_minutes}m` : "Footer"}</span>
               </span>
             )}
           </div>
@@ -249,11 +264,11 @@ export default function TemplateCard({
         <button
           type="button"
           onClick={() => onPreview(template)}
-          className="flex-1 flex items-center justify-center gap-2 py-2 px-3 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-semibold text-xs shadow-2xs hover:border-slate-300 transition-all cursor-pointer"
+          className="flex-1 flex items-center justify-center gap-2 py-2 px-3 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-semibold text-xs shadow-2xs hover:border-slate-300 transition-all cursor-pointer"
         >
           {/* WhatsApp icon */}
           <svg
-            className="w-4 h-4 text-emerald-600 shrink-0"
+            className="w-3.5 h-3.5 text-emerald-600 shrink-0"
             viewBox="0 0 24 24"
             fill="currentColor"
           >
@@ -267,7 +282,7 @@ export default function TemplateCard({
             type="button"
             onClick={() => onDelete(template)}
             disabled={isDeleting}
-            className="p-2 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-xl transition-colors cursor-pointer disabled:opacity-50"
+            className="p-2 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors cursor-pointer disabled:opacity-50"
             title="Delete template"
             aria-label="Delete template"
           >

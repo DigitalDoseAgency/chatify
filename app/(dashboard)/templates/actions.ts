@@ -50,7 +50,7 @@ export async function getTemplatesAction(
     return {
       success: true,
       data: templates,
-      message: `Successfully synchronized ${templates.length} template(s) from Meta.`,
+      message: `Successfully synchronized ${templates.length} template(s).`,
     };
   } catch (err) {
     console.error("[getTemplatesAction Error]:", err);
@@ -59,7 +59,7 @@ export async function getTemplatesAction(
       error:
         err instanceof Error
           ? err.message
-          : "Failed to fetch message templates from Meta Cloud API.",
+          : "Failed to fetch message templates.",
     };
   }
 }
@@ -133,7 +133,7 @@ export async function createTemplateAction(
     return {
       success: true,
       data: result,
-      message: `Template "${payload.name}" was successfully submitted to Meta (Status: ${result.status}).`,
+      message: `Template "${payload.name}" was successfully submitted (Status: ${result.status}).`,
     };
   } catch (err) {
     console.error("[createTemplateAction Error]:", err);
@@ -142,13 +142,13 @@ export async function createTemplateAction(
       error:
         err instanceof Error
           ? err.message
-          : "Failed to create message template on Meta Cloud API.",
+          : "Failed to create message template.",
     };
   }
 }
 
 /**
- * Delete a message template from Meta Cloud API by name
+ * Delete a message template from WhatsApp by name
  */
 export async function deleteTemplateAction(
   templateName: string,
@@ -178,7 +178,7 @@ export async function deleteTemplateAction(
     return {
       success: true,
       data: deleted,
-      message: `Template "${templateName}" deleted successfully from Meta.`,
+      message: `Template "${templateName}" deleted successfully.`,
     };
   } catch (err) {
     console.error("[deleteTemplateAction Error]:", err);
@@ -187,7 +187,7 @@ export async function deleteTemplateAction(
       error:
         err instanceof Error
           ? err.message
-          : "Failed to delete template from Meta Cloud API.",
+          : "Failed to delete template.",
     };
   }
 }

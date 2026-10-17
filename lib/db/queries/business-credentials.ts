@@ -146,6 +146,10 @@ export async function saveBusinessCredentialsForUser(
         accessToken: data.accessToken,
         isCartEnabled: data.isCartEnabled ?? existing.isCartEnabled,
         isCatalogVisible: data.isCatalogVisible ?? existing.isCatalogVisible,
+        selectedCatalogId:
+          data.selectedCatalogId !== undefined
+            ? data.selectedCatalogId
+            : existing.selectedCatalogId,
         messageLimitByMeta: data.messageLimitByMeta ?? existing.messageLimitByMeta,
         adAccountId: data.adAccountId !== undefined ? data.adAccountId : existing.adAccountId,
         facebookPageId: data.facebookPageId !== undefined ? data.facebookPageId : existing.facebookPageId,
@@ -341,3 +345,52 @@ export async function getBusinessCredentialsByWabaId(
     .limit(1);
   return credential;
 }
+
+/**
+ * Update the selected active catalog ID for a user
+ */
+export async function updateSelectedCatalogId(
+  userId: string,
+  selectedCatalogId: string | null
+): Promise<BusinessCredential | undefined> {
+  const [updated] = await db
+    .update(businessCredentials)
+    .set({
+      selectedCatalogId,
+      updatedAt: new Date(),
+    })
+    .where(eq(businessCredentials.userId, userId))
+    .returning();
+  return updated;
+}
+
+/**
+ * Update WhatsApp commerce settings (cart, catalog visibility, selected catalog)
+ */
+export async function updateCommerceSettings(
+  userId: string,
+  settings: {
+    isCartEnabled?: boolean;
+    isCatalogVisible?: boolean;
+    selectedCatalogId?: string | null;
+  }
+): Promise<BusinessCredential | undefined> {
+  const [updated] = await db
+    .update(businessCredentials)
+    .set({
+      ...(settings.isCartEnabled !== undefined
+        ? { isCartEnabled: settings.isCartEnabled }
+        : {}),
+      ...(settings.isCatalogVisible !== undefined
+        ? { isCatalogVisible: settings.isCatalogVisible }
+        : {}),
+      ...(settings.selectedCatalogId !== undefined
+        ? { selectedCatalogId: settings.selectedCatalogId }
+        : {}),
+      updatedAt: new Date(),
+    })
+    .where(eq(businessCredentials.userId, userId))
+    .returning();
+  return updated;
+}
+

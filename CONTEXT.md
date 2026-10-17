@@ -963,6 +963,18 @@ _Avoid_: Session expiry, flow drop, idle exit
 A business tenant's collection of goods and services synchronized from Meta Commerce Manager and shareable via WhatsApp messages.
 _Avoid_: Store, inventory, product list, shop
 
+**Active Storefront Catalog**:
+The single Meta product catalog currently linked to a tenant's WhatsApp Business Account powering the storefront bag icon and interactive message dispatch.
+_Avoid_: Default catalog, primary inventory, connected store
+
+**Product Item**:
+A single product or service within a Meta product catalog identified by a merchant retailer ID (SKU) and subjected to WhatsApp commerce moderation.
+_Avoid_: Catalog entry, inventory item, goods
+
+**Catalog Switch**:
+The atomic unlinking of a previously connected catalog and linking of a new catalog on a WhatsApp Business Account.
+_Avoid_: Store migration, inventory flip, catalog replace
+
 **Cart**:
 An interactive WhatsApp ordering container enabling customers to add multiple catalog products and submit an order directly within the conversation.
 _Avoid_: Shopping basket, order bag, checkout cart

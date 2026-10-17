@@ -154,9 +154,21 @@ export function AdsDashboardClient({
     setErrorToast(null);
 
     try {
-      const res = await fetch("/api/whatsapp/ads/sync", {
+      let res = await fetch("/api/whatsapp/ads/sync", {
         method: "POST",
       });
+
+      // Defensive fallback if primary sync route returns 404
+      if (res.status === 404) {
+        res = await fetch("/api/ads/sync", {
+          method: "POST",
+        });
+      }
+      if (res.status === 404) {
+        res = await fetch("/api/whatsapp/ads?sync=true", {
+          method: "GET",
+        });
+      }
 
       const contentType = res.headers.get("content-type") || "";
       let data: any = null;
@@ -191,7 +203,11 @@ export function AdsDashboardClient({
 
       // Provide appropriate feedback
       if (isAutoSync) {
-        if (data.syncedCount > 0 || (data.prunedCount && data.prunedCount > 0)) {
+        if (
+          (data.syncedCount !== undefined && data.syncedCount > 0) ||
+          (data.prunedCount !== undefined && data.prunedCount > 0) ||
+          freshCampaignsCount > 0
+        ) {
           setSuccessToast(
             `Synchronized ${freshCampaignsCount} campaign${
               freshCampaignsCount === 1 ? "" : "s"
@@ -200,13 +216,19 @@ export function AdsDashboardClient({
           setTimeout(() => setSuccessToast(null), 5000);
         }
       } else {
-        if (data.syncedCount > 0 || (data.prunedCount && data.prunedCount > 0)) {
+        if (
+          (data.syncedCount !== undefined && data.syncedCount > 0) ||
+          (data.prunedCount !== undefined && data.prunedCount > 0)
+        ) {
           setSuccessToast(
             `Successfully synced ${freshCampaignsCount} campaign${
               freshCampaignsCount === 1 ? "" : "s"
             } from Meta Ads Manager.`
           );
-        } else if (data.totalFound > 0) {
+        } else if (
+          (data.totalFound !== undefined && data.totalFound > 0) ||
+          freshCampaignsCount > 0
+        ) {
           setSuccessToast(
             "All campaigns are up to date with Meta Ads Manager."
           );
@@ -325,15 +347,15 @@ export function AdsDashboardClient({
 
       {/* Error Toast */}
       {errorToast && (
-        <div className="p-4 rounded-2xl bg-red-50 border border-red-200 text-red-800 text-xs flex items-center justify-between shadow-xs animate-in fade-in duration-200">
+        <div className="fixed bottom-6 right-6 z-50 flex items-center justify-between gap-3 px-4 py-3 rounded-xl bg-red-600 text-white shadow-xl text-xs font-semibold animate-in slide-in-from-bottom-2 duration-200">
           <div className="flex items-center gap-2">
-            <AlertCircle className="w-4 h-4 text-red-600 shrink-0" />
+            <AlertCircle className="w-4 h-4 text-white shrink-0" />
             <span>{errorToast}</span>
           </div>
           <button
             type="button"
             onClick={() => setErrorToast(null)}
-            className="text-red-400 hover:text-red-600 font-bold ml-2 cursor-pointer"
+            className="text-white/80 hover:text-white font-bold ml-2 cursor-pointer"
           >
             ✕
           </button>
@@ -342,9 +364,9 @@ export function AdsDashboardClient({
 
       {/* Success Toast */}
       {successToast && (
-        <div className="p-4 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-900 text-xs flex items-center gap-2.5 shadow-xs animate-in fade-in duration-200">
-          <CheckCircle2 className="w-4 h-4 shrink-0 text-emerald-600" />
-          <span className="font-semibold">{successToast}</span>
+        <div className="fixed bottom-6 right-6 z-50 flex items-center gap-2 px-4 py-3 rounded-xl bg-[#008069] text-white shadow-xl text-xs font-semibold animate-in slide-in-from-bottom-2 duration-200">
+          <CheckCircle2 className="w-4 h-4 shrink-0 text-white" />
+          <span>{successToast}</span>
         </div>
       )}
 

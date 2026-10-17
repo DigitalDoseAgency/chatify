@@ -1,6 +1,11 @@
 import crypto from "crypto";
 import { saveMediaFile } from "@/lib/media-storage";
-import { META_API_VERSION, cleanPhoneNumber, getAppUrl } from "./constants";
+import {
+  META_API_VERSION,
+  cleanPhoneNumber,
+  getAppUrl,
+  resolveMetaMessagingEndpoint,
+} from "./constants";
 export { cleanPhoneNumber };
 
 export interface SendTextMessageParams {
@@ -19,6 +24,11 @@ export interface SendTemplateMessageParams {
   templateName: string;
   languageCode?: string;
   components?: Array<Record<string, unknown>>;
+  category?: "MARKETING" | "UTILITY" | "AUTHENTICATION" | string;
+  optimizationSpec?: {
+    bidStrategy?: "LOWEST_COST_WITH_BID_CAP";
+    bidAmount?: number;
+  };
 }
 
 export interface MetaSendResult {
@@ -244,6 +254,8 @@ export async function sendWhatsAppTemplateMessage(
     templateName,
     languageCode = "en_US",
     components,
+    category,
+    optimizationSpec,
   } = params;
 
   if (!phoneNumberId || !accessToken) {
@@ -262,7 +274,12 @@ export async function sendWhatsAppTemplateMessage(
     };
   }
 
-  const url = `https://graph.facebook.com/${META_API_VERSION}/${phoneNumberId}/messages`;
+  const url = resolveMetaMessagingEndpoint(
+    phoneNumberId,
+    category,
+    true,
+    META_API_VERSION
+  );
 
   // Normalize any relative media links (e.g., /api/medias/...) in components to absolute public URLs
   const appUrl = getAppUrl();
@@ -313,7 +330,10 @@ export async function sendWhatsAppTemplateMessage(
     return comp;
   });
 
-  const payload = {
+  const isMarketing =
+    typeof category === "string" && category.trim().toUpperCase() === "MARKETING";
+
+  const payload: Record<string, unknown> = {
     messaging_product: "whatsapp",
     recipient_type: "individual",
     to: cleanPhone,
@@ -326,6 +346,13 @@ export async function sendWhatsAppTemplateMessage(
         : {}),
     },
   };
+
+  if (isMarketing && optimizationSpec && typeof optimizationSpec.bidAmount === "number") {
+    payload.optimization_spec = {
+      bid_strategy: optimizationSpec.bidStrategy || "LOWEST_COST_WITH_BID_CAP",
+      bid_amount: optimizationSpec.bidAmount,
+    };
+  }
 
   try {
     const response = await fetch(url, {
@@ -985,75 +1012,11 @@ export async function triggerAITypingIndicator(
 
 
 
-/**
- * Builds a Single-Product Message (SPM) interactive object according to Meta Graph API v26.0
- */
-export function buildSingleProductMessage(
-  catalogId: string,
-  productRetailerId: string,
-  bodyText: string,
-  footerText?: string,
-): Record<string, unknown> {
-  return {
-    type: "product",
-    body: { text: bodyText },
-    ...(footerText ? { footer: { text: footerText } } : {}),
-    action: {
-      catalog_id: catalogId,
-      product_retailer_id: productRetailerId,
-    },
-  };
-}
-
-/**
- * Builds a Multi-Product Message (MPM) interactive object with sections (up to 30 products)
- */
-export function buildMultiProductMessage(
-  catalogId: string,
-  headerText: string,
-  bodyText: string,
-  sections: Array<{
-    title: string;
-    product_items: Array<{ product_retailer_id: string }>;
-  }>,
-  footerText?: string,
-): Record<string, unknown> {
-  return {
-    type: "product_list",
-    header: { type: "text", text: headerText },
-    body: { text: bodyText },
-    ...(footerText ? { footer: { text: footerText } } : {}),
-    action: {
-      catalog_id: catalogId,
-      sections,
-    },
-  };
-}
-
-/**
- * Builds a Catalog Message (Storefront) interactive object
- */
-export function buildCatalogMessage(
-  bodyText: string,
-  footerText?: string,
-  thumbnailProductRetailerId?: string,
-): Record<string, unknown> {
-  return {
-    type: "catalog_message",
-    body: { text: bodyText },
-    ...(footerText ? { footer: { text: footerText } } : {}),
-    action: {
-      name: "catalog_message",
-      ...(thumbnailProductRetailerId
-        ? {
-            parameters: {
-              thumbnail_product_retailer_id: thumbnailProductRetailerId,
-            },
-          }
-        : {}),
-    },
-  };
-}
+export {
+  buildSingleProductMessage,
+  buildMultiProductMessage,
+  buildCatalogMessage,
+} from "./interactive-messages";
 
 /**
  * Universal dispatcher helper for Meta messages API

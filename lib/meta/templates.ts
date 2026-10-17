@@ -49,6 +49,11 @@ export interface MetaTemplateButton {
   autofill_text?: string;
   package_name?: string;
   signature_hash?: string;
+  zero_tap_terms_accepted?: boolean;
+  supported_apps?: Array<{
+    package_name: string;
+    signature_hash: string;
+  }>;
   flow_id?: string;
   flow_name?: string;
   flow_action?: "data_exchange" | "navigate" | string;
@@ -312,6 +317,32 @@ export function extractTemplateVariables(text?: string): string[] {
 }
 
 /**
+ * Returns a high-fidelity display preview text for any template,
+ * including synthesized text for AUTHENTICATION category templates.
+ */
+export function getTemplatePreviewBodyText(template: MetaTemplate): string {
+  const body = getTemplateBody(template);
+  if (body?.text) return body.text;
+
+  // Synthesize standard WhatsApp text for AUTHENTICATION templates
+  if (template.category?.toUpperCase() === "AUTHENTICATION") {
+    let preview = "{{1}} is your verification code.";
+    if (body?.add_security_recommendation !== false) {
+      preview += "\n\nFor your security, do not share this code.";
+    }
+    const footer = getTemplateFooter(template);
+    if (footer?.code_expiration_minutes) {
+      preview += `\n\nThis code expires in ${footer.code_expiration_minutes} minutes.`;
+    }
+    return preview;
+  }
+
+  const header = getTemplateHeader(template);
+  if (header?.text) return header.text;
+  return "No message body defined";
+}
+
+/**
  * Validates a WhatsApp template name according to Meta Graph API rules:
  * - Lowercase alphanumeric characters and underscores only
  * - Maximum 512 characters
@@ -533,6 +564,123 @@ export async function createWabaTemplate(
       }
       // Fixed button text mandated by Meta Graph API v26.0
       catalogButtons[0].text = "View catalog";
+    }
+  }
+
+  // Validate AUTHENTICATION category constraints according to Meta Graph API v26.0
+  if (payload.category === "AUTHENTICATION") {
+    // 1. Headers are strictly forbidden on AUTHENTICATION templates
+    const hasHeader = payload.components?.some((c) => c.type === "HEADER");
+    if (hasHeader) {
+      throw new Error(
+        "Header component is strictly prohibited for AUTHENTICATION templates on Meta Graph API."
+      );
+    }
+
+    // 2. Body normalization: strip custom text/examples, enforce add_security_recommendation
+    let bodyComp = payload.components?.find((c) => c.type === "BODY");
+    if (!bodyComp) {
+      bodyComp = { type: "BODY", add_security_recommendation: true };
+      payload.components.push(bodyComp);
+    } else {
+      delete bodyComp.text;
+      delete bodyComp.example;
+      if (bodyComp.add_security_recommendation === undefined) {
+        bodyComp.add_security_recommendation = true;
+      }
+    }
+
+    // 3. Footer normalization: only code_expiration_minutes is allowed (1-90)
+    const footerComp = payload.components?.find((c) => c.type === "FOOTER");
+    if (footerComp) {
+      delete footerComp.text;
+      delete footerComp.example;
+      if (
+        typeof footerComp.code_expiration_minutes === "number" &&
+        (footerComp.code_expiration_minutes < 1 || footerComp.code_expiration_minutes > 90)
+      ) {
+        throw new Error(
+          "Code expiration minutes must be between 1 and 90 minutes."
+        );
+      }
+    }
+
+    // 4. Buttons validation: Exactly 1 button of type OTP
+    const btnComp = payload.components?.find((c) => c.type === "BUTTONS");
+    if (!btnComp || !Array.isArray(btnComp.buttons) || btnComp.buttons.length === 0) {
+      throw new Error(
+        "AUTHENTICATION templates require exactly 1 OTP button component."
+      );
+    }
+
+    if (btnComp.buttons.length > 1) {
+      throw new Error(
+        "Meta permits a maximum of 1 OTP button for AUTHENTICATION templates."
+      );
+    }
+
+    const otpButton = btnComp.buttons[0];
+    otpButton.type = "OTP";
+    const otpType = (otpButton.otp_type || "COPY_CODE").toUpperCase();
+    otpButton.otp_type = otpType as any;
+
+    if (!["COPY_CODE", "ONE_TAP", "ZERO_TAP"].includes(otpType)) {
+      throw new Error(
+        "Invalid OTP type. Allowed types are COPY_CODE, ONE_TAP, or ZERO_TAP."
+      );
+    }
+
+    if (otpType === "COPY_CODE") {
+      if (!otpButton.text?.trim()) {
+        otpButton.text = "Copy Code";
+      }
+    } else if (otpType === "ONE_TAP") {
+      const hasApps =
+        (otpButton.package_name && otpButton.signature_hash) ||
+        (Array.isArray(otpButton.supported_apps) && otpButton.supported_apps.length > 0);
+      if (!hasApps) {
+        throw new Error(
+          "ONE_TAP OTP templates require an Android package_name and signature_hash."
+        );
+      }
+      if (!otpButton.text?.trim()) otpButton.text = "Copy Code";
+      if (!otpButton.autofill_text?.trim()) otpButton.autofill_text = "Autofill";
+    } else if (otpType === "ZERO_TAP") {
+      if (!otpButton.zero_tap_terms_accepted) {
+        throw new Error(
+          "ZERO_TAP OTP templates require accepting the Zero-Tap Terms & Conditions (zero_tap_terms_accepted: true)."
+        );
+      }
+      const hasApps =
+        (otpButton.package_name && otpButton.signature_hash) ||
+        (Array.isArray(otpButton.supported_apps) && otpButton.supported_apps.length > 0);
+      if (!hasApps) {
+        throw new Error(
+          "ZERO_TAP OTP templates require supported_apps or package_name and signature_hash."
+        );
+      }
+      if (!otpButton.text?.trim()) otpButton.text = "Copy Code";
+      if (!otpButton.autofill_text?.trim()) otpButton.autofill_text = "Autofill";
+      if (!otpButton.supported_apps && otpButton.package_name && otpButton.signature_hash) {
+        otpButton.supported_apps = [
+          {
+            package_name: otpButton.package_name,
+            signature_hash: otpButton.signature_hash,
+          },
+        ];
+      }
+    }
+
+    // 5. Validate TTL if provided
+    if (payload.message_send_ttl_seconds !== undefined) {
+      if (
+        payload.message_send_ttl_seconds < 30 ||
+        payload.message_send_ttl_seconds > 3600
+      ) {
+        throw new Error(
+          "Message send TTL must be between 30 and 3600 seconds."
+        );
+      }
     }
   }
 

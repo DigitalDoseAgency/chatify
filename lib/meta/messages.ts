@@ -3,12 +3,22 @@
  * Handles formatting, template variable interpolation, and direct dispatch via Meta Graph API.
  */
 
-import { META_API_VERSION, cleanPhoneNumber, getAppUrl } from "./constants";
+import {
+  META_API_VERSION,
+  cleanPhoneNumber,
+  getAppUrl,
+  resolveMetaMessagingEndpoint,
+} from "./constants";
 
 export interface SendWhatsAppMessageOptions {
   phoneNumberId: string;
   accessToken: string;
   to: string;
+  category?: string;
+  optimizationSpec?: {
+    bidStrategy?: "LOWEST_COST_WITH_BID_CAP";
+    bidAmount?: number;
+  };
   templateData?: {
     presetId?: string;
     headerType?: string;
@@ -20,6 +30,7 @@ export interface SendWhatsAppMessageOptions {
     footer?: string;
     buttons?: string[];
     templateName?: string;
+    category?: string;
     language?: { code: string } | string;
     components?: Array<Record<string, unknown>>;
     flowId?: string | null;
@@ -352,7 +363,31 @@ export async function sendWhatsAppCampaignMessage(
     };
   }
 
-  const url = `https://graph.facebook.com/${META_API_VERSION}/${phoneNumberId}/messages`;
+  const isTemplate = Boolean(templateData?.templateName);
+  const effectiveCategory =
+    options.category ||
+    templateData?.category ||
+    (isTemplate ? "MARKETING" : undefined);
+
+  if (
+    isTemplate &&
+    effectiveCategory?.toUpperCase() === "MARKETING" &&
+    options.optimizationSpec &&
+    typeof options.optimizationSpec.bidAmount === "number"
+  ) {
+    payload.optimization_spec = {
+      bid_strategy:
+        options.optimizationSpec.bidStrategy || "LOWEST_COST_WITH_BID_CAP",
+      bid_amount: options.optimizationSpec.bidAmount,
+    };
+  }
+
+  const url = resolveMetaMessagingEndpoint(
+    phoneNumberId,
+    effectiveCategory,
+    isTemplate,
+    META_API_VERSION
+  );
 
   try {
     const response = await fetch(url, {

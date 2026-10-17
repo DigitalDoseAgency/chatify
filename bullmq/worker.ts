@@ -124,11 +124,13 @@ export async function processSingleCampaignMessage(
     throw new UnrecoverableError(errorMsg);
   }
 
-  // 5. Dispatch message via Meta WhatsApp Cloud API
+  // 5. Dispatch message via Meta WhatsApp Cloud API / Marketing Messages API
   const dispatchResult = await sendWhatsAppCampaignMessage({
     phoneNumberId: credentials.phoneNumberId,
     accessToken: credentials.accessToken,
     to: customerPhoneNumber,
+    category: data.category || templateData?.category,
+    optimizationSpec: data.optimizationSpec,
     templateData,
     templateVariables: (templateVariables as Record<string, string>) || null,
     recipientName,

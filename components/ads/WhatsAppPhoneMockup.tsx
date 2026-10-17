@@ -107,7 +107,7 @@ export function WhatsAppPhoneMockup({
             </div>
 
             {/* Business Greeting Bubble */}
-            <div className="self-start max-w-[85%] bg-white text-slate-800 rounded-2xl rounded-tl-xs p-2.5 text-xs shadow-2xs relative border border-slate-200/60">
+            <div className="self-start max-w-[85%] bg-white text-slate-800 rounded-xl rounded-tl-xs p-2.5 text-xs shadow-2xs relative border border-slate-200/60">
               <p className="text-[11px] leading-relaxed whitespace-pre-wrap">
                 {greetingText || "Hello! Thanks for reaching out. How can we assist you today?"}
               </p>
@@ -120,7 +120,7 @@ export function WhatsAppPhoneMockup({
             {activeResponses.map((resp, idx) => (
               <div
                 key={idx}
-                className="self-end max-w-[85%] bg-[#d9fdd3] text-slate-900 rounded-2xl rounded-tr-xs p-2.5 text-xs shadow-2xs relative border border-emerald-200/50 animate-in fade-in slide-in-from-bottom-2 duration-200"
+                className="self-end max-w-[85%] bg-[#d9fdd3] text-slate-800 rounded-xl rounded-tr-xs p-2.5 text-xs shadow-2xs relative border border-emerald-200/50 animate-in fade-in slide-in-from-bottom-2 duration-200"
               >
                 <p className="text-[11px] leading-relaxed">{resp}</p>
                 <div className="flex items-center justify-end gap-1 mt-1 text-[8px] text-emerald-800/80">

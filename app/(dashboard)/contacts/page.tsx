@@ -37,8 +37,8 @@ export default async function ContactsPage({ searchParams }: PageProps) {
     <DashboardLayout
       user={user}
       credential={credential}
-      title="Contacts & Audience"
-      subtitle="Manage customer phone numbers, tags, and broadcast lists"
+      title="Contacts"
+      subtitle="Audience directory, customer segmentation, and direct WhatsApp messaging"
     >
       <ContactsClient
         initialContacts={paginatedData.contacts}

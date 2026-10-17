@@ -125,14 +125,14 @@ export function formatDisplayPhoneNumber(rawPhone: string | null | undefined): s
  */
 export function getAvatarColor(seed: string | null | undefined): { bg: string; text: string; border: string } {
   const palettes = [
-    { bg: "bg-emerald-100", text: "text-emerald-800", border: "border-emerald-200" },
-    { bg: "bg-teal-100", text: "text-teal-800", border: "border-teal-200" },
-    { bg: "bg-sky-100", text: "text-sky-800", border: "border-sky-200" },
-    { bg: "bg-indigo-100", text: "text-indigo-800", border: "border-indigo-200" },
-    { bg: "bg-violet-100", text: "text-violet-800", border: "border-violet-200" },
-    { bg: "bg-rose-100", text: "text-rose-800", border: "border-rose-200" },
-    { bg: "bg-amber-100", text: "text-amber-800", border: "border-amber-200" },
-    { bg: "bg-cyan-100", text: "text-cyan-800", border: "border-cyan-200" },
+    { bg: "bg-slate-100", text: "text-slate-700", border: "border-slate-200" },
+    { bg: "bg-emerald-50", text: "text-emerald-700", border: "border-emerald-200/80" },
+    { bg: "bg-sky-50", text: "text-sky-700", border: "border-sky-200/80" },
+    { bg: "bg-zinc-100", text: "text-zinc-700", border: "border-zinc-200" },
+    { bg: "bg-teal-50", text: "text-teal-700", border: "border-teal-200/80" },
+    { bg: "bg-amber-50", text: "text-amber-700", border: "border-amber-200/80" },
+    { bg: "bg-stone-100", text: "text-stone-700", border: "border-stone-200" },
+    { bg: "bg-neutral-100", text: "text-neutral-700", border: "border-neutral-200" },
   ];
 
   if (!seed) return palettes[0];

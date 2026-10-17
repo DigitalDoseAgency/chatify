@@ -16,8 +16,10 @@ import BusinessSettingsTab, {
   DEFAULT_DAYS,
 } from "@/components/manage/BusinessSettingsTab";
 import LiveChatSettingsTab from "@/components/manage/LiveChatSettingsTab";
+import ManageNavTabs, { type ManageTabId } from "@/components/manage/ManageNavTabs";
+import MarketingMessagesReadinessCard from "@/components/manage/MarketingMessagesReadinessCard";
 
-export { type DaySchedule, DEFAULT_DAYS };
+export { type DaySchedule, DEFAULT_DAYS, type ManageTabId };
 
 export interface ManageClientProps {
   user: SessionUser;
@@ -34,16 +36,6 @@ export interface ManageClientProps {
   initialBusinessSettings?: any;
   initialLiveChatSettings?: any;
 }
-
-type ManageTabId =
-  | "business-settings"
-  | "live-chat-settings"
-  | "optin-management"
-  | "agents"
-  | "analytics"
-  | "billing-usage"
-  | "profile"
-  | "developer-webhooks";
 
 export default function ManageClient({
   user,
@@ -65,6 +57,7 @@ export default function ManageClient({
   let normalizedTab = rawTab;
   if (rawTab === "waba-profile") normalizedTab = "profile";
   if (rawTab === "live-chat-settings") normalizedTab = "business-settings";
+  if (rawTab === "analytics" || rawTab === "operational-health") normalizedTab = "business-settings";
   const tabParam = normalizedTab as ManageTabId | null;
 
   const validTabs: ManageTabId[] = [
@@ -72,7 +65,6 @@ export default function ManageClient({
     "live-chat-settings",
     "optin-management",
     "agents",
-    "analytics",
     "billing-usage",
     "profile",
     "developer-webhooks",
@@ -82,8 +74,6 @@ export default function ManageClient({
       ? (tabParam === "live-chat-settings" ? "business-settings" : tabParam)
       : "business-settings"
   );
-  const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
-
   // Sync activeTab when query param changes
   useEffect(() => {
     if (tabParam && validTabs.includes(tabParam)) {
@@ -93,7 +83,6 @@ export default function ManageClient({
 
   const handleSelectTab = (tabId: ManageTabId) => {
     setActiveTab(tabId);
-    setIsMobileMenuOpen(false);
     if (typeof window !== "undefined") {
       const url = new URL(window.location.href);
       url.searchParams.set("tab", tabId);
@@ -108,115 +97,11 @@ export default function ManageClient({
     setTimeout(() => setToastMessage(null), 3500);
   };
 
-  // Nav Items definition for inner sidebar
-  const navItems: Array<{
-    id: ManageTabId;
-    label: string;
-    icon: React.ReactNode;
-    badge?: string;
-  }> = [
-    {
-      id: "business-settings",
-      label: "Business Settings",
-      icon: (
-        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="w-4 h-4 shrink-0">
-          <path d="M6 22V4a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v18Z" />
-          <path d="M6 12H4a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h2" />
-          <path d="M18 9h2a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-2" />
-          <path d="M10 6h4" />
-          <path d="M10 10h4" />
-          <path d="M10 14h4" />
-          <path d="M10 18h4" />
-        </svg>
-      ),
-    },
-    {
-      id: "optin-management",
-      label: "Opt-in Management",
-      icon: (
-        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="w-4 h-4 shrink-0">
-          <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
-          <path d="m9 12 2 2 4-4" />
-        </svg>
-      ),
-    },
-    {
-      id: "agents",
-      label: "Agents",
-      icon: (
-        <svg
-          xmlns="http://www.w3.org/2000/svg"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="2"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          className="w-4 h-4 shrink-0"
-        >
-          <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
-          <circle cx="9" cy="7" r="4" />
-          <line x1="19" y1="8" x2="19" y2="14" />
-          <line x1="22" y1="11" x2="16" y2="11" />
-        </svg>
-      ),
-    },
-    {
-      id: "analytics",
-      label: "Analytics",
-      icon: (
-        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="w-4 h-4 shrink-0">
-          <path d="m22 7-8.5 8.5-5-5L2 17" />
-          <path d="M16 7h6v6" />
-        </svg>
-      ),
-    },
-    {
-      id: "billing-usage",
-      label: "Billing & Usage",
-      icon: (
-        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="w-4 h-4 shrink-0">
-          <rect width="20" height="14" x="2" y="5" rx="2" />
-          <line x1="2" y1="10" x2="22" y2="10" />
-        </svg>
-      ),
-    },
-    {
-      id: "profile",
-      label: "Profile",
-      icon: (
-        <svg
-          xmlns="http://www.w3.org/2000/svg"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="2"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          className="w-4 h-4 shrink-0"
-        >
-          <path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2" />
-          <circle cx="12" cy="7" r="4" />
-        </svg>
-      ),
-    },
-    {
-      id: "developer-webhooks",
-      label: "Developer & Webhooks",
-      icon: (
-        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="w-4 h-4 shrink-0">
-          <polyline points="16 18 22 12 16 6" />
-          <polyline points="8 6 2 12 8 18" />
-        </svg>
-      ),
-    },
-  ];
-
   return (
-    <div className="flex-1 flex h-full overflow-hidden bg-slate-50/50">
+    <div className="flex-1 flex flex-col h-full overflow-hidden bg-slate-50/50">
       {/* Toast Notification */}
       {toastMessage && (
-        <div className="fixed bottom-6 right-6 z-50 flex items-center gap-2 px-4 py-3 rounded-xl bg-[#075e54] text-white shadow-xl text-xs font-semibold animate-in slide-in-from-bottom-2 duration-200">
+        <div className="fixed bottom-6 right-6 z-50 flex items-center gap-2 px-4 py-3 rounded-lg bg-[#008069] text-white shadow-xl text-xs font-semibold animate-in slide-in-from-bottom-2 duration-200">
           <svg className="w-4 h-4 text-emerald-300 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M5 13l4 4L19 7" />
           </svg>
@@ -224,80 +109,20 @@ export default function ManageClient({
         </div>
       )}
 
-      {/* Mobile Drawer Trigger Bar */}
-      <div className="lg:hidden flex items-center justify-between p-3 bg-white border-b border-slate-200 w-full shrink-0">
-        <button
-          type="button"
-          onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
-          className="flex items-center gap-2 px-3 py-1.5 rounded-lg border border-slate-200 text-xs font-semibold text-slate-700 bg-white"
-        >
-          <svg className="w-4 h-4 text-slate-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 12h16M4 18h16" />
-          </svg>
-          <span>Manage Menu</span>
-        </button>
-        <span className="text-xs font-bold text-slate-800 capitalize">
-          {navItems.find((n) => n.id === activeTab)?.label}
-        </span>
-      </div>
-
-      {/* SECONDARY INNER SIDEBAR (AiSensy style) */}
-      <aside
-        className={`w-64 border-r border-slate-200/90 bg-white flex flex-col shrink-0 transition-transform duration-200 lg:static lg:translate-x-0 ${
-          isMobileMenuOpen
-            ? "fixed inset-y-0 left-0 z-40 translate-x-0 shadow-2xl"
-            : "hidden lg:flex"
-        }`}
-      >
-        {/* Inner Sidebar Top Header */}
-        <div className="h-14 px-5 border-b border-slate-100 flex items-center justify-between shrink-0">
-          <h2 className="text-base font-bold text-slate-900 tracking-tight">
-            Manage
-          </h2>
-          {isMobileMenuOpen && (
-            <button
-              type="button"
-              onClick={() => setIsMobileMenuOpen(false)}
-              className="lg:hidden p-1 text-slate-400 hover:text-slate-600 rounded-lg hover:bg-slate-100"
-            >
-              ✕
-            </button>
-          )}
+      {/* TOP HORIZONTAL TABS BAR */}
+      <div className="bg-white border-b border-slate-200/90 px-4 sm:px-6 lg:px-8 py-3 shrink-0">
+        <div className="max-w-6xl mx-auto">
+          <ManageNavTabs
+            activeTab={activeTab}
+            onSelectTab={handleSelectTab}
+            agentsCount={initialAgents.length}
+          />
         </div>
-
-        {/* Inner Nav Items List */}
-        <nav className="flex-1 overflow-y-auto p-3 space-y-1">
-          {navItems.map((item) => {
-            const isActive = activeTab === item.id;
-            return (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => handleSelectTab(item.id)}
-                className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-semibold transition-all text-left cursor-pointer group ${
-                  isActive
-                    ? "bg-emerald-50 text-emerald-800 border border-emerald-200/80 shadow-2xs"
-                    : "text-slate-600 hover:text-slate-900 hover:bg-slate-50 border border-transparent"
-                }`}
-              >
-                <span
-                  className={
-                    isActive
-                      ? "text-emerald-700"
-                      : "text-slate-400 group-hover:text-slate-600"
-                  }
-                >
-                  {item.icon}
-                </span>
-                <span className="truncate flex-1">{item.label}</span>
-              </button>
-            );
-          })}
-        </nav>
-      </aside>
+      </div>
 
       {/* MAIN CONTENT AREA */}
       <main className="flex-1 overflow-y-auto p-4 sm:p-6 lg:p-8">
+        <div className="max-w-6xl mx-auto space-y-6">
         {/* TAB 1: BUSINESS SETTINGS */}
         {(activeTab === "business-settings" || activeTab === "live-chat-settings") && (
           <BusinessSettingsTab
@@ -323,11 +148,11 @@ export default function ManageClient({
         {activeTab === "profile" && (
           <div className="space-y-6 max-w-5xl">
             <div>
-              <h1 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">
+              <h1 className="text-xl sm:text-2xl font-bold text-slate-800 tracking-tight">
                 Profile & WhatsApp Business Account
               </h1>
               <p className="text-xs text-slate-500 mt-1">
-                View, update, and synchronize your official Meta WhatsApp Business profile and phone details
+                View, update, and synchronize your official WhatsApp Business profile and phone details
               </p>
             </div>
             <WhatsAppProfileClient
@@ -349,7 +174,7 @@ export default function ManageClient({
         {activeTab === "developer-webhooks" && (
           <div className="space-y-6 max-w-5xl">
             <div>
-              <h1 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">
+              <h1 className="text-xl sm:text-2xl font-bold text-slate-800 tracking-tight">
                 Developer Webhooks & Meta Ads
               </h1>
               <p className="text-xs text-slate-500 mt-1">
@@ -367,10 +192,6 @@ export default function ManageClient({
           </div>
         )}
 
-
-
-
-
         {/* TAB: AGENTS */}
         {activeTab === "agents" && (
           <div className="space-y-6 max-w-6xl">
@@ -378,47 +199,116 @@ export default function ManageClient({
           </div>
         )}
 
-        {/* TAB 8: BILLING & USAGE */}
+        {/* TAB: BILLING & USAGE */}
         {activeTab === "billing-usage" && (
           <div className="space-y-6 max-w-5xl">
-            <div className="flex items-center justify-between">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
               <div>
-                <h1 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">
+                <h1 className="text-xl sm:text-2xl font-bold text-slate-800 tracking-tight">
                   Billing & Quota Usage
                 </h1>
                 <p className="text-xs text-slate-500 mt-1">
-                  Review Meta messaging tier limits, daily dispatch consumption, and subscription status
+                  Review WhatsApp messaging tier limits, daily dispatch capacity, and active subscription plan
                 </p>
               </div>
               <Link
                 href="/plans"
-                className="px-4 py-2 rounded-xl bg-[#075e54] hover:bg-[#064e46] text-white text-xs font-semibold shadow-xs transition-colors cursor-pointer"
+                className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-[#008069] hover:bg-[#006a57] text-white text-xs font-semibold shadow-xs transition-colors cursor-pointer"
               >
-                Manage Plans
+                <span>Manage Plans</span>
+                <span>→</span>
               </Link>
             </div>
-          </div>
-        )}
 
-        {/* OTHER TABS FALLBACK */}
-        {activeTab === "analytics" && (
-          <div className="space-y-6 max-w-5xl">
-            <div>
-              <h1 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight capitalize">
-                {navItems.find((n) => n.id === activeTab)?.label}
-              </h1>
-              <p className="text-xs text-slate-500 mt-1">
-                Configure workspace preferences and operational rules
+            {/* 3-Card Summary Grid */}
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+              {/* Card 1: Meta 24-Hour Tier */}
+              <div className="rounded-xl bg-white border border-slate-200/90 p-5 shadow-xs space-y-3">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider">
+                    Messaging Tier
+                  </span>
+                  <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200/60">
+                    Active
+                  </span>
+                </div>
+                <div>
+                  <h3 className="text-lg font-bold text-slate-800">
+                    {credential?.messageLimitByMeta || initialAccount?.messagingLimitTier || "TIER_250"}
+                  </h3>
+                  <p className="text-xs text-slate-500 mt-1 leading-relaxed">
+                    {credential?.messageLimitByMeta === "TIER_1K"
+                      ? "1,000 unique customer conversations per 24 hours"
+                      : credential?.messageLimitByMeta === "TIER_10K"
+                      ? "10,000 unique customer conversations per 24 hours"
+                      : credential?.messageLimitByMeta === "TIER_100K"
+                      ? "100,000 unique customer conversations per 24 hours"
+                      : credential?.messageLimitByMeta === "TIER_UNLIMITED"
+                      ? "Unlimited customer conversations per 24 hours"
+                      : "250 unique customer conversations per 24 hours"}
+                  </p>
+                </div>
+              </div>
+
+              {/* Card 2: Current Platform Plan */}
+              <div className="rounded-xl bg-white border border-slate-200/90 p-5 shadow-xs space-y-3">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider">
+                    Platform Plan
+                  </span>
+                  <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200/60">
+                    Subscribed
+                  </span>
+                </div>
+                <div>
+                  <h3 className="text-lg font-bold text-slate-800">
+                    {userPlan?.name || "Professional Plan"}
+                  </h3>
+                  <p className="text-xs text-slate-500 mt-1 leading-relaxed">
+                    Includes campaign dispatches, team agent routing, and WhatsApp storefront integration
+                  </p>
+                </div>
+              </div>
+
+              {/* Card 3: WhatsApp Phone Number */}
+              <div className="rounded-xl bg-white border border-slate-200/90 p-5 shadow-xs space-y-3">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider">
+                    Sender Phone
+                  </span>
+                  <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200/60">
+                    Connected
+                  </span>
+                </div>
+                <div>
+                  <h3 className="text-lg font-bold text-slate-800 font-mono">
+                    {initialAccount?.displayPhoneNumber || fullUser?.phoneNumber || "Phone Connected"}
+                  </h3>
+                  <p className="text-xs text-slate-500 mt-1 leading-relaxed truncate">
+                    WABA ID: {credential?.wabaId || initialAccount?.wabaId || "Configured"}
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            {/* Explanatory Policy Card */}
+            <div className="rounded-xl bg-white border border-slate-200/90 p-5 sm:p-6 shadow-xs space-y-2">
+              <h4 className="text-sm font-semibold text-slate-800">
+                About WhatsApp Business Tier Upgrades
+              </h4>
+              <p className="text-xs text-slate-500 leading-relaxed">
+                Meta automatically upgrades your account tier limit (from 250 to 1K, 10K, and 100K) as you consistently dispatch messages with a High quality rating over a rolling 7-day period. Keep your opt-out compliance enabled to ensure top delivery rates and prevent template pauses.
               </p>
             </div>
-            <div className="p-8 rounded-2xl bg-white border border-slate-200/90 shadow-xs text-center space-y-2">
-              <p className="text-sm font-semibold text-slate-700">Configuration Active</p>
-              <p className="text-xs text-slate-500">
-                Settings for {navItems.find((n) => n.id === activeTab)?.label} are active and synchronized with your workspace.
-              </p>
-            </div>
+
+            {/* Marketing Messages API Readiness & Meta Sunset 2027 Migration Card */}
+            <MarketingMessagesReadinessCard
+              wabaId={credential?.wabaId || initialAccount?.wabaId}
+              phoneNumberId={credential?.phoneNumberId || initialAccount?.phoneNumberId}
+            />
           </div>
         )}
+        </div>
       </main>
 
 

@@ -38,6 +38,7 @@ export function getMetaConfigId(): string {
 export const WHATSAPP_SCOPES = [
   "whatsapp_business_management",
   "whatsapp_business_messaging",
+  "catalog_management",
   "public_profile",
   "business_management",
 ];
@@ -245,4 +246,24 @@ export function formatMessagingTier(tier?: string | null): FormattedTier {
     display: "250 / 24h",
     badge: "Standard (250 / 24h)",
   };
+}
+
+/**
+ * Resolves the destination Meta messaging endpoint.
+ * Marketing templates use /marketing_messages for Meta Marketing Messages API,
+ * while other templates and non-template messages use /messages.
+ */
+export function resolveMetaMessagingEndpoint(
+  phoneNumberId: string,
+  category?: string | null,
+  isTemplate: boolean = true,
+  apiVersion: string = META_API_VERSION
+): string {
+  const isMarketing =
+    isTemplate &&
+    typeof category === "string" &&
+    category.trim().toUpperCase() === "MARKETING";
+
+  const endpoint = isMarketing ? "marketing_messages" : "messages";
+  return `https://graph.facebook.com/${apiVersion}/${phoneNumberId}/${endpoint}`;
 }

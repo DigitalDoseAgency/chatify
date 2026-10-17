@@ -12,6 +12,9 @@ interface MessageListProps {
   onRetryMessage?: (msg: MessageItemData) => void;
   onReplyMessage?: (msg: MessageItemData) => void;
   onScrollToMessage?: (messageId: string) => void;
+  isSelectionMode?: boolean;
+  selectedMessageIds?: string[];
+  onToggleSelectMessage?: (messageId: string) => void;
 }
 
 function formatDateHeader(dateVal: string | Date): string {
@@ -52,6 +55,9 @@ export const MessageList: React.FC<MessageListProps> = ({
   onRetryMessage,
   onReplyMessage,
   onScrollToMessage,
+  isSelectionMode = false,
+  selectedMessageIds = [],
+  onToggleSelectMessage,
 }) => {
   const bottomRef = useRef<HTMLDivElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
@@ -188,6 +194,9 @@ export const MessageList: React.FC<MessageListProps> = ({
                 onRetry={onRetryMessage}
                 onReply={onReplyMessage}
                 onScrollToMessage={handleScrollToMessage}
+                isSelectionMode={isSelectionMode}
+                isSelected={selectedMessageIds.includes(msg.id)}
+                onToggleSelect={onToggleSelectMessage}
               />
             ))}
           </div>

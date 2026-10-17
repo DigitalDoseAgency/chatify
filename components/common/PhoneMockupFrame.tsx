@@ -17,7 +17,7 @@ export function PhoneMockupFrame({
   businessName = "WhatsApp Broadcast",
   businessSubtitle = "Official Business Account",
   isVerified = true,
-  theme = "dark",
+  theme = "light",
   className = "",
   maxWidth = "max-w-[340px]",
 }: PhoneMockupFrameProps) {
@@ -25,37 +25,69 @@ export function PhoneMockupFrame({
 
   return (
     <div className={`w-full ${maxWidth} mx-auto relative ${className}`}>
-      {/* Outer Hardware Chassis (Titanium/Space Black Flagship Phone) */}
-      <div className="relative rounded-[48px] p-2.5 sm:p-3 bg-slate-950 border-[5px] border-slate-800 shadow-[0_25px_60px_-15px_rgba(0,0,0,0.5),0_0_0_1px_rgba(255,255,255,0.08)]">
+      {/* Outer Hardware Chassis (Modern Flagship Frame in WhatsApp Green / Titanium Finish) */}
+      <div
+        className={`relative rounded-[48px] p-2.5 sm:p-3 border-[4px] shadow-[0_20px_50px_-15px_rgba(7,94,84,0.18),0_0_0_1px_rgba(7,94,84,0.12)] ${
+          isDark
+            ? "bg-slate-900 border-slate-800"
+            : "bg-slate-100 border-emerald-700/25"
+        }`}
+      >
         {/* Left Side Hardware Buttons (Mute switch + Volume rockers) */}
-        <div className="absolute -left-[7px] top-20 w-[3px] h-6 bg-slate-700 rounded-l-sm" />
-        <div className="absolute -left-[7px] top-32 w-[3px] h-11 bg-slate-700 rounded-l-sm" />
-        <div className="absolute -left-[7px] top-47 w-[3px] h-11 bg-slate-700 rounded-l-sm" />
+        <div
+          className={`absolute -left-[6px] top-20 w-[3px] h-6 rounded-l-sm ${
+            isDark ? "bg-slate-700" : "bg-emerald-800/30"
+          }`}
+        />
+        <div
+          className={`absolute -left-[6px] top-32 w-[3px] h-11 rounded-l-sm ${
+            isDark ? "bg-slate-700" : "bg-emerald-800/30"
+          }`}
+        />
+        <div
+          className={`absolute -left-[6px] top-47 w-[3px] h-11 rounded-l-sm ${
+            isDark ? "bg-slate-700" : "bg-emerald-800/30"
+          }`}
+        />
 
         {/* Right Side Hardware Button (Power / Side key) */}
-        <div className="absolute -right-[7px] top-28 w-[3px] h-14 bg-slate-700 rounded-r-sm" />
+        <div
+          className={`absolute -right-[6px] top-28 w-[3px] h-14 rounded-r-sm ${
+            isDark ? "bg-slate-700" : "bg-emerald-800/30"
+          }`}
+        />
 
         {/* Inner Screen Display (Curved OLED Bezel) */}
         <div
           className={`rounded-[38px] overflow-hidden flex flex-col relative w-full ${
-            isDark ? "bg-[#0b141a] text-white" : "bg-[#efeae2] text-slate-900"
+            isDark ? "bg-[#0b141a] text-white" : "bg-[#efeae2] text-slate-800"
           }`}
           style={{ minHeight: "560px" }}
         >
           {/* Top Dynamic Island Notch */}
-          <div className="absolute top-2.5 left-1/2 -translate-x-1/2 w-24 h-4.5 bg-slate-900 rounded-full z-30 flex items-center justify-between px-2 shadow-xs pointer-events-none">
+          <div
+            className={`absolute top-2.5 left-1/2 -translate-x-1/2 w-24 h-4.5 rounded-full z-30 flex items-center justify-between px-2 shadow-xs pointer-events-none ${
+              isDark ? "bg-slate-900" : "bg-[#075e54]"
+            }`}
+          >
             {/* Front Camera Lens Reflection */}
-            <div className="w-2.5 h-2.5 rounded-full bg-[#161616] border border-slate-900 flex items-center justify-center">
-              <span className="w-1 h-1 rounded-full bg-indigo-950/80" />
+            <div
+              className={`w-2.5 h-2.5 rounded-full flex items-center justify-center border ${
+                isDark
+                  ? "bg-[#161616] border-slate-900"
+                  : "bg-emerald-950 border-emerald-900"
+              }`}
+            >
+              <span className="w-1 h-1 rounded-full bg-emerald-400/80" />
             </div>
             {/* Proximity / Sensor Dot */}
-            <span className="w-1.5 h-1.5 rounded-full bg-emerald-500/20" />
+            <span className="w-1.5 h-1.5 rounded-full bg-emerald-300/40" />
           </div>
 
           {/* Status Bar (Clock, Cellular, Wi-Fi, Battery) */}
           <div
             className={`pt-2 px-5 pb-1 flex items-center justify-between text-[11px] font-semibold select-none z-20 ${
-              isDark ? "bg-[#1f2c34] text-slate-300" : "bg-[#008069] text-white"
+              isDark ? "bg-[#1f2c34] text-slate-300" : "bg-[#075e54] text-white"
             }`}
           >
             <span className="font-mono tracking-tight text-[11.5px]">9:41</span>
@@ -91,7 +123,7 @@ export function PhoneMockupFrame({
             className={`px-3 py-2 flex items-center justify-between shrink-0 shadow-sm z-10 border-b ${
               isDark
                 ? "bg-[#1f2c34] border-[#2a3942] text-white"
-                : "bg-[#008069] border-[#00705c] text-white"
+                : "bg-[#075e54] border-[#064e46] text-white"
             }`}
           >
             {/* Left: Back + Avatar + Contact Info */}

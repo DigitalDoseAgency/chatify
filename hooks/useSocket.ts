@@ -20,6 +20,7 @@ export interface UseSocketOptions {
   onConversationUpdated?: (conversation: any) => void;
   onConversationRead?: (data: { conversationId: number }) => void;
   onConversationDeleted?: (data: { conversationId: number }) => void;
+  onMessagesDeleted?: (data: { conversationId: number; messageIds: string[] }) => void;
   onContactCreated?: (contact: any) => void;
   onContactUpdated?: (contact: any) => void;
   onContactDeleted?: (data: { id: string }) => void;
@@ -45,6 +46,7 @@ export function useSocket({
   onConversationUpdated,
   onConversationRead,
   onConversationDeleted,
+  onMessagesDeleted,
   onContactCreated,
   onContactUpdated,
   onContactDeleted,
@@ -61,6 +63,7 @@ export function useSocket({
   const onConversationUpdatedRef = useRef(onConversationUpdated);
   const onConversationReadRef = useRef(onConversationRead);
   const onConversationDeletedRef = useRef(onConversationDeleted);
+  const onMessagesDeletedRef = useRef(onMessagesDeleted);
   const onContactCreatedRef = useRef(onContactCreated);
   const onContactUpdatedRef = useRef(onContactUpdated);
   const onContactDeletedRef = useRef(onContactDeleted);
@@ -75,6 +78,7 @@ export function useSocket({
     onConversationUpdatedRef.current = onConversationUpdated;
     onConversationReadRef.current = onConversationRead;
     onConversationDeletedRef.current = onConversationDeleted;
+    onMessagesDeletedRef.current = onMessagesDeleted;
     onContactCreatedRef.current = onContactCreated;
     onContactUpdatedRef.current = onContactUpdated;
     onContactDeletedRef.current = onContactDeleted;
@@ -159,6 +163,10 @@ export function useSocket({
       onConversationDeletedRef.current?.(data);
     };
 
+    const handleMessagesDeleted = (data: any) => {
+      onMessagesDeletedRef.current?.(data);
+    };
+
     const handleContactCreated = (data: any) => {
       onContactCreatedRef.current?.(data);
     };
@@ -205,6 +213,7 @@ export function useSocket({
         socket.on("conversation:updated", handleConversationUpdated);
         socket.on("conversation:read", handleConversationRead);
         socket.on("conversation:deleted", handleConversationDeleted);
+        socket.on("messages:deleted", handleMessagesDeleted);
         socket.on("contact:created", handleContactCreated);
         socket.on("contact:updated", handleContactUpdated);
         socket.on("contact:deleted", handleContactDeleted);
@@ -233,6 +242,7 @@ export function useSocket({
         socket.off("conversation:updated", handleConversationUpdated);
         socket.off("conversation:read", handleConversationRead);
         socket.off("conversation:deleted", handleConversationDeleted);
+        socket.off("messages:deleted", handleMessagesDeleted);
         socket.off("contact:created", handleContactCreated);
         socket.off("contact:updated", handleContactUpdated);
         socket.off("contact:deleted", handleContactDeleted);

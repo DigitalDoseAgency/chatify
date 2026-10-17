@@ -24,6 +24,11 @@ export async function proxy(request: NextRequest) {
     return NextResponse.next();
   }
 
+  // API endpoints pass through directly without blocking on external auth checks
+  if (request.nextUrl.pathname.startsWith("/api/")) {
+    return NextResponse.next();
+  }
+
   // Rewrite /user and /user/* routes to root dashboard routes (e.g., /user -> /, /user/campaigns -> /campaigns)
   if (request.nextUrl.pathname === "/user" || request.nextUrl.pathname.startsWith("/user/")) {
     const url = request.nextUrl.clone();

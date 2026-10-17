@@ -237,7 +237,7 @@ export default function BusinessSettingsTab({
     <div className="space-y-6 max-w-5xl animate-in fade-in duration-150">
       {/* Toast Notification (Fallback when no external toast is provided) */}
       {internalToast && !externalShowToast && (
-        <div className="fixed bottom-6 right-6 z-50 flex items-center gap-2 px-4 py-3 rounded-xl bg-[#075e54] text-white shadow-xl text-xs font-semibold animate-in slide-in-from-bottom-2 duration-200">
+        <div className="fixed bottom-6 right-6 z-50 flex items-center gap-2 px-4 py-3 rounded-xl bg-[#008069] text-white shadow-xl text-xs font-semibold animate-in slide-in-from-bottom-2 duration-200">
           <svg className="w-4 h-4 text-emerald-300 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M5 13l4 4L19 7" />
           </svg>
@@ -248,7 +248,7 @@ export default function BusinessSettingsTab({
       {/* Page Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <h1 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">
+          <h1 className="text-xl sm:text-2xl font-bold text-slate-800 tracking-tight">
             Business Settings
           </h1>
           <p className="text-xs sm:text-sm text-slate-500 mt-1">
@@ -260,7 +260,7 @@ export default function BusinessSettingsTab({
       {/* Top 2 Cards: Welcome Message & Off Hours Message */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
         {/* Card 1: Welcome Message */}
-        <div className="rounded-2xl bg-white border border-slate-200/90 p-5 sm:p-6 shadow-xs flex flex-col justify-between space-y-5 transition-all hover:border-slate-300">
+        <div className="rounded-xl bg-white border border-slate-200/90 p-5 sm:p-6 shadow-xs flex flex-col justify-between space-y-5 transition-all hover:border-slate-300">
           <div className="space-y-4">
             {/* Header: Title + Status + Toggle */}
             <div className="flex items-start justify-between gap-4">
@@ -272,7 +272,7 @@ export default function BusinessSettingsTab({
                     </svg>
                   </div>
                   <div>
-                    <h3 className="text-base font-semibold text-slate-900">
+                    <h3 className="text-base font-semibold text-slate-800">
                       Welcome Message
                     </h3>
                   </div>
@@ -287,7 +287,7 @@ export default function BusinessSettingsTab({
                 type="button"
                 onClick={handleToggleWelcome}
                 className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none ${
-                  welcomeEnabled ? "bg-[#075e54]" : "bg-slate-300"
+                  welcomeEnabled ? "bg-[#008069]" : "bg-slate-300"
                 }`}
                 role="switch"
                 aria-checked={welcomeEnabled}
@@ -311,7 +311,7 @@ export default function BusinessSettingsTab({
                   </svg>
                 </div>
                 {/* Speech Bubble with timestamp */}
-                <div className="bg-white rounded-2xl rounded-tl-xs border border-slate-200/80 p-3 shadow-2xs max-w-sm text-xs text-slate-800 leading-relaxed font-normal relative">
+                <div className="bg-white rounded-xl rounded-tl-xs border border-slate-200/80 p-3 shadow-2xs max-w-sm text-xs text-slate-800 leading-relaxed font-normal relative">
                   <p>{welcomeMessage}</p>
                   <span className="text-[10px] text-slate-400 block text-right mt-1 font-mono">
                     10:00 AM
@@ -330,7 +330,7 @@ export default function BusinessSettingsTab({
                 >
                   <span
                     className={`h-1.5 w-1.5 rounded-full ${
-                      welcomeEnabled ? "bg-emerald-600" : "bg-slate-400"
+                      welcomeEnabled ? "bg-[#008069]" : "bg-slate-400"
                     }`}
                   />
                   {welcomeEnabled ? "Your auto response is enabled" : "Your auto response is disabled"}
@@ -358,7 +358,7 @@ export default function BusinessSettingsTab({
         </div>
 
         {/* Card 2: Off Hours Message */}
-        <div className="rounded-2xl bg-white border border-slate-200/90 p-5 sm:p-6 shadow-xs flex flex-col justify-between space-y-5 transition-all hover:border-slate-300">
+        <div className="rounded-xl bg-white border border-slate-200/90 p-5 sm:p-6 shadow-xs flex flex-col justify-between space-y-5 transition-all hover:border-slate-300">
           <div className="space-y-4">
             {/* Header: Title + Status + Toggle */}
             <div className="flex items-start justify-between gap-4">
@@ -370,7 +370,7 @@ export default function BusinessSettingsTab({
                     </svg>
                   </div>
                   <div>
-                    <h3 className="text-base font-semibold text-slate-900">
+                    <h3 className="text-base font-semibold text-slate-800">
                       Off Hours Message
                     </h3>
                   </div>
@@ -385,7 +385,7 @@ export default function BusinessSettingsTab({
                 type="button"
                 onClick={handleToggleOffHours}
                 className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none ${
-                  offHoursEnabled ? "bg-[#075e54]" : "bg-slate-300"
+                  offHoursEnabled ? "bg-[#008069]" : "bg-slate-300"
                 }`}
                 role="switch"
                 aria-checked={offHoursEnabled}
@@ -409,7 +409,7 @@ export default function BusinessSettingsTab({
                   </svg>
                 </div>
                 {/* Speech Bubble with timestamp */}
-                <div className="bg-white rounded-2xl rounded-tl-xs border border-slate-200/80 p-3 shadow-2xs max-w-sm text-xs text-slate-800 leading-relaxed font-normal relative">
+                <div className="bg-white rounded-xl rounded-tl-xs border border-slate-200/80 p-3 shadow-2xs max-w-sm text-xs text-slate-800 leading-relaxed font-normal relative">
                   <p>{offHoursMessage}</p>
                   <span className="text-[10px] text-slate-400 block text-right mt-1 font-mono">
                     09:15 PM
@@ -428,7 +428,7 @@ export default function BusinessSettingsTab({
                 >
                   <span
                     className={`h-1.5 w-1.5 rounded-full ${
-                      offHoursEnabled ? "bg-emerald-600" : "bg-slate-400"
+                      offHoursEnabled ? "bg-[#008069]" : "bg-slate-400"
                     }`}
                   />
                   {offHoursEnabled ? "Your auto response is enabled" : "Your auto response is disabled"}
@@ -457,7 +457,7 @@ export default function BusinessSettingsTab({
       </div>
 
       {/* Bottom Card: Working Hours */}
-      <div className="rounded-2xl bg-white border border-slate-200/90 p-5 sm:p-6 shadow-xs space-y-6">
+      <div className="rounded-xl bg-white border border-slate-200/90 p-5 sm:p-6 shadow-xs space-y-6">
         {/* Card Header & Timezone Selector */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-100 pb-5">
           <div className="space-y-1">
@@ -467,7 +467,7 @@ export default function BusinessSettingsTab({
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
                 </svg>
               </div>
-              <h3 className="text-base font-semibold text-slate-900">
+              <h3 className="text-base font-semibold text-slate-800">
                 Working Hours
               </h3>
             </div>
@@ -509,7 +509,7 @@ export default function BusinessSettingsTab({
           <button
             type="button"
             onClick={handleCopyMondayToWeekdays}
-            className="text-xs font-semibold text-[#075e54] hover:text-[#064e46] transition-colors cursor-pointer flex items-center gap-1"
+            className="text-xs font-semibold text-[#008069] hover:text-[#006a57] transition-colors cursor-pointer flex items-center gap-1"
           >
             <span>Copy Monday hours to Mon–Fri</span>
             <span>→</span>
@@ -532,12 +532,12 @@ export default function BusinessSettingsTab({
                   checked={schedule.enabled}
                   onChange={() => handleDayToggle(idx)}
                   id={`day-${schedule.day}`}
-                  className="h-4 w-4 rounded border-slate-300 text-[#075e54] focus:ring-emerald-500 cursor-pointer accent-[#075e54]"
+                  className="h-4 w-4 rounded border-slate-300 text-[#008069] focus:ring-emerald-500 cursor-pointer accent-[#008069]"
                 />
                 <label
                   htmlFor={`day-${schedule.day}`}
                   className={`font-semibold cursor-pointer text-sm ${
-                    schedule.enabled ? "text-slate-900" : "text-slate-400 line-through"
+                    schedule.enabled ? "text-slate-800" : "text-slate-400 line-through"
                   }`}
                 >
                   {schedule.day}
@@ -565,7 +565,7 @@ export default function BusinessSettingsTab({
                       onChange={(e) =>
                         handleDayTimeChange(idx, "startTime", e.target.value)
                       }
-                      className="px-3 py-1.5 rounded-lg border border-slate-200 text-xs font-semibold text-slate-800 bg-white focus:outline-none focus:ring-2 focus:ring-[#075e54]/20 focus:border-[#075e54] shadow-2xs"
+                      className="px-3 py-1.5 rounded-lg border border-slate-200 text-xs font-semibold text-slate-800 bg-white focus:outline-none focus:ring-2 focus:ring-[#008069]/20 focus:border-[#008069] shadow-2xs"
                     />
                   </div>
                   <span className="text-slate-300 font-bold">—</span>
@@ -578,7 +578,7 @@ export default function BusinessSettingsTab({
                       onChange={(e) =>
                         handleDayTimeChange(idx, "endTime", e.target.value)
                       }
-                      className="px-3 py-1.5 rounded-lg border border-slate-200 text-xs font-semibold text-slate-800 bg-white focus:outline-none focus:ring-2 focus:ring-[#075e54]/20 focus:border-[#075e54] shadow-2xs"
+                      className="px-3 py-1.5 rounded-lg border border-slate-200 text-xs font-semibold text-slate-800 bg-white focus:outline-none focus:ring-2 focus:ring-[#008069]/20 focus:border-[#008069] shadow-2xs"
                     />
                   </div>
                 </div>
@@ -603,7 +603,7 @@ export default function BusinessSettingsTab({
             type="button"
             onClick={handleSaveWorkingHours}
             disabled={isSavingHours}
-            className="px-5 py-2.5 rounded-xl bg-[#075e54] hover:bg-[#064e46] text-white text-xs font-semibold shadow-xs transition-all cursor-pointer flex items-center gap-2 disabled:opacity-60"
+            className="px-5 py-2.5 rounded-xl bg-[#008069] hover:bg-[#006a57] text-white text-xs font-semibold shadow-xs transition-all cursor-pointer flex items-center gap-2 disabled:opacity-60"
           >
             {isSavingHours ? (
               <svg className="w-4 h-4 animate-spin text-white" fill="none" viewBox="0 0 24 24">
@@ -622,8 +622,8 @@ export default function BusinessSettingsTab({
 
       {/* CONFIGURE MESSAGE MODAL */}
       {editingModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs animate-in fade-in duration-150">
-          <div className="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-lg overflow-hidden animate-in zoom-in-95 duration-150 flex flex-col max-h-[90vh]">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-emerald-950/40 backdrop-blur-xs animate-in fade-in duration-150">
+          <div className="bg-white rounded-xl shadow-2xl border border-slate-200 w-full max-w-lg overflow-hidden animate-in zoom-in-95 duration-150 flex flex-col max-h-[90vh]">
             {/* Modal Header */}
             <div className="flex items-center justify-between px-6 py-4 border-b border-slate-100 bg-slate-50/50">
               <div className="flex items-center gap-2.5">
@@ -633,7 +633,7 @@ export default function BusinessSettingsTab({
                   </svg>
                 </div>
                 <div>
-                  <h3 className="text-sm font-bold text-slate-900">
+                  <h3 className="text-sm font-bold text-slate-800">
                     {editingModal === "welcome" ? "Configure Welcome Message" : "Configure Off Hours Message"}
                   </h3>
                   <p className="text-[11px] text-slate-500">
@@ -663,7 +663,7 @@ export default function BusinessSettingsTab({
                   value={tempModalText}
                   onChange={(e) => setTempModalText(e.target.value)}
                   placeholder="Enter automated reply text..."
-                  className="w-full rounded-xl border border-slate-200 p-3 text-xs text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#075e54]/20 focus:border-[#075e54] transition-all leading-relaxed"
+                  className="w-full rounded-xl border border-slate-200 p-3 text-xs text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#008069]/20 focus:border-[#008069] transition-all leading-relaxed"
                 />
                 <div className="flex items-center justify-between text-[11px] text-slate-400">
                   <span>Keep message concise and friendly</span>
@@ -706,7 +706,7 @@ export default function BusinessSettingsTab({
                 type="button"
                 onClick={saveConfigure}
                 disabled={isSavingModal}
-                className="px-4 py-2 rounded-xl bg-[#075e54] hover:bg-[#064e46] text-white text-xs font-semibold shadow-xs transition-colors cursor-pointer flex items-center gap-1.5 disabled:opacity-60"
+                className="px-4 py-2 rounded-xl bg-[#008069] hover:bg-[#006a57] text-white text-xs font-semibold shadow-xs transition-colors cursor-pointer flex items-center gap-1.5 disabled:opacity-60"
               >
                 {isSavingModal && (
                   <svg className="w-3.5 h-3.5 animate-spin text-white" fill="none" viewBox="0 0 24 24">

@@ -29,7 +29,7 @@ export default async function TemplatesPage() {
       fetchError =
         err instanceof Error
           ? err.message
-          : "Failed to fetch WhatsApp templates from Meta Cloud API.";
+          : "Failed to fetch WhatsApp templates.";
     }
   }
 
@@ -38,11 +38,11 @@ export default async function TemplatesPage() {
       user={user}
       credential={credential}
       title="Message Templates"
-      subtitle="Manage, test, and preview verified WhatsApp Cloud API templates"
+      subtitle="Manage, test, and preview verified WhatsApp Business templates"
     >
       {!isConnected || !credential ? (
-        <div className="bg-white rounded-3xl border border-slate-200/80 p-8 sm:p-12 text-center shadow-xs space-y-4 max-w-xl mx-auto my-8">
-          <div className="h-16 w-16 mx-auto rounded-3xl bg-amber-50 border border-amber-200 text-amber-600 flex items-center justify-center">
+        <div className="bg-white rounded-xl border border-slate-200/80 p-8 sm:p-12 text-center shadow-xs space-y-4 max-w-xl mx-auto my-8">
+          <div className="h-16 w-16 mx-auto rounded-xl bg-amber-50 border border-amber-200 text-amber-600 flex items-center justify-center">
             <svg
               xmlns="http://www.w3.org/2000/svg"
               viewBox="0 0 24 24"
@@ -55,17 +55,17 @@ export default async function TemplatesPage() {
             </svg>
           </div>
           <div className="space-y-2">
-            <h2 className="text-xl font-bold text-slate-900">
+            <h2 className="text-xl font-bold text-emerald-950">
               Connect WhatsApp Business Account
             </h2>
             <p className="text-xs text-slate-500 leading-relaxed">
-              To fetch and preview your Meta WhatsApp message templates, please link your WhatsApp Business Account (WABA) with Meta Embedded Signup.
+              To fetch and preview your WhatsApp message templates, please link your WhatsApp Business Account.
             </p>
           </div>
           <div className="pt-2">
             <a
               href="/dashboard"
-              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-xs font-semibold bg-emerald-600 text-white hover:bg-emerald-700 shadow-md shadow-emerald-600/20 transition-all cursor-pointer"
+              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-xs font-semibold bg-[#075e54] text-white hover:bg-[#064e46] shadow-md shadow-emerald-700/20 transition-all cursor-pointer"
             >
               <span>Go to Dashboard to Connect</span>
               <svg

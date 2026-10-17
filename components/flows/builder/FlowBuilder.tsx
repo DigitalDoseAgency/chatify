@@ -63,8 +63,12 @@ export default function FlowBuilder({
   const [flowStatus, setFlowStatus] = useState<FlowStatus>(initialData.flow.status);
 
   // Graph State
-  const [nodes, setNodes] = useState<FlowCanvasNode[]>(initialData.nodes);
-  const [edges, setEdges] = useState<FlowCanvasEdge[]>(initialData.edges);
+  const [nodes, setNodes] = useState<FlowCanvasNode[]>(
+    Array.isArray(initialData?.nodes) ? initialData.nodes : []
+  );
+  const [edges, setEdges] = useState<FlowCanvasEdge[]>(
+    Array.isArray(initialData?.edges) ? initialData.edges : []
+  );
   const [selectedNodeId, setSelectedNodeId] = useState<string | null>(null);
 
   // Autosave & Save Status State
@@ -89,11 +93,13 @@ export default function FlowBuilder({
         const parsed = JSON.parse(savedDraft);
         if (parsed && Array.isArray(parsed.nodes) && parsed.nodes.length > 0) {
           const draftTime = parsed.timestamp ? new Date(parsed.timestamp).getTime() : 0;
-          const serverTime = new Date(initialData.flow.updatedAt || initialData.flow.createdAt).getTime();
+          const serverTime = new Date(
+            initialData?.flow?.updatedAt || initialData?.flow?.createdAt || 0
+          ).getTime();
 
           if (draftTime > serverTime) {
-            setNodes(parsed.nodes);
-            setEdges(parsed.edges || []);
+            setNodes(Array.isArray(parsed.nodes) ? parsed.nodes : []);
+            setEdges(Array.isArray(parsed.edges) ? parsed.edges : []);
             if (parsed.name) setFlowName(parsed.name);
             if (parsed.description !== undefined) setFlowDescription(parsed.description);
             if (parsed.status) setFlowStatus(parsed.status);
@@ -252,13 +258,14 @@ export default function FlowBuilder({
 
   // Add Node from Palette
   const handleAddNode = (type: FlowNodeType) => {
-    if (type === "start" && nodes.some((n) => n.type === "start")) {
+    const currentNodes = Array.isArray(nodes) ? nodes : [];
+    if (type === "start" && currentNodes.some((n) => n.type === "start")) {
       alert("A flow can only have 1 Start Node.");
       return;
     }
 
     const newNodeId = `node_${type}_${Date.now().toString(36)}`;
-    const lastNode = nodes[nodes.length - 1];
+    const lastNode = currentNodes[currentNodes.length - 1];
     const newPos = lastNode
       ? { x: lastNode.position.x + 40, y: lastNode.position.y + 120 }
       : { x: 300, y: 200 };
@@ -340,7 +347,7 @@ export default function FlowBuilder({
   const hasStartNode = nodes.some((n) => n.type === "start");
 
   return (
-    <div className="flex flex-col h-screen w-full bg-slate-900 text-slate-900 overflow-hidden font-sans select-none">
+    <div className="flex flex-col h-screen w-full bg-slate-50 text-slate-800 overflow-hidden font-sans select-none">
       {/* ========================================================================= */}
       {/* 1. TOP NAVIGATION & CONTROLS BAR */}
       {/* ========================================================================= */}
@@ -350,7 +357,7 @@ export default function FlowBuilder({
           <button
             type="button"
             onClick={() => router.push(backUrl)}
-            className="flex items-center gap-1.5 px-2.5 py-1 text-xs font-semibold text-slate-600 hover:text-slate-900 bg-slate-100 hover:bg-slate-200/80 rounded-lg transition-colors"
+            className="flex items-center gap-1.5 px-2.5 py-1 text-xs font-semibold text-slate-600 hover:text-slate-800 bg-slate-100 hover:bg-slate-200/80 rounded-lg transition-colors cursor-pointer"
             title="Back to Flows List"
           >
             <svg
@@ -378,7 +385,7 @@ export default function FlowBuilder({
               onKeyDown={(e) => {
                 if (e.key === "Enter") setIsEditingName(false);
               }}
-              className="px-2 py-0.5 text-xs font-bold text-slate-900 bg-slate-100 border border-slate-300 rounded-md focus:outline-none focus:ring-1 focus:ring-emerald-500"
+              className="px-2 py-0.5 text-xs font-bold text-slate-800 bg-slate-100 border border-slate-300 rounded-md focus:outline-hidden focus:ring-1 focus:ring-[#008069]"
             />
           ) : (
             <div
@@ -386,7 +393,7 @@ export default function FlowBuilder({
               className="group flex items-center gap-1.5 cursor-pointer py-0.5 px-1.5 rounded-md hover:bg-slate-100 transition-colors"
               title="Click to rename flow"
             >
-              <h1 className="text-xs font-bold text-slate-900 truncate max-w-[200px] sm:max-w-xs">{flowName}</h1>
+              <h1 className="text-xs font-bold text-slate-800 truncate max-w-[200px] sm:max-w-xs">{flowName}</h1>
               <svg
                 xmlns="http://www.w3.org/2000/svg"
                 className="w-3 h-3 text-slate-400 group-hover:text-slate-600"
@@ -408,15 +415,15 @@ export default function FlowBuilder({
           <button
             type="button"
             onClick={() => setFlowStatus(flowStatus === "active" ? "inactive" : "active")}
-            className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-semibold transition-all ${
+            className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-semibold transition-all cursor-pointer ${
               flowStatus === "active"
-                ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
+                ? "bg-emerald-50 text-[#008069] border border-emerald-200"
                 : "bg-slate-100 text-slate-500 border border-slate-200"
             }`}
           >
             <span
               className={`w-1.5 h-1.5 rounded-full ${
-                flowStatus === "active" ? "bg-emerald-500 animate-pulse" : "bg-slate-400"
+                flowStatus === "active" ? "bg-[#008069] animate-pulse" : "bg-slate-400"
               }`}
             />
             <span className="capitalize">{flowStatus}</span>
@@ -428,10 +435,10 @@ export default function FlowBuilder({
           {/* Node and Edge Count Badges */}
           <div className="hidden md:flex items-center gap-1.5 text-[11px] font-medium text-slate-500">
             <span className="bg-slate-100 px-2 py-0.5 rounded-md">
-              {nodes.length} {nodes.length === 1 ? "Node" : "Nodes"}
+              {(nodes || []).length} {(nodes || []).length === 1 ? "Node" : "Nodes"}
             </span>
             <span className="bg-slate-100 px-2 py-0.5 rounded-md">
-              {edges.length} {edges.length === 1 ? "Link" : "Links"}
+              {(edges || []).length} {(edges || []).length === 1 ? "Link" : "Links"}
             </span>
           </div>
 
@@ -445,19 +452,19 @@ export default function FlowBuilder({
             )}
             {autosaveStatus === "saved_local" && (
               <span className="text-slate-500 flex items-center gap-1 text-[11px]">
-                <CheckCircleIcon className="w-3.5 h-3.5 text-emerald-600" />
+                <CheckCircleIcon className="w-3.5 h-3.5 text-[#008069]" />
                 Draft saved {lastSavedTime ? `at ${lastSavedTime}` : ""}
               </span>
             )}
             {autosaveStatus === "saving_cloud" && (
-              <span className="text-emerald-700 font-medium flex items-center gap-1.5 text-[11px]">
-                <div className="w-3 h-3 border-2 border-emerald-600 border-t-transparent rounded-full animate-spin" />
+              <span className="text-[#008069] font-medium flex items-center gap-1.5 text-[11px]">
+                <div className="w-3 h-3 border-2 border-[#008069] border-t-transparent rounded-full animate-spin" />
                 Saving to Cloud...
               </span>
             )}
             {autosaveStatus === "saved_cloud" && (
-              <span className="text-emerald-700 font-semibold flex items-center gap-1 text-[11px]">
-                <CheckCircleIcon className="w-3.5 h-3.5 text-emerald-600" />
+              <span className="text-[#008069] font-semibold flex items-center gap-1 text-[11px]">
+                <CheckCircleIcon className="w-3.5 h-3.5 text-[#008069]" />
                 Saved to Database
               </span>
             )}
@@ -468,7 +475,7 @@ export default function FlowBuilder({
             type="button"
             disabled={isCloudSaving}
             onClick={handleCloudSave}
-            className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-semibold text-white bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 shadow-xs shadow-emerald-600/20 transition-all cursor-pointer"
+            className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-semibold text-white bg-[#008069] hover:bg-[#006e5a] disabled:opacity-50 shadow-xs transition-all cursor-pointer"
           >
             {isCloudSaving ? (
               <>
@@ -514,14 +521,14 @@ export default function FlowBuilder({
                 type="button"
                 disabled={hasStartNode}
                 onClick={() => handleAddNode("start")}
-                className={`w-full flex items-center justify-between p-2 rounded-xl border text-left transition-all ${
+                className={`w-full flex items-center justify-between p-2 rounded-lg border text-left transition-all ${
                   hasStartNode
                     ? "bg-slate-50 border-slate-200/80 text-slate-400 cursor-not-allowed opacity-50"
                     : "bg-white border-slate-200 hover:border-emerald-300 hover:bg-emerald-50/30 text-slate-800 cursor-pointer shadow-2xs"
                 }`}
               >
                 <div className="flex items-center gap-2">
-                  <div className="w-6 h-6 rounded-lg bg-emerald-100 text-emerald-700 flex items-center justify-center">
+                  <div className="w-6 h-6 rounded-md bg-emerald-100 text-[#008069] flex items-center justify-center">
                     <ZapIcon className="w-3.5 h-3.5" />
                   </div>
                   <div>
@@ -539,15 +546,15 @@ export default function FlowBuilder({
               <button
                 type="button"
                 onClick={() => handleAddNode("ad_referral")}
-                className="w-full flex items-center justify-between p-2 rounded-xl border border-slate-200 bg-white hover:border-indigo-300 hover:bg-indigo-50/40 text-slate-800 text-left transition-all cursor-pointer shadow-2xs"
+                className="w-full flex items-center justify-between p-2 rounded-lg border border-slate-200 bg-white hover:border-indigo-300 hover:bg-indigo-50/40 text-slate-800 text-left transition-all cursor-pointer shadow-2xs"
               >
                 <div className="flex items-center gap-2">
-                  <div className="w-6 h-6 rounded-lg bg-indigo-100 text-indigo-700 flex items-center justify-center">
+                  <div className="w-6 h-6 rounded-md bg-indigo-100 text-indigo-700 flex items-center justify-center">
                     <Megaphone className="w-3.5 h-3.5" />
                   </div>
                   <div>
                     <p className="text-xs font-semibold text-slate-800">On Ad Referral</p>
-                    <p className="text-[10px] text-slate-400">Meta CTWA Click</p>
+                    <p className="text-[10px] text-slate-400">WhatsApp Ad Click</p>
                   </div>
                 </div>
                 <span className="text-slate-400 text-xs font-bold">+</span>
@@ -564,9 +571,9 @@ export default function FlowBuilder({
               <button
                 type="button"
                 onClick={() => handleAddNode("text_message")}
-                className="w-full flex items-center gap-2 p-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 hover:border-slate-300 text-slate-800 text-left transition-all cursor-pointer shadow-2xs"
+                className="w-full flex items-center gap-2 p-2 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 hover:border-slate-300 text-slate-800 text-left transition-all cursor-pointer shadow-2xs"
               >
-                <div className="w-6 h-6 rounded-lg bg-sky-100 text-sky-700 flex items-center justify-center">
+                <div className="w-6 h-6 rounded-md bg-sky-100 text-sky-700 flex items-center justify-center">
                   <MessageSquareIcon className="w-3.5 h-3.5" />
                 </div>
                 <div>
@@ -578,9 +585,9 @@ export default function FlowBuilder({
               <button
                 type="button"
                 onClick={() => handleAddNode("buttons")}
-                className="w-full flex items-center gap-2 p-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 hover:border-slate-300 text-slate-800 text-left transition-all cursor-pointer shadow-2xs"
+                className="w-full flex items-center gap-2 p-2 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 hover:border-slate-300 text-slate-800 text-left transition-all cursor-pointer shadow-2xs"
               >
-                <div className="w-6 h-6 rounded-lg bg-teal-100 text-teal-700 flex items-center justify-center">
+                <div className="w-6 h-6 rounded-md bg-teal-100 text-teal-700 flex items-center justify-center">
                   <MousePointerClickIcon className="w-3.5 h-3.5" />
                 </div>
                 <div>
@@ -592,9 +599,9 @@ export default function FlowBuilder({
               <button
                 type="button"
                 onClick={() => handleAddNode("selection_list")}
-                className="w-full flex items-center gap-2 p-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 hover:border-slate-300 text-slate-800 text-left transition-all cursor-pointer shadow-2xs"
+                className="w-full flex items-center gap-2 p-2 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 hover:border-slate-300 text-slate-800 text-left transition-all cursor-pointer shadow-2xs"
               >
-                <div className="w-6 h-6 rounded-lg bg-violet-100 text-violet-700 flex items-center justify-center">
+                <div className="w-6 h-6 rounded-md bg-violet-100 text-violet-700 flex items-center justify-center">
                   <ListOrderedIcon className="w-3.5 h-3.5" />
                 </div>
                 <div>
@@ -614,9 +621,9 @@ export default function FlowBuilder({
               <button
                 type="button"
                 onClick={() => handleAddNode("image")}
-                className="w-full flex items-center gap-2 p-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-800 text-left transition-all cursor-pointer shadow-2xs"
+                className="w-full flex items-center gap-2 p-2 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-800 text-left transition-all cursor-pointer shadow-2xs"
               >
-                <div className="w-6 h-6 rounded-lg bg-amber-100 text-amber-700 flex items-center justify-center">
+                <div className="w-6 h-6 rounded-md bg-amber-100 text-amber-700 flex items-center justify-center">
                   <ImageIcon className="w-3.5 h-3.5" />
                 </div>
                 <div>
@@ -628,9 +635,9 @@ export default function FlowBuilder({
               <button
                 type="button"
                 onClick={() => handleAddNode("video")}
-                className="w-full flex items-center gap-2 p-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-800 text-left transition-all cursor-pointer shadow-2xs"
+                className="w-full flex items-center gap-2 p-2 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-800 text-left transition-all cursor-pointer shadow-2xs"
               >
-                <div className="w-6 h-6 rounded-lg bg-purple-100 text-purple-700 flex items-center justify-center">
+                <div className="w-6 h-6 rounded-md bg-purple-100 text-purple-700 flex items-center justify-center">
                   <VideoIcon className="w-3.5 h-3.5" />
                 </div>
                 <div>
@@ -642,9 +649,9 @@ export default function FlowBuilder({
               <button
                 type="button"
                 onClick={() => handleAddNode("document")}
-                className="w-full flex items-center gap-2 p-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-800 text-left transition-all cursor-pointer shadow-2xs"
+                className="w-full flex items-center gap-2 p-2 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-800 text-left transition-all cursor-pointer shadow-2xs"
               >
-                <div className="w-6 h-6 rounded-lg bg-rose-100 text-rose-700 flex items-center justify-center">
+                <div className="w-6 h-6 rounded-md bg-rose-100 text-rose-700 flex items-center justify-center">
                   <FileTextIcon className="w-3.5 h-3.5" />
                 </div>
                 <div>
@@ -656,9 +663,9 @@ export default function FlowBuilder({
               <button
                 type="button"
                 onClick={() => handleAddNode("carousel")}
-                className="w-full flex items-center gap-2 p-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-800 text-left transition-all cursor-pointer shadow-2xs"
+                className="w-full flex items-center gap-2 p-2 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-800 text-left transition-all cursor-pointer shadow-2xs"
               >
-                <div className="w-6 h-6 rounded-lg bg-indigo-100 text-indigo-700 flex items-center justify-center">
+                <div className="w-6 h-6 rounded-md bg-indigo-100 text-indigo-700 flex items-center justify-center">
                   <LayersIcon className="w-3.5 h-3.5" />
                 </div>
                 <div>
@@ -686,17 +693,17 @@ export default function FlowBuilder({
             defaultEdgeOptions={{
               type: "smoothstep",
               animated: true,
-              style: { stroke: "#10b981", strokeWidth: 2 },
+              style: { stroke: "#008069", strokeWidth: 2 },
             }}
           >
             <Background variant={BackgroundVariant.Dots} gap={20} size={1} color="#cbd5e1" />
-            <Controls className="!bg-white !border-slate-200 !shadow-md !rounded-xl overflow-hidden" />
+            <Controls className="!bg-white !border-slate-200 !shadow-xs !rounded-lg overflow-hidden" />
             <MiniMap
               zoomable
               pannable
-              className="!bg-white !border !border-slate-200 !shadow-md !rounded-xl"
+              className="!bg-white !border !border-slate-200 !shadow-xs !rounded-lg"
               nodeColor={(n) => {
-                if (n.type === "start") return "#10b981";
+                if (n.type === "start") return "#008069";
                 if (n.type === "text_message") return "#0ea5e9";
                 if (n.type === "buttons") return "#0d9488";
                 if (n.type === "selection_list") return "#7c3aed";
@@ -709,7 +716,7 @@ export default function FlowBuilder({
             />
 
             {/* Canvas Hint */}
-            <Panel position="top-right" className="bg-white/90 backdrop-blur-xs border border-slate-200 px-3 py-1.5 rounded-xl shadow-xs text-[11px] text-slate-500 pointer-events-none">
+            <Panel position="top-right" className="bg-white/90 backdrop-blur-xs border border-slate-200 px-3 py-1.5 rounded-lg shadow-2xs text-[11px] text-slate-500 pointer-events-none">
               <span className="font-semibold text-slate-700">Canvas:</span> Click any node to open properties. Drag dots to connect next steps.
             </Panel>
           </ReactFlow>

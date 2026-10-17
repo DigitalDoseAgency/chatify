@@ -170,15 +170,15 @@ export default function SelectAdAccountAndPageModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/35 backdrop-blur-xs animate-in fade-in duration-150"
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-emerald-950/40 backdrop-blur-xs animate-in fade-in duration-150"
       role="dialog"
       aria-modal="true"
     >
-      <div className="bg-white rounded-3xl max-w-xl w-full p-6 sm:p-7 shadow-xl border border-slate-200 space-y-5 max-h-[90vh] flex flex-col animate-in zoom-in-95 duration-150">
+      <div className="bg-white rounded-xl max-w-xl w-full p-6 sm:p-7 shadow-xl border border-slate-200 space-y-5 max-h-[90vh] flex flex-col animate-in zoom-in-95 duration-150">
         {/* Header */}
         <div className="flex items-start justify-between gap-3 border-b border-slate-100 pb-4">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center border border-emerald-100 shrink-0">
+            <div className="w-10 h-10 rounded-xl bg-emerald-50 text-[#008069] flex items-center justify-center border border-emerald-100 shrink-0">
               <svg
                 xmlns="http://www.w3.org/2000/svg"
                 className="w-5 h-5"
@@ -193,7 +193,7 @@ export default function SelectAdAccountAndPageModal({
               </svg>
             </div>
             <div>
-              <h3 className="text-base sm:text-lg font-bold text-slate-900">
+              <h3 className="text-base sm:text-lg font-bold text-slate-800">
                 Select Meta Ad Account & Page
               </h3>
               <p className="text-xs text-slate-500 mt-0.5">
@@ -212,7 +212,7 @@ export default function SelectAdAccountAndPageModal({
 
         {/* Feedback alerts */}
         {errorMessage && (
-          <div className="p-3.5 rounded-2xl bg-red-50 border border-red-200 text-red-700 text-xs font-medium flex items-center justify-between">
+          <div className="p-3.5 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs font-medium flex items-center justify-between">
             <span>{errorMessage}</span>
             <button
               type="button"
@@ -225,7 +225,7 @@ export default function SelectAdAccountAndPageModal({
         )}
 
         {successMessage && (
-          <div className="p-3.5 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-semibold flex items-center gap-2">
+          <div className="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-semibold flex items-center gap-2">
             <span>✓</span>
             <span>{successMessage}</span>
           </div>
@@ -236,7 +236,7 @@ export default function SelectAdAccountAndPageModal({
           {isLoading ? (
             <div className="py-12 flex flex-col items-center justify-center gap-3 text-slate-400">
               <svg
-                className="animate-spin h-7 w-7 text-emerald-600"
+                className="animate-spin h-7 w-7 text-[#008069]"
                 xmlns="http://www.w3.org/2000/svg"
                 fill="none"
                 viewBox="0 0 24 24"
@@ -255,11 +255,11 @@ export default function SelectAdAccountAndPageModal({
                   d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"
                 />
               </svg>
-              <span className="text-xs font-medium text-slate-600">Fetching accounts from Meta Graph API...</span>
+              <span className="text-xs font-medium text-slate-600">Fetching accounts from Meta...</span>
             </div>
           ) : adAccounts.length === 0 ? (
-            <div className="py-8 text-center space-y-3 bg-slate-50 rounded-2xl p-6 border border-slate-200/60">
-              <div className="w-12 h-12 rounded-2xl bg-amber-50 text-amber-600 flex items-center justify-center mx-auto border border-amber-200">
+            <div className="py-8 text-center space-y-3 bg-slate-50 rounded-xl p-6 border border-slate-200/60">
+              <div className="w-12 h-12 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center mx-auto border border-amber-200">
                 ⚠️
               </div>
               <h4 className="text-sm font-bold text-slate-800">
@@ -290,16 +290,16 @@ export default function SelectAdAccountAndPageModal({
                       <div
                         key={acc.id}
                         onClick={() => setSelectedAccountId(acc.id)}
-                        className={`p-4 rounded-2xl border transition-all cursor-pointer space-y-2.5 ${
+                        className={`p-4 rounded-xl border transition-all cursor-pointer space-y-2.5 ${
                           isSelected
-                            ? "bg-emerald-50/70 border-emerald-500 ring-2 ring-emerald-500/20 shadow-xs"
+                            ? "bg-emerald-50/70 border-[#008069] ring-2 ring-[#008069]/20 shadow-xs"
                             : "bg-white border-slate-200/90 hover:border-slate-300 hover:bg-slate-50/60"
                         }`}
                       >
                         <div className="flex items-start justify-between gap-3">
                           <div className="min-w-0 flex-1 space-y-1">
                             <div className="flex items-center gap-2 flex-wrap">
-                              <span className="text-xs font-bold text-slate-900 truncate">
+                              <span className="text-xs font-bold text-slate-800 truncate">
                                 {acc.name}
                               </span>
                               {getStatusBadge(acc)}
@@ -329,7 +329,7 @@ export default function SelectAdAccountAndPageModal({
                             <div
                               className={`w-5 h-5 rounded-full border flex items-center justify-center shrink-0 transition-colors ${
                                 isSelected
-                                  ? "border-emerald-600 bg-emerald-600"
+                                  ? "border-[#008069] bg-[#008069]"
                                   : "border-slate-300 bg-white"
                               }`}
                             >
@@ -340,11 +340,11 @@ export default function SelectAdAccountAndPageModal({
                           </div>
                         </div>
 
-                        {/* Linked WABA info if returned by official Meta Graph API */}
+                        {/* Linked WABA info */}
                         {hasLinkedWabas && (
                           <div className="pt-2 border-t border-emerald-200/50 flex flex-col gap-1.5">
                             <div className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-emerald-800">
-                              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+                              <span className="w-1.5 h-1.5 rounded-full bg-[#008069]" />
                               <span>Meta-Linked WhatsApp Business Account</span>
                             </div>
                             {acc.linkedWabas.map((waba) => (
@@ -381,7 +381,7 @@ export default function SelectAdAccountAndPageModal({
                   <select
                     value={selectedPageId}
                     onChange={(e) => setSelectedPageId(e.target.value)}
-                    className="w-full text-xs px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50/50 text-slate-800 focus:bg-white focus:outline-hidden focus:border-emerald-500 font-medium cursor-pointer"
+                    className="w-full text-xs px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50/50 text-slate-800 focus:bg-white focus:outline-hidden focus:border-[#008069] font-medium cursor-pointer"
                   >
                     <option value="">-- Choose Facebook Page --</option>
                     {pages.map((p) => (
@@ -414,7 +414,7 @@ export default function SelectAdAccountAndPageModal({
             type="button"
             onClick={handleSave}
             disabled={isSaving || isLoading || !selectedAccountId}
-            className="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold shadow-sm shadow-emerald-600/20 transition-all cursor-pointer disabled:opacity-50 flex items-center gap-2"
+            className="px-5 py-2.5 rounded-xl bg-[#008069] hover:bg-[#006a57] text-white text-xs font-bold shadow-sm shadow-[#008069]/20 transition-all cursor-pointer disabled:opacity-50 flex items-center gap-2"
           >
             {isSaving ? (
               <>

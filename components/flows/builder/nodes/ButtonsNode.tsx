@@ -12,11 +12,15 @@ function ButtonsNode({ data, selected }: NodeProps) {
   const headerFilename = nodeData.headerFilename;
   const bodyText = nodeData.bodyText || "";
   const footerText = nodeData.footerText || "";
-  const buttons = nodeData.buttons || [];
+  const rawButtons = Array.isArray(nodeData.buttons) ? nodeData.buttons : [];
+  const buttons = rawButtons.map((btn: any, idx: number) => ({
+    id: btn?.id || `btn_${idx}`,
+    label: (btn?.label ?? btn?.title ?? `Button ${idx + 1}`).toString(),
+  }));
 
   return (
     <div
-      className={`w-80 rounded-2xl bg-white border transition-all duration-200 shadow-xs ${
+      className={`w-80 rounded-xl bg-white border transition-all duration-200 shadow-xs ${
         selected
           ? "border-teal-500 ring-2 ring-teal-500/20 shadow-md"
           : "border-slate-200/90 hover:border-slate-300 hover:shadow-xs"
@@ -30,9 +34,9 @@ function ButtonsNode({ data, selected }: NodeProps) {
       />
 
       {/* Node Header */}
-      <div className="flex items-center justify-between px-3.5 py-2.5 bg-slate-50/80 border-b border-slate-100 rounded-t-2xl">
+      <div className="flex items-center justify-between px-3.5 py-2.5 bg-slate-50/80 border-b border-slate-100 rounded-t-xl">
         <div className="flex items-center gap-2">
-          <div className="w-6 h-6 rounded-lg bg-teal-600 text-white flex items-center justify-center shadow-2xs">
+          <div className="w-6 h-6 rounded-md bg-teal-600 text-white flex items-center justify-center shadow-2xs">
             <MousePointerClickIcon className="w-3.5 h-3.5 stroke-[2.5]" />
           </div>
           <span className="text-xs font-semibold text-slate-800">Choice Buttons</span>
@@ -60,7 +64,7 @@ function ButtonsNode({ data, selected }: NodeProps) {
 
         {/* Body Text */}
         {bodyText ? (
-          <div className="p-2.5 bg-slate-50 border border-slate-200/70 rounded-xl text-xs text-slate-800 whitespace-pre-wrap line-clamp-3 leading-relaxed">
+          <div className="p-2.5 bg-slate-50 border border-slate-200/70 rounded-lg text-xs text-slate-800 whitespace-pre-wrap line-clamp-3 leading-relaxed">
             {bodyText}
           </div>
         ) : (
@@ -86,7 +90,7 @@ function ButtonsNode({ data, selected }: NodeProps) {
             return (
               <div
                 key={handleId}
-                className="relative flex items-center justify-between px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-medium text-slate-700 hover:bg-slate-100/80 transition-colors"
+                className="relative flex items-center justify-between px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-xs font-medium text-slate-700 hover:bg-slate-100/80 transition-colors"
               >
                 <div className="flex items-center gap-2 truncate pr-4">
                   <span className="w-4 h-4 rounded-full bg-teal-100 text-teal-700 text-[10px] font-bold flex items-center justify-center shrink-0">

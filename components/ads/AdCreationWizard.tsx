@@ -28,7 +28,6 @@ import {
   Layers,
   ShoppingBag,
   ExternalLink,
-  Sparkles,
   WhatsAppGlyph,
 } from "./icons";
 import { WhatsAppPhoneMockup } from "./WhatsAppPhoneMockup";
@@ -580,7 +579,7 @@ export function AdCreationWizard({
     setSubmissionError(null);
     setErrorMessage(null);
 
-    // Staged progression indicators across the 5 Meta Graph API dependency levels
+    // Staged progression indicators across the 5 creation steps
     const timer1 = setTimeout(() => setSubmissionStage(2), 600);  // Stage 2: Welcome Experience
     const timer2 = setTimeout(() => setSubmissionStage(3), 1400); // Stage 3: Campaign Instantiation
     const timer3 = setTimeout(() => setSubmissionStage(4), 2200); // Stage 4: Ad Set Binding
@@ -732,13 +731,13 @@ export function AdCreationWizard({
   };
 
   return (
-    <div className="bg-white border border-slate-200 rounded-3xl shadow-xs overflow-hidden animate-in fade-in-50 duration-300">
+    <div className="bg-white border border-slate-200 rounded-xl shadow-xs overflow-hidden animate-in fade-in-50 duration-300">
       {/* Header with Progress Steps */}
       <div className="bg-slate-50 p-6 border-b border-slate-200">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
           <div>
-            <h2 className="text-xl font-bold text-slate-900 flex items-center gap-2">
-              <Megaphone className="w-5 h-5 text-emerald-600" />
+            <h2 className="text-xl font-bold text-slate-800 flex items-center gap-2">
+              <Megaphone className="w-5 h-5 text-[#008069]" />
               Create Click to WhatsApp Campaign
             </h2>
             <p className="text-xs text-slate-500 mt-1">
@@ -759,7 +758,7 @@ export function AdCreationWizard({
           {[
             { num: 1, label: "Campaign Level", sub: "Objective & Budget", icon: Target },
             { num: 2, label: "Ad Set Level", sub: "WhatsApp Modality & Targeting", icon: Users },
-            { num: 3, label: "Ad Creative", sub: "Creative & Welcome Flow", icon: Sparkles },
+            { num: 3, label: "Ad Creative", sub: "Creative & Welcome Flow", icon: ImageIcon },
           ].map((s) => {
             const Icon = s.icon;
             const isActive = currentStep === s.num;
@@ -767,7 +766,7 @@ export function AdCreationWizard({
             return (
               <div
                 key={s.num}
-                className={`flex items-center gap-2.5 p-3 rounded-2xl border transition-all ${
+                className={`flex items-center gap-2.5 p-3 rounded-xl border transition-all ${
                   isActive
                     ? "bg-emerald-50 border-emerald-500 text-emerald-900 font-semibold shadow-xs"
                     : isDone
@@ -778,7 +777,7 @@ export function AdCreationWizard({
                 <div
                   className={`w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold shrink-0 ${
                     isActive || isDone
-                      ? "bg-emerald-600 text-white"
+                      ? "bg-[#008069] text-white"
                       : "bg-slate-100 border border-slate-200 text-slate-500"
                   }`}
                 >
@@ -796,7 +795,7 @@ export function AdCreationWizard({
 
       {/* Global Error Banner */}
       {errorMessage && (
-        <div className="m-6 mb-0 p-4 rounded-2xl bg-rose-50 border border-rose-200 text-rose-800 text-xs flex items-center justify-between gap-3 animate-in fade-in-50">
+        <div className="m-6 mb-0 p-4 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs flex items-center justify-between gap-3 animate-in fade-in-50">
           <div className="flex items-center gap-2">
             <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
             <span>{errorMessage}</span>
@@ -818,50 +817,44 @@ export function AdCreationWizard({
           <div className="space-y-6 max-w-3xl">
             {/* 1. Campaign Objective */}
             <div>
-              <div className="flex items-center justify-between mb-2">
+              <div className="flex items-center justify-between mb-2.5">
                 <label className="block text-xs font-bold uppercase tracking-wider text-slate-700">
                   1. Choose a Campaign Objective <span className="text-rose-500">*</span>
                 </label>
-                <span className="text-[11px] text-slate-400">Meta Ads Manager ODAX</span>
+                <span className="text-xs text-slate-500">Select your campaign goal</span>
               </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                 {[
                   {
                     id: "OUTCOME_ENGAGEMENT",
                     title: "Engagement",
                     badge: "Recommended for WhatsApp",
-                    desc: "Get people to start conversations with your WhatsApp Business profile.",
-                    whatsappRole: "Best for customer support, service inquiries, and consultations.",
+                    desc: "Start direct conversations and chats on WhatsApp",
                     icon: MessageSquare,
+                    featured: true,
                   },
                   {
                     id: "OUTCOME_LEADS",
                     title: "Leads",
-                    badge: "High Intent",
-                    desc: "Collect qualified prospect data and contact information directly in chat.",
-                    whatsappRole: "Best for real estate, automotive, finance, and custom quote inquiries.",
+                    desc: "Collect customer inquiries and contact info",
                     icon: Users,
                   },
                   {
                     id: "OUTCOME_SALES",
                     title: "Sales",
-                    badge: "Commerce",
-                    desc: "Find customers likely to order products or services directly via WhatsApp.",
-                    whatsappRole: "Best for e-commerce, retail catalogs, food delivery, and re-orders.",
+                    desc: "Drive catalog orders and purchase inquiries",
                     icon: ShoppingBag,
                   },
                   {
                     id: "OUTCOME_TRAFFIC",
-                    title: "Traffic (Website to WhatsApp)",
-                    desc: "Direct high-intent visitors to a landing page featuring your WhatsApp chat link.",
-                    whatsappRole: "Best for educating prospects before they engage in a chat conversation.",
+                    title: "Traffic",
+                    desc: "Send visitors to website or chat link",
                     icon: Globe,
                   },
                   {
                     id: "OUTCOME_AWARENESS",
-                    title: "Awareness (Status & Reach)",
-                    desc: "Maximize brand recall and impressions on WhatsApp Status and Stories.",
-                    whatsappRole: "Best for local announcements, store openings, and brand exposure.",
+                    title: "Awareness",
+                    desc: "Reach new people and build brand visibility",
                     icon: Megaphone,
                   },
                 ].map((obj) => {
@@ -871,31 +864,55 @@ export function AdCreationWizard({
                     <div
                       key={obj.id}
                       onClick={() => handleObjectiveSelect(obj.id as any)}
-                      className={`p-4 rounded-2xl border-2 cursor-pointer transition-all flex flex-col justify-between ${
+                      className={`p-3 rounded-xl border transition-all cursor-pointer flex items-center justify-between gap-3 ${
+                        obj.featured ? "sm:col-span-2" : ""
+                      } ${
                         isSelected
-                          ? "border-emerald-500 bg-emerald-50/50 shadow-xs ring-2 ring-emerald-500/20"
-                          : "border-slate-200 hover:border-slate-300 bg-white"
+                          ? "border-[#008069] bg-emerald-50/40 shadow-2xs ring-1 ring-[#008069]/30"
+                          : "border-slate-200 hover:border-slate-300 hover:bg-slate-50/50 bg-white"
                       }`}
                     >
-                      <div>
-                        <div className="flex items-center justify-between gap-2 mb-2">
-                          <div className={`p-2 rounded-xl ${isSelected ? "bg-emerald-600 text-white" : "bg-slate-100 text-slate-600"}`}>
-                            <Icon className="w-4 h-4" />
-                          </div>
-                          {obj.badge && (
-                            <span className="inline-block px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-600 text-white">
-                              {obj.badge}
-                            </span>
+                      <div className="flex items-center gap-3 min-w-0">
+                        {/* Radio selection indicator */}
+                        <div
+                          className={`w-4 h-4 rounded-full border flex items-center justify-center shrink-0 ${
+                            isSelected
+                              ? "border-[#008069] bg-[#008069]"
+                              : "border-slate-300 bg-white"
+                          }`}
+                        >
+                          {isSelected && (
+                            <div className="w-1.5 h-1.5 rounded-full bg-white" />
                           )}
                         </div>
-                        <h4 className="font-bold text-xs text-slate-900 leading-snug">{obj.title}</h4>
-                        <p className="text-[11px] text-slate-500 mt-1 leading-relaxed">
-                          {obj.desc}
-                        </p>
-                      </div>
-                      <div className="mt-3 pt-2.5 border-t border-slate-100 flex items-center gap-1.5 text-[10px] text-emerald-800 font-medium">
-                        <span>💡</span>
-                        <span>{obj.whatsappRole}</span>
+
+                        {/* Icon */}
+                        <div
+                          className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${
+                            isSelected
+                              ? "bg-emerald-100 text-[#008069]"
+                              : "bg-slate-100 text-slate-500"
+                          }`}
+                        >
+                          <Icon className="w-4 h-4" />
+                        </div>
+
+                        {/* Text */}
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <h4 className="font-bold text-xs text-slate-800 leading-snug">
+                              {obj.title}
+                            </h4>
+                            {obj.badge && (
+                              <span className="text-[10px] font-semibold text-emerald-800 bg-emerald-100/70 px-2 py-0.5 rounded-full border border-emerald-200">
+                                {obj.badge}
+                              </span>
+                            )}
+                          </div>
+                          <p className="text-[11px] text-slate-500 leading-normal mt-0.5">
+                            {obj.desc}
+                          </p>
+                        </div>
                       </div>
                     </div>
                   );
@@ -925,12 +942,12 @@ export function AdCreationWizard({
                 placeholder="e.g. [WhatsApp] Engagement Campaign - 2026-09-30"
                 value={campaignName}
                 onChange={(e) => setCampaignName(e.target.value)}
-                className="w-full text-sm font-medium border border-slate-300 rounded-xl px-4 py-2.5 outline-hidden focus:ring-2 focus:ring-emerald-500 focus:border-transparent transition bg-white text-slate-900"
+                className="w-full text-sm font-medium border border-slate-300 rounded-xl px-4 py-2.5 outline-hidden focus:ring-2 focus:ring-emerald-500 focus:border-transparent transition bg-white text-slate-800"
               />
             </div>
 
             {/* 3. Campaign Budget & Currency */}
-            <div className="p-5 rounded-2xl bg-slate-50 border border-slate-200 space-y-4">
+            <div className="p-5 rounded-xl bg-slate-50 border border-slate-200 space-y-4">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div>
                   <label className="block text-xs font-bold uppercase tracking-wider text-slate-700">
@@ -979,7 +996,7 @@ export function AdCreationWizard({
                     max="1000000"
                     value={dailyBudgetDollars}
                     onChange={(e) => setDailyBudgetDollars(Number(e.target.value))}
-                    className="w-28 text-base font-bold text-slate-900 outline-hidden"
+                    className="w-28 text-base font-bold text-slate-800 outline-hidden"
                   />
                   <span className="text-xs text-slate-400 font-medium">/ day</span>
                 </div>
@@ -993,7 +1010,7 @@ export function AdCreationWizard({
                       onClick={() => setDailyBudgetDollars(preset)}
                       className={`px-3 py-1 rounded-lg text-xs font-bold cursor-pointer transition ${
                         dailyBudgetDollars === preset
-                          ? "bg-emerald-600 text-white shadow-2xs"
+                          ? "bg-[#008069] text-white shadow-2xs"
                           : "bg-white border border-slate-200 text-slate-700 hover:border-slate-300"
                       }`}
                     >
@@ -1073,7 +1090,7 @@ export function AdCreationWizard({
                             setCtaType(getDefaultCallToAction(objective, mod.id));
                           }
                         }}
-                        className={`p-4 rounded-2xl border-2 cursor-pointer transition-all flex flex-col justify-between ${
+                        className={`p-4 rounded-xl border-2 cursor-pointer transition-all flex flex-col justify-between ${
                           isSelected
                             ? "border-emerald-500 bg-emerald-50/50 shadow-xs ring-2 ring-emerald-500/20"
                             : "border-slate-200 hover:border-slate-300 bg-white"
@@ -1090,7 +1107,7 @@ export function AdCreationWizard({
                               </span>
                             )}
                           </div>
-                          <h4 className="font-bold text-xs text-slate-900 leading-snug">{mod.title}</h4>
+                          <h4 className="font-bold text-xs text-slate-800 leading-snug">{mod.title}</h4>
                           <p className="text-[11px] text-slate-500 mt-1 leading-relaxed">{mod.desc}</p>
                         </div>
                       </div>
@@ -1101,7 +1118,7 @@ export function AdCreationWizard({
 
             {/* 2. Website Landing Page URL (Conditional) */}
             {conversionModality === "WEBSITE_TO_WHATSAPP" && (
-              <div className="p-4 rounded-2xl bg-emerald-50/60 border border-emerald-200 space-y-2 animate-in fade-in-50">
+              <div className="p-4 rounded-xl bg-emerald-50/60 border border-emerald-200 space-y-2 animate-in fade-in-50">
                 <div className="flex items-center justify-between">
                   <label className="text-xs font-bold uppercase tracking-wider text-emerald-950 flex items-center gap-1.5">
                     <ExternalLink className="w-3.5 h-3.5 text-emerald-700" />
@@ -1117,7 +1134,7 @@ export function AdCreationWizard({
                     value={websiteUrl}
                     onChange={(e) => setWebsiteUrl(e.target.value)}
                     placeholder="https://yourwebsite.com/product-catalog"
-                    className="w-full px-4 py-2.5 rounded-xl border border-emerald-300 bg-white text-xs text-slate-900 placeholder:text-slate-400 focus:border-emerald-600 focus:ring-2 focus:ring-emerald-500/20 outline-hidden"
+                    className="w-full px-4 py-2.5 rounded-xl border border-emerald-300 bg-white text-xs text-slate-800 placeholder:text-slate-400 focus:border-emerald-600 focus:ring-2 focus:ring-emerald-500/20 outline-hidden"
                   />
                 </div>
                 <p className="text-[11px] text-emerald-800 leading-normal">
@@ -1127,12 +1144,12 @@ export function AdCreationWizard({
             )}
 
             {/* 3. Performance Goal Informational Card */}
-            <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 flex items-center gap-3">
+            <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 flex items-center gap-3">
               <div className="p-2 rounded-xl bg-white border border-slate-200 text-emerald-600 shrink-0">
-                <Sparkles className="w-4 h-4" />
+                <Target className="w-4 h-4" />
               </div>
               <div className="text-xs text-slate-600">
-                <span className="font-bold text-slate-900">
+                <span className="font-bold text-slate-800">
                   Optimization Goal: {
                     objective === "OUTCOME_AWARENESS"
                       ? "Maximize Reach & Impressions (REACH)"
@@ -1153,7 +1170,7 @@ export function AdCreationWizard({
 
             {/* 4. WhatsApp Status Placement Banner */}
             {conversionModality === "WHATSAPP_STATUS" && (
-              <div className="p-3.5 rounded-2xl bg-amber-50/70 border border-amber-200 flex items-center gap-3 text-xs text-amber-900">
+              <div className="p-3.5 rounded-xl bg-amber-50/70 border border-amber-200 flex items-center gap-3 text-xs text-amber-900">
                 <Layers className="w-4 h-4 text-amber-600 shrink-0" />
                 <div>
                   <span className="font-bold block">WhatsApp Status Placement Active</span>
@@ -1199,12 +1216,12 @@ export function AdCreationWizard({
                       setShowLocationDropdown(true);
                     }
                   }}
-                  className="w-full pl-10 pr-4 py-2.5 text-xs rounded-xl border border-slate-300 bg-white text-slate-900 placeholder:text-slate-400 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 outline-hidden transition"
+                  className="w-full pl-10 pr-4 py-2.5 text-xs rounded-xl border border-slate-300 bg-white text-slate-800 placeholder:text-slate-400 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 outline-hidden transition"
                 />
 
                 {/* Dropdown Suggestions */}
                 {showLocationDropdown && locationSearchResults.length > 0 && (
-                  <div className="absolute z-20 left-0 right-0 mt-1.5 bg-white rounded-2xl shadow-xl border border-slate-200 overflow-hidden max-h-60 overflow-y-auto">
+                  <div className="absolute z-20 left-0 right-0 mt-1.5 bg-white rounded-xl shadow-xl border border-slate-200 overflow-hidden max-h-60 overflow-y-auto">
                     {locationSearchResults.map((loc) => {
                       const isAlreadySelected = selectedLocations.some(
                         (item) => item.key === loc.key
@@ -1225,7 +1242,7 @@ export function AdCreationWizard({
                           <div className="flex items-center gap-2.5 min-w-0">
                             <MapPin className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
                             <div className="truncate">
-                              <span className="font-bold text-slate-900">
+                              <span className="font-bold text-slate-800">
                                 {loc.name}
                               </span>
                               {(loc.region || loc.countryName) && (
@@ -1341,7 +1358,7 @@ export function AdCreationWizard({
                         }}
                         className={`px-2.5 py-1 rounded-lg text-xs font-medium border transition-all cursor-pointer ${
                           isSelected
-                            ? "bg-slate-800 border-slate-800 text-white shadow-2xs"
+                            ? "bg-[#008069] border-[#008069] text-white shadow-2xs"
                             : "bg-white border-slate-200 text-slate-600 hover:border-slate-300"
                         }`}
                       >
@@ -1399,7 +1416,7 @@ export function AdCreationWizard({
                       onClick={() => setGenderSelection(g)}
                       className={`py-2 rounded-xl text-xs font-medium border capitalize cursor-pointer transition-all ${
                         genderSelection === g
-                          ? "bg-emerald-600 border-emerald-600 text-white shadow-2xs"
+                          ? "bg-[#008069] border-[#008069] text-white shadow-2xs"
                           : "bg-white border-slate-300 text-slate-700 hover:border-slate-400"
                       }`}
                     >
@@ -1417,21 +1434,21 @@ export function AdCreationWizard({
                   Audience Targeting Mode
                 </label>
                 <span className="text-[11px] text-slate-400">
-                  Meta AI vs Strict Controls
+                  Advantage+ vs Manual Targeting
                 </span>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div
                   onClick={() => setAudienceMode("advantage")}
-                  className={`p-3.5 rounded-2xl border-2 cursor-pointer transition-all ${
+                  className={`p-3.5 rounded-xl border-2 cursor-pointer transition-all ${
                     audienceMode === "advantage"
                       ? "border-emerald-600 bg-emerald-50/50 shadow-2xs"
                       : "border-slate-200 bg-white hover:border-slate-300"
                   }`}
                 >
                   <div className="flex items-center justify-between mb-1">
-                    <span className="text-xs font-bold text-slate-900 flex items-center gap-1.5">
+                    <span className="text-xs font-bold text-slate-800 flex items-center gap-1.5">
                       <Users className="w-3.5 h-3.5 text-emerald-600" />
                       Advantage+ Audience
                     </span>
@@ -1454,14 +1471,14 @@ export function AdCreationWizard({
 
                 <div
                   onClick={() => setAudienceMode("manual")}
-                  className={`p-3.5 rounded-2xl border-2 cursor-pointer transition-all ${
+                  className={`p-3.5 rounded-xl border-2 cursor-pointer transition-all ${
                     audienceMode === "manual"
                       ? "border-emerald-600 bg-emerald-50/50 shadow-2xs"
                       : "border-slate-200 bg-white hover:border-slate-300"
                   }`}
                 >
                   <div className="flex items-center justify-between mb-1">
-                    <span className="text-xs font-bold text-slate-900 flex items-center gap-1.5">
+                    <span className="text-xs font-bold text-slate-800 flex items-center gap-1.5">
                       <Sliders className="w-3.5 h-3.5 text-emerald-600" />
                       Strict Manual Audience
                     </span>
@@ -1478,7 +1495,7 @@ export function AdCreationWizard({
                     </span>
                   </div>
                   <p className="text-[11px] text-slate-500 leading-relaxed">
-                    Strictly limits ad impressions to your selected {ageMin} - {ageMax} age bracket without AI expansion.
+                    Strictly limits ad impressions to your selected {ageMin} - {ageMax} age bracket without audience expansion.
                   </p>
                 </div>
               </div>
@@ -1537,14 +1554,14 @@ export function AdCreationWizard({
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div
                   onClick={() => setPlacementType("AUTOMATIC")}
-                  className={`p-3.5 rounded-2xl border-2 cursor-pointer transition-all ${
+                  className={`p-3.5 rounded-xl border-2 cursor-pointer transition-all ${
                     placementType === "AUTOMATIC"
                       ? "border-emerald-600 bg-emerald-50/50 shadow-2xs"
                       : "border-slate-200 bg-white hover:border-slate-300"
                   }`}
                 >
                   <div className="flex items-center justify-between mb-1">
-                    <span className="text-xs font-bold text-slate-900 flex items-center gap-1.5">
+                    <span className="text-xs font-bold text-slate-800 flex items-center gap-1.5">
                       <LayoutGrid className="w-3.5 h-3.5 text-emerald-600" />
                       Advantage+ Placements
                     </span>
@@ -1567,14 +1584,14 @@ export function AdCreationWizard({
 
                 <div
                   onClick={() => setPlacementType("MANUAL")}
-                  className={`p-3.5 rounded-2xl border-2 cursor-pointer transition-all ${
+                  className={`p-3.5 rounded-xl border-2 cursor-pointer transition-all ${
                     placementType === "MANUAL"
                       ? "border-emerald-600 bg-emerald-50/50 shadow-2xs"
                       : "border-slate-200 bg-white hover:border-slate-300"
                   }`}
                 >
                   <div className="flex items-center justify-between mb-1">
-                    <span className="text-xs font-bold text-slate-900 flex items-center gap-1.5">
+                    <span className="text-xs font-bold text-slate-800 flex items-center gap-1.5">
                       <Sliders className="w-3.5 h-3.5 text-emerald-600" />
                       Manual Placements
                     </span>
@@ -1598,7 +1615,7 @@ export function AdCreationWizard({
 
               {/* Granular Position Checkboxes when MANUAL is active */}
               {placementType === "MANUAL" && (
-                <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-4">
+                <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-4">
                   <div className="flex items-center justify-between border-b border-slate-200 pb-2">
                     <span className="text-xs font-bold uppercase tracking-wider text-slate-700">
                       Platforms & Positions
@@ -1635,7 +1652,7 @@ export function AdCreationWizard({
                           }}
                           className="rounded-sm text-emerald-600 focus:ring-emerald-500 w-4 h-4"
                         />
-                        <span className="text-xs font-bold text-slate-900">Facebook</span>
+                        <span className="text-xs font-bold text-slate-800">Facebook</span>
                       </label>
                       {publisherPlatforms.includes("facebook") && (
                         <span className="text-[10px] font-semibold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-md border border-emerald-200">
@@ -1656,7 +1673,7 @@ export function AdCreationWizard({
                         ].map((pos) => (
                           <label
                             key={pos.id}
-                            className="flex items-center gap-2 cursor-pointer text-xs text-slate-600 hover:text-slate-900"
+                            className="flex items-center gap-2 cursor-pointer text-xs text-slate-600 hover:text-slate-800"
                           >
                             <input
                               type="checkbox"
@@ -1703,7 +1720,7 @@ export function AdCreationWizard({
                           }}
                           className="rounded-sm text-emerald-600 focus:ring-emerald-500 w-4 h-4"
                         />
-                        <span className="text-xs font-bold text-slate-900">Instagram</span>
+                        <span className="text-xs font-bold text-slate-800">Instagram</span>
                       </label>
                       {publisherPlatforms.includes("instagram") && (
                         <span className="text-[10px] font-semibold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-md border border-emerald-200">
@@ -1722,7 +1739,7 @@ export function AdCreationWizard({
                         ].map((pos) => (
                           <label
                             key={pos.id}
-                            className="flex items-center gap-2 cursor-pointer text-xs text-slate-600 hover:text-slate-900"
+                            className="flex items-center gap-2 cursor-pointer text-xs text-slate-600 hover:text-slate-800"
                           >
                             <input
                               type="checkbox"
@@ -1769,7 +1786,7 @@ export function AdCreationWizard({
                           }}
                           className="rounded-sm text-emerald-600 focus:ring-emerald-500 w-4 h-4"
                         />
-                        <span className="text-xs font-bold text-slate-900">Messenger</span>
+                        <span className="text-xs font-bold text-slate-800">Messenger</span>
                       </label>
                       {publisherPlatforms.includes("messenger") && (
                         <span className="text-[10px] font-semibold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-md border border-emerald-200">
@@ -1786,7 +1803,7 @@ export function AdCreationWizard({
                         ].map((pos) => (
                           <label
                             key={pos.id}
-                            className="flex items-center gap-2 cursor-pointer text-xs text-slate-600 hover:text-slate-900"
+                            className="flex items-center gap-2 cursor-pointer text-xs text-slate-600 hover:text-slate-800"
                           >
                             <input
                               type="checkbox"
@@ -1823,14 +1840,14 @@ export function AdCreationWizard({
             {/* Left Column: Form Settings */}
             <div className="lg:col-span-7 space-y-6">
               {/* 1. Ad Creative & Copywriting */}
-              <div className="p-5 rounded-2xl bg-white border border-slate-200 shadow-2xs space-y-4">
+              <div className="p-5 rounded-xl bg-white border border-slate-200 shadow-2xs space-y-4">
                 <div className="flex items-center justify-between border-b border-slate-100 pb-3">
                   <div className="flex items-center gap-2">
                     <div className="p-1.5 rounded-lg bg-emerald-50 text-emerald-600">
-                      <Sparkles className="w-4 h-4" />
+                      <ImageIcon className="w-4 h-4" />
                     </div>
                     <div>
-                      <h3 className="text-xs font-bold uppercase tracking-wider text-slate-900">
+                      <h3 className="text-xs font-bold uppercase tracking-wider text-slate-800">
                         1. Ad Creative & Copywriting
                       </h3>
                       <p className="text-[11px] text-slate-500">
@@ -1859,7 +1876,7 @@ export function AdCreationWizard({
                     value={headline}
                     onChange={(e) => setHeadline(e.target.value)}
                     placeholder="e.g. Chat with us on WhatsApp for 20% Off"
-                    className="w-full px-4 py-2.5 rounded-xl border border-slate-300 bg-white text-sm text-slate-900 placeholder:text-slate-400 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 outline-hidden"
+                    className="w-full px-4 py-2.5 rounded-xl border border-slate-300 bg-white text-sm text-slate-800 placeholder:text-slate-400 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 outline-hidden"
                   />
                 </div>
 
@@ -1881,7 +1898,7 @@ export function AdCreationWizard({
                     value={primaryText}
                     onChange={(e) => setPrimaryText(e.target.value)}
                     placeholder="e.g. Upgrade your home energy with clean solar power. Tap below to speak with an expert immediately on WhatsApp!"
-                    className="w-full px-4 py-2.5 rounded-xl border border-slate-300 bg-white text-sm text-slate-900 placeholder:text-slate-400 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 outline-hidden resize-none"
+                    className="w-full px-4 py-2.5 rounded-xl border border-slate-300 bg-white text-sm text-slate-800 placeholder:text-slate-400 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 outline-hidden resize-none"
                   />
                 </div>
 
@@ -1896,12 +1913,12 @@ export function AdCreationWizard({
                       value={description}
                       onChange={(e) => setDescription(e.target.value)}
                       placeholder="e.g. Instant replies • 0 fees"
-                      className="w-full px-4 py-2.5 rounded-xl border border-slate-300 bg-white text-sm text-slate-900 placeholder:text-slate-400 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 outline-hidden"
+                      className="w-full px-4 py-2.5 rounded-xl border border-slate-300 bg-white text-sm text-slate-800 placeholder:text-slate-400 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 outline-hidden"
                     />
                   </div>
 
                   {/* Call to Action ("Add Button") Selector */}
-                  <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-3">
+                  <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-3">
                     <div className="flex items-center justify-between">
                       <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 flex items-center gap-1.5">
                         <MessageSquare className="w-3.5 h-3.5 text-emerald-600" />
@@ -1916,7 +1933,7 @@ export function AdCreationWizard({
                       <select
                         value={ctaType}
                         onChange={(e) => setCtaType(e.target.value)}
-                        className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-xs font-bold text-slate-900 outline-hidden focus:ring-2 focus:ring-emerald-500 cursor-pointer shadow-2xs transition"
+                        className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-xs font-bold text-slate-800 outline-hidden focus:ring-2 focus:ring-emerald-500 cursor-pointer shadow-2xs transition"
                       >
                         {getSupportedCallToActions(objective, conversionModality).map((opt) => {
                           const isRecommended = opt.type === getDefaultCallToAction(objective, conversionModality);
@@ -1979,14 +1996,14 @@ export function AdCreationWizard({
                   </label>
 
                   {previewUrl || imageUrl ? (
-                    <div className="flex items-center gap-3 p-3.5 rounded-2xl border border-slate-200 bg-slate-50/80">
+                    <div className="flex items-center gap-3 p-3.5 rounded-xl border border-slate-200 bg-slate-50/80">
                       <img
                         src={previewUrl || imageUrl}
                         alt="Creative preview"
                         className="w-16 h-16 rounded-xl object-cover border border-slate-200 shadow-2xs shrink-0"
                       />
                       <div className="flex-1 min-w-0">
-                        <p className="text-xs font-bold text-slate-900 truncate">
+                        <p className="text-xs font-bold text-slate-800 truncate">
                           {imageFile?.name || (imageUrl ? "External Image URL" : "Ad Creative Image")}
                         </p>
                         <p className="text-[11px] text-slate-500 truncate">
@@ -2039,7 +2056,7 @@ export function AdCreationWizard({
                           setUploadedImageHash(null);
                         }}
                         placeholder="https://example.com/banner.jpg"
-                        className="flex-1 px-4 py-2.5 rounded-xl border border-slate-300 bg-white text-xs text-slate-900 outline-hidden"
+                        className="flex-1 px-4 py-2.5 rounded-xl border border-slate-300 bg-white text-xs text-slate-800 outline-hidden"
                       />
                     </div>
                   )}
@@ -2060,14 +2077,14 @@ export function AdCreationWizard({
               </div>
 
               {/* 2. In-Thread WhatsApp Welcome Experience */}
-              <div className="p-5 rounded-2xl bg-white border border-slate-200 shadow-2xs space-y-4">
+              <div className="p-5 rounded-xl bg-white border border-slate-200 shadow-2xs space-y-4">
                 <div className="flex items-center justify-between border-b border-slate-100 pb-3">
                   <div className="flex items-center gap-2">
                     <div className="p-1.5 rounded-lg bg-emerald-50 text-emerald-600">
                       <MessageSquare className="w-4 h-4" />
                     </div>
                     <div>
-                      <h3 className="text-xs font-bold uppercase tracking-wider text-slate-900">
+                      <h3 className="text-xs font-bold uppercase tracking-wider text-slate-800">
                         2. In-Thread WhatsApp Welcome Flow
                       </h3>
                       <p className="text-[11px] text-slate-500">
@@ -2079,8 +2096,9 @@ export function AdCreationWizard({
 
                 {conversionModality === "WEBSITE_TO_WHATSAPP" ? (
                   <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-600 space-y-2">
-                    <p className="font-semibold text-slate-800">
-                      🌐 Website Destination Active
+                    <p className="font-semibold text-slate-800 flex items-center gap-1.5">
+                      <Globe className="w-3.5 h-3.5 text-emerald-700" />
+                      <span>Website Destination Active</span>
                     </p>
                     <p className="text-[11px] leading-relaxed text-slate-500">
                       This campaign directs users to your website landing page (<code className="font-mono text-emerald-700">{websiteUrl || "https://..."}</code>). Visitor conversations are initiated directly on your site via your WhatsApp widget or floating button.
@@ -2106,7 +2124,7 @@ export function AdCreationWizard({
                         value={greetingText}
                         onChange={(e) => setGreetingText(e.target.value)}
                         placeholder="Greeting shown as soon as customer opens the chat..."
-                        className="w-full px-4 py-2.5 rounded-xl border border-slate-300 bg-white text-sm text-slate-900 placeholder:text-slate-400 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 outline-hidden resize-none"
+                        className="w-full px-4 py-2.5 rounded-xl border border-slate-300 bg-white text-sm text-slate-800 placeholder:text-slate-400 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 outline-hidden resize-none"
                       />
                       <p className="text-[11px] text-slate-500 mt-1">
                         Supports dynamic placeholders: <code className="text-emerald-700 font-mono">{"{{user_first_name}}"}</code>
@@ -2122,13 +2140,13 @@ export function AdCreationWizard({
                         <button
                           type="button"
                           onClick={() => setWelcomeType("autofill")}
-                          className={`p-3 rounded-2xl border text-left cursor-pointer transition-all ${
+                          className={`p-3 rounded-xl border text-left cursor-pointer transition-all ${
                             welcomeType === "autofill"
                               ? "border-emerald-500 bg-emerald-50/60 ring-2 ring-emerald-500/20"
                               : "border-slate-200 hover:border-slate-300 bg-white"
                           }`}
                         >
-                          <span className="font-bold text-xs text-slate-900 block">
+                          <span className="font-bold text-xs text-slate-800 block">
                             Autofill Greeting
                           </span>
                           <span className="text-[11px] text-slate-500 mt-0.5 block">
@@ -2139,13 +2157,13 @@ export function AdCreationWizard({
                         <button
                           type="button"
                           onClick={() => setWelcomeType("ice_breakers")}
-                          className={`p-3 rounded-2xl border text-left cursor-pointer transition-all ${
+                          className={`p-3 rounded-xl border text-left cursor-pointer transition-all ${
                             welcomeType === "ice_breakers"
                               ? "border-emerald-500 bg-emerald-50/60 ring-2 ring-emerald-500/20"
                               : "border-slate-200 hover:border-slate-300 bg-white"
                           }`}
                         >
-                          <span className="font-bold text-xs text-slate-900 block">
+                          <span className="font-bold text-xs text-slate-800 block">
                             Interactive Icebreakers
                           </span>
                           <span className="text-[11px] text-slate-500 mt-0.5 block">
@@ -2170,7 +2188,7 @@ export function AdCreationWizard({
                           value={autofillContent}
                           onChange={(e) => setAutofillContent(e.target.value)}
                           placeholder="e.g. Hi! I want to get a free estimate for my home."
-                          className="w-full px-4 py-2.5 rounded-xl border border-slate-300 bg-white text-sm text-slate-900 placeholder:text-slate-400 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 outline-hidden"
+                          className="w-full px-4 py-2.5 rounded-xl border border-slate-300 bg-white text-sm text-slate-800 placeholder:text-slate-400 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 outline-hidden"
                         />
                       </div>
                     )}
@@ -2197,7 +2215,7 @@ export function AdCreationWizard({
                           {icebreakers.map((ib, index) => (
                             <div
                               key={index}
-                              className="p-3.5 rounded-2xl border border-slate-200 bg-slate-50/70 space-y-2"
+                              className="p-3.5 rounded-xl border border-slate-200 bg-slate-50/70 space-y-2"
                             >
                               <div className="flex items-center justify-between gap-2">
                                 <span className="text-[11px] font-bold text-slate-700">#{index + 1} Question Title</span>
@@ -2217,7 +2235,7 @@ export function AdCreationWizard({
                                 value={ib.title}
                                 onChange={(e) => updateIcebreaker(index, "title", e.target.value)}
                                 placeholder="Button label shown to user (max 80 chars)"
-                                className="w-full px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-xs text-slate-900 outline-hidden"
+                                className="w-full px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-xs text-slate-800 outline-hidden"
                               />
                               <input
                                 type="text"
@@ -2240,14 +2258,14 @@ export function AdCreationWizard({
             {/* Right Column: Sticky Dual-Mode Preview */}
             <div className="lg:col-span-5 flex flex-col items-center sticky top-6 space-y-4">
               {/* Tab Switcher */}
-              <div className="w-full max-w-[320px] p-1 bg-slate-100 rounded-2xl border border-slate-200 flex items-center gap-1">
+              <div className="w-full max-w-[320px] p-1 bg-slate-100 rounded-xl border border-slate-200 flex items-center gap-1">
                 <button
                   type="button"
                   onClick={() => setPreviewTab("ad_card")}
                   className={`flex-1 py-1.5 px-3 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-1.5 cursor-pointer ${
                     previewTab === "ad_card"
-                      ? "bg-white text-slate-900 shadow-2xs border border-slate-200/60"
-                      : "text-slate-500 hover:text-slate-900"
+                      ? "bg-white text-slate-800 shadow-2xs border border-slate-200/60"
+                      : "text-slate-500 hover:text-slate-800"
                   }`}
                 >
                   <LayoutGrid className="w-3.5 h-3.5" />
@@ -2259,7 +2277,7 @@ export function AdCreationWizard({
                   className={`flex-1 py-1.5 px-3 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-1.5 cursor-pointer ${
                     previewTab === "whatsapp_chat"
                       ? "bg-white text-emerald-800 shadow-2xs border border-slate-200/60"
-                      : "text-slate-500 hover:text-slate-900"
+                      : "text-slate-500 hover:text-slate-800"
                   }`}
                 >
                   <MessageSquare className="w-3.5 h-3.5 text-emerald-600" />
@@ -2269,17 +2287,19 @@ export function AdCreationWizard({
 
               {/* View 1: Feed Ad Card Preview */}
               {previewTab === "ad_card" && (
-                <div className="w-[300px] bg-white rounded-2xl shadow-md border border-slate-200 overflow-hidden text-xs animate-in fade-in-50 duration-200">
+                <div className="w-[300px] bg-white rounded-xl shadow-md border border-slate-200 overflow-hidden text-xs animate-in fade-in-50 duration-200">
                   {/* Post Header */}
                   <div className="p-3 flex items-center gap-2">
                     <div className="w-8 h-8 rounded-full bg-emerald-600 text-white font-bold flex items-center justify-center text-xs uppercase">
                       {businessName.slice(0, 2)}
                     </div>
                     <div>
-                      <span className="font-bold text-slate-900 block leading-tight">
+                      <span className="font-bold text-slate-800 block leading-tight">
                         {businessName}
                       </span>
-                      <span className="text-[10px] text-slate-400">Sponsored • 🌐</span>
+                      <span className="text-[10px] text-slate-400 flex items-center gap-1">
+                        Sponsored • <Globe className="w-2.5 h-2.5 text-slate-400 inline" />
+                      </span>
                     </div>
                   </div>
 
@@ -2308,7 +2328,7 @@ export function AdCreationWizard({
                           ? websiteUrl ? new URL(websiteUrl.startsWith("http") ? websiteUrl : `https://${websiteUrl}`).hostname : "WEBSITE"
                           : "WA.ME"}
                       </span>
-                      <span className="font-bold text-[11px] text-slate-900 truncate block">
+                      <span className="font-bold text-[11px] text-slate-800 truncate block">
                         {headline || "Chat on WhatsApp"}
                       </span>
                     </div>
@@ -2371,7 +2391,7 @@ export function AdCreationWizard({
           <button
             type="button"
             onClick={handleNext}
-            className="flex items-center gap-1.5 text-xs font-bold px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white shadow-md shadow-emerald-600/20 cursor-pointer transition-all active:scale-[0.98]"
+            className="flex items-center gap-1.5 text-xs font-bold px-5 py-2.5 rounded-xl bg-[#008069] hover:bg-[#006a57] text-white shadow-xs cursor-pointer transition-all active:scale-[0.98]"
           >
             Continue <ChevronRight className="w-4 h-4" />
           </button>
@@ -2380,7 +2400,7 @@ export function AdCreationWizard({
             type="button"
             disabled={submitting}
             onClick={handleSubmit}
-            className="flex items-center gap-2 text-xs font-bold px-6 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white shadow-md shadow-emerald-600/20 cursor-pointer transition-all active:scale-[0.98] disabled:opacity-60 disabled:cursor-not-allowed"
+            className="flex items-center gap-2 text-xs font-bold px-6 py-2.5 rounded-xl bg-[#008069] hover:bg-[#006a57] text-white shadow-xs cursor-pointer transition-all active:scale-[0.98] disabled:opacity-60 disabled:cursor-not-allowed"
           >
             {submitting ? (
               <>
@@ -2399,12 +2419,12 @@ export function AdCreationWizard({
 
       {/* 5-Stage Publishing Pipeline, Success & Rollback Modal */}
       {(submitting || submissionStatus === "submitting" || submissionStatus === "success" || submissionStatus === "error") && (
-        <div className="fixed inset-0 bg-slate-900/50 backdrop-blur-xs z-50 flex items-center justify-center p-4 animate-in fade-in-50">
-          <div className="bg-white rounded-3xl p-6 sm:p-8 max-w-lg w-full shadow-2xl border border-slate-200 text-center space-y-6 animate-in zoom-in-95 max-h-[90vh] overflow-y-auto">
+        <div className="fixed inset-0 bg-emerald-950/40 backdrop-blur-xs z-50 flex items-center justify-center p-4 animate-in fade-in-50">
+          <div className="bg-white rounded-xl p-6 sm:p-8 max-w-lg w-full shadow-xl border border-slate-200 text-center space-y-6 animate-in zoom-in-95 max-h-[90vh] overflow-y-auto">
             {submissionStatus === "success" ? (
               /* Celebratory Success View */
               <div className="space-y-5 animate-in zoom-in-95 duration-300">
-                <div className="w-16 h-16 rounded-2xl bg-emerald-50 border-2 border-emerald-500 text-emerald-600 flex items-center justify-center mx-auto shadow-lg shadow-emerald-500/10">
+                <div className="w-16 h-16 rounded-xl bg-emerald-50 border-2 border-emerald-500 text-emerald-600 flex items-center justify-center mx-auto shadow-lg shadow-emerald-500/10">
                   <CheckCircle2 className="w-9 h-9 text-emerald-600" />
                 </div>
 
@@ -2413,7 +2433,7 @@ export function AdCreationWizard({
                     <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
                     Published to Meta Ads Manager
                   </span>
-                  <h3 className="text-xl font-extrabold text-slate-900">
+                  <h3 className="text-xl font-extrabold text-slate-800">
                     Campaign Published Successfully!
                   </h3>
                   <p className="text-xs text-slate-500 mt-1 max-w-md mx-auto">
@@ -2422,10 +2442,10 @@ export function AdCreationWizard({
                 </div>
 
                 {/* Published Campaign Metadata Summary */}
-                <div className="bg-slate-50 border border-slate-200 rounded-2xl p-4 text-left space-y-2.5 text-xs">
+                <div className="bg-slate-50 border border-slate-200 rounded-xl p-4 text-left space-y-2.5 text-xs">
                   <div className="flex items-center justify-between pb-2 border-b border-slate-200">
                     <span className="text-slate-500 font-medium">Campaign</span>
-                    <span className="font-bold text-slate-900 truncate max-w-[220px]">{campaignName}</span>
+                    <span className="font-bold text-slate-800 truncate max-w-[220px]">{campaignName}</span>
                   </div>
                   {createdAdResult?.metaCampaignId && (
                     <div className="flex items-center justify-between pb-2 border-b border-slate-200">
@@ -2452,7 +2472,7 @@ export function AdCreationWizard({
                   </div>
                   <div className="flex items-center justify-between">
                     <span className="text-slate-500 font-medium">Daily Budget</span>
-                    <span className="font-bold text-slate-900">{currency} {dailyBudgetDollars.toFixed(2)}/day</span>
+                    <span className="font-bold text-slate-800">{currency} {dailyBudgetDollars.toFixed(2)}/day</span>
                   </div>
                 </div>
 
@@ -2460,7 +2480,7 @@ export function AdCreationWizard({
                   <button
                     type="button"
                     onClick={() => onSuccess(createdAdResult)}
-                    className="w-full py-3 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs shadow-md shadow-emerald-600/20 transition-all flex items-center justify-center gap-2 cursor-pointer active:scale-[0.99]"
+                    className="w-full py-3 px-4 rounded-xl bg-[#008069] hover:bg-[#006a57] text-white font-bold text-xs shadow-xs transition-all flex items-center justify-center gap-2 cursor-pointer active:scale-[0.99]"
                   >
                     <Rocket className="w-4 h-4" />
                     View Live in Dashboard
@@ -2470,7 +2490,7 @@ export function AdCreationWizard({
             ) : submissionStatus === "error" ? (
               /* Error & Rollback View */
               <div className="space-y-5 animate-in zoom-in-95 duration-300">
-                <div className="w-16 h-16 rounded-2xl bg-rose-50 border-2 border-rose-300 text-rose-600 flex items-center justify-center mx-auto shadow-lg shadow-rose-500/10">
+                <div className="w-16 h-16 rounded-xl bg-rose-50 border-2 border-rose-300 text-rose-600 flex items-center justify-center mx-auto shadow-lg shadow-rose-500/10">
                   <AlertCircle className="w-9 h-9 text-rose-600" />
                 </div>
 
@@ -2478,7 +2498,7 @@ export function AdCreationWizard({
                   <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-bold bg-rose-100 text-rose-800 uppercase tracking-wider mb-2">
                     Publishing Halted
                   </span>
-                  <h3 className="text-xl font-extrabold text-slate-900">
+                  <h3 className="text-xl font-extrabold text-slate-800">
                     Meta API Configuration Rejection
                   </h3>
                   <p className="text-xs text-slate-500 mt-1 max-w-md mx-auto">
@@ -2487,7 +2507,7 @@ export function AdCreationWizard({
                 </div>
 
                 {/* Error Banner with Actionable Translation */}
-                <div className="bg-rose-50 border border-rose-200 rounded-2xl p-4 text-left space-y-3">
+                <div className="bg-rose-50 border border-rose-200 rounded-xl p-4 text-left space-y-3">
                   <div className="flex items-start gap-2.5 text-xs text-rose-900 font-medium leading-relaxed">
                     <AlertCircle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
                     <span>{submissionError || errorMessage || "An unexpected error occurred while communicating with Meta."}</span>
@@ -2495,7 +2515,7 @@ export function AdCreationWizard({
 
                   {/* Automatic Rollback Safeguard Explanation */}
                   <div className="bg-white rounded-xl p-3 border border-rose-200/80 text-[11px] text-slate-700 space-y-1">
-                    <div className="flex items-center gap-1.5 font-bold text-slate-900">
+                    <div className="flex items-center gap-1.5 font-bold text-slate-800">
                       <span>🛡️ Automated Rollback Safeguard Executed</span>
                     </div>
                     <p className="text-slate-600 leading-normal">
@@ -2521,7 +2541,7 @@ export function AdCreationWizard({
                   <button
                     type="button"
                     onClick={handleSubmit}
-                    className="flex-1 py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs shadow-md shadow-emerald-600/20 transition-all cursor-pointer"
+                    className="flex-1 py-2.5 px-4 rounded-xl bg-[#008069] hover:bg-[#006a57] text-white font-bold text-xs shadow-xs transition-all cursor-pointer"
                   >
                     Retry Publishing
                   </button>
@@ -2530,21 +2550,21 @@ export function AdCreationWizard({
             ) : (
               /* Staged 5-Stage Publishing Progress View */
               <div className="space-y-6">
-                <div className="w-14 h-14 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-600 flex items-center justify-center mx-auto shadow-xs">
+                <div className="w-14 h-14 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-600 flex items-center justify-center mx-auto shadow-xs">
                   <Loader2 className="w-7 h-7 text-emerald-600 animate-spin" />
                 </div>
 
                 <div>
-                  <h3 className="text-lg font-bold text-slate-900">
+                  <h3 className="text-lg font-bold text-slate-800">
                     Publishing to Meta Ads Network
                   </h3>
                   <p className="text-xs text-slate-500 mt-1">
-                    Orchestrating campaign, ad set, targeting, and creative assets across Meta Marketing API v26.0.
+                    Orchestrating campaign, ad set, targeting, and creative assets across Meta Marketing Network.
                   </p>
                 </div>
 
                 {/* Animated Percentage Progress Bar */}
-                <div className="space-y-1.5 bg-slate-50 p-3 rounded-2xl border border-slate-100">
+                <div className="space-y-1.5 bg-slate-50 p-3 rounded-xl border border-slate-100">
                   <div className="w-full bg-slate-200/80 rounded-full h-2 overflow-hidden">
                     <div
                       className="bg-emerald-600 h-2 rounded-full transition-all duration-500 ease-out"
@@ -2560,7 +2580,7 @@ export function AdCreationWizard({
                 </div>
 
                 {/* 5 Sequential Dependency Stages Checklist */}
-                <div className="space-y-2.5 text-left bg-slate-50 p-4 rounded-2xl border border-slate-100">
+                <div className="space-y-2.5 text-left bg-slate-50 p-4 rounded-xl border border-slate-100">
                   {[
                     {
                       stage: 1,

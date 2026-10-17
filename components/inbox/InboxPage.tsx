@@ -70,8 +70,14 @@ export const InboxPage: React.FC<InboxPageProps> = ({
   const [profileTemplateModalOpen, setProfileTemplateModalOpen] =
     useState(false);
   const [deleteModalOpen, setDeleteModalOpen] = useState(false);
+  const [conversationToDelete, setConversationToDelete] =
+    useState<ConversationItemData | null>(null);
+  const [deleteModalInitialStep, setDeleteModalInitialStep] =
+    useState<"choose" | "confirm-entire">("choose");
   const [isDeletingChat, setIsDeletingChat] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
+  const [isSelectionMode, setIsSelectionMode] = useState(false);
+  const [selectedMessageIds, setSelectedMessageIds] = useState<string[]>([]);
   const [activeTypingAgent, setActiveTypingAgent] = useState<{
     agentName: string;
     timeoutId?: NodeJS.Timeout;
@@ -79,6 +85,8 @@ export const InboxPage: React.FC<InboxPageProps> = ({
 
   useEffect(() => {
     setActiveTypingAgent(null);
+    setIsSelectionMode(false);
+    setSelectedMessageIds([]);
   }, [selectedId]);
 
   // Reference for active conversation in socket callbacks
@@ -146,8 +154,15 @@ export const InboxPage: React.FC<InboxPageProps> = ({
   // 2. Fetch Messages for selected conversation
   const fetchMessages = useCallback(async (convId: number) => {
     setLoadingMessages(true);
+    const start = Date.now();
     try {
-      const res = await fetch(`/api/conversations/${convId}/messages?limit=50`);
+      const res = await fetch(`/api/conversations/${convId}/messages?limit=50&t=${Date.now()}`, {
+        cache: "no-store",
+        headers: {
+          "Cache-Control": "no-cache, no-store, must-revalidate",
+          Pragma: "no-cache",
+        },
+      });
       const json = await res.json();
       if (json.success && json.data) {
         const rawMsgs: MessageItemData[] = json.data.messages || [];
@@ -169,14 +184,25 @@ export const InboxPage: React.FC<InboxPageProps> = ({
     } catch (err) {
       console.error("[Inbox]: Error fetching messages:", err);
     } finally {
+      const elapsed = Date.now() - start;
+      if (elapsed < 300) {
+        await new Promise((r) => setTimeout(r, 300 - elapsed));
+      }
       setLoadingMessages(false);
     }
-  }, []);
+  }, [markConversationAsRead]);
 
   // 1. Fetch Conversations List (contacts & active threads)
   const fetchConversations = useCallback(async () => {
+    setLoadingConversations(true);
     try {
-      const res = await fetch("/api/conversations");
+      const res = await fetch(`/api/conversations?t=${Date.now()}`, {
+        cache: "no-store",
+        headers: {
+          "Cache-Control": "no-cache, no-store, must-revalidate",
+          Pragma: "no-cache",
+        },
+      });
       const json = await res.json();
       if (json.success && Array.isArray(json.data)) {
         setConversations(json.data);
@@ -205,6 +231,38 @@ export const InboxPage: React.FC<InboxPageProps> = ({
       setLoadingConversations(false);
     }
   }, [initialPhone, fetchMessages]);
+
+  // Dedicated manual refresh handler with minimum visual spin feedback
+  const handleRefreshConversations = async () => {
+    if (loadingConversations) return;
+    setLoadingConversations(true);
+    const start = Date.now();
+    try {
+      const res = await fetch(`/api/conversations?t=${Date.now()}`, {
+        cache: "no-store",
+        headers: {
+          "Cache-Control": "no-cache, no-store, must-revalidate",
+          Pragma: "no-cache",
+        },
+      });
+      const json = await res.json();
+      if (json.success && Array.isArray(json.data)) {
+        setConversations(json.data);
+      }
+      // If a chat is active, also refresh its messages & service window
+      if (selectedIdRef.current) {
+        await fetchMessages(selectedIdRef.current);
+      }
+    } catch (err) {
+      console.error("[Inbox]: Error refreshing conversations:", err);
+    } finally {
+      const elapsed = Date.now() - start;
+      if (elapsed < 500) {
+        await new Promise((r) => setTimeout(r, 500 - elapsed));
+      }
+      setLoadingConversations(false);
+    }
+  };
 
   useEffect(() => {
     fetchConversations();
@@ -372,9 +430,18 @@ export const InboxPage: React.FC<InboxPageProps> = ({
             ? current.unreadCount + 1
             : current.unreadCount;
 
+        const isUnsupportedMsg =
+          newMsg.messageType === "unsupported" ||
+          Boolean((newMsg.metadata as any)?.isUnsupported) ||
+          Boolean(newMsg.content?.startsWith("[Unsupported message"));
+
+        const cleanSnippet = isUnsupportedMsg
+          ? "Unsupported message"
+          : newMsg.content || current.message;
+
         updated[index] = {
           ...current,
-          message: newMsg.content || current.message,
+          message: cleanSnippet,
           lastMessageAt: newMsg.createdAt,
           unreadCount: newUnread,
         };
@@ -571,6 +638,16 @@ export const InboxPage: React.FC<InboxPageProps> = ({
         prev.filter((c) => String(c.id) !== String(conversationId))
       );
     },
+    onMessagesDeleted: ({ conversationId, messageIds }) => {
+      if (
+        selectedIdRef.current !== null &&
+        String(selectedIdRef.current) === String(conversationId)
+      ) {
+        const idSet = new Set(messageIds);
+        setMessages((prev) => prev.filter((m) => !idSet.has(m.id)));
+        setSelectedMessageIds((prev) => prev.filter((id) => !idSet.has(id)));
+      }
+    },
   });
 
 
@@ -632,12 +709,13 @@ export const InboxPage: React.FC<InboxPageProps> = ({
     }
   }, [socketStatus]);
 
-  // 6. Send Free-Form Text or Media Message (with Optimistic UI & Quoted Context)
+  // 6. Send Free-Form Text, Media, or Interactive Message (with Optimistic UI & Quoted Context)
   const handleSendMessage = async (
     text: string,
     mediaAttachment?: MediaAttachment,
     replyToMessageId?: string,
     previewUrl?: boolean,
+    interactiveData?: any,
   ) => {
     if (!selectedId) return;
 
@@ -665,14 +743,17 @@ export const InboxPage: React.FC<InboxPageProps> = ({
       conversationId: selectedId,
       businessId: user.id,
       direction: "outbound",
-      messageType: mediaAttachment?.mediaType || "text",
+      messageType: interactiveData ? "interactive" : (mediaAttachment?.mediaType || "text"),
       content:
-        text || (mediaAttachment ? `[${mediaAttachment.mediaType}]` : ""),
+        text || (interactiveData ? (interactiveData.body?.text || "[Interactive Message]") : (mediaAttachment ? `[${mediaAttachment.mediaType}]` : "")),
       mediaUrl: mediaAttachment?.mediaUrl,
       mediaMimeType: mediaAttachment?.mediaMimeType,
       duration: mediaAttachment?.duration,
       status: "pending",
-      metadata: optimisticReplyContext ? { replyTo: optimisticReplyContext } : undefined,
+      metadata: {
+        ...(optimisticReplyContext ? { replyTo: optimisticReplyContext } : {}),
+        ...(interactiveData ? { interactive: interactiveData, interactiveType: interactiveData.type } : {}),
+      },
       createdAt: new Date().toISOString(),
       isOptimistic: true,
     };
@@ -696,6 +777,7 @@ export const InboxPage: React.FC<InboxPageProps> = ({
           duration: mediaAttachment?.duration,
           replyToMessageId,
           previewUrl,
+          interactiveData,
         }),
       });
 
@@ -902,29 +984,116 @@ export const InboxPage: React.FC<InboxPageProps> = ({
   };
 
   const handleConfirmDeleteChat = async () => {
-    if (!selectedId) return;
+    const target = conversationToDelete || activeConversation;
+    if (!target) return;
+    const targetId = target.id;
+
     setIsDeletingChat(true);
     setDeleteError(null);
     try {
-      const res = await fetch(`/api/conversations/${selectedId}`, {
+      const res = await fetch(`/api/conversations/${targetId}`, {
         method: "DELETE",
       });
       const json = await res.json();
       if (!res.ok || !json.success) {
         throw new Error(json.error || "Failed to delete chat.");
       }
-      const deletedId = selectedId;
       setDeleteModalOpen(false);
-      setSelectedId(null);
-      setMessages([]);
-      setServiceWindow(undefined);
-      setMobileShowChat(false);
-      setShowProfile(false);
-      setConversations((prev) => prev.filter((c) => c.id !== deletedId));
+      setConversationToDelete(null);
+
+      if (selectedId === targetId) {
+        setSelectedId(null);
+        setMessages([]);
+        setServiceWindow(undefined);
+        setMobileShowChat(false);
+        setShowProfile(false);
+      }
+      setConversations((prev) => prev.filter((c) => c.id !== targetId));
     } catch (err) {
       console.error("[Inbox]: Error deleting chat:", err);
       setDeleteError(
         err instanceof Error ? err.message : "Failed to delete chat."
+      );
+    } finally {
+      setIsDeletingChat(false);
+    }
+  };
+
+  const handleToggleSelectMessage = (messageId: string) => {
+    setSelectedMessageIds((prev) => {
+      const exists = prev.includes(messageId);
+      const next = exists ? prev.filter((id) => id !== messageId) : [...prev, messageId];
+      if (!isSelectionMode && next.length > 0) {
+        setIsSelectionMode(true);
+      }
+      return next;
+    });
+  };
+
+  const handleSelectAllMessages = () => {
+    if (selectedMessageIds.length === messages.length && messages.length > 0) {
+      setSelectedMessageIds([]);
+    } else {
+      setSelectedMessageIds(messages.map((m) => m.id));
+    }
+  };
+
+  const handleCancelSelection = () => {
+    setIsSelectionMode(false);
+    setSelectedMessageIds([]);
+  };
+
+  const handleConfirmDeleteSelectedMessages = async () => {
+    if (!selectedId || selectedMessageIds.length === 0) return;
+    setIsDeletingChat(true);
+    setDeleteError(null);
+    try {
+      const res = await fetch("/api/messages", {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          conversationId: selectedId,
+          messageIds: selectedMessageIds,
+        }),
+      });
+      const json = await res.json();
+      if (!res.ok || !json.success) {
+        throw new Error(json.error || "Failed to delete selected messages.");
+      }
+
+      const deletedIds = new Set(selectedMessageIds);
+      setMessages((prev) => prev.filter((m) => !deletedIds.has(m.id)));
+      setSelectedMessageIds([]);
+      setIsSelectionMode(false);
+      setDeleteModalOpen(false);
+
+      if (json.remainingLastMessage !== undefined) {
+        const remaining = json.remainingLastMessage;
+        setConversations((prev) =>
+          prev.map((c) => {
+            if (c.id === selectedId) {
+              const isRemainingUnsupported =
+                remaining?.messageType === "unsupported" ||
+                remaining?.content?.startsWith("[Unsupported message");
+              const remainingSnippet = isRemainingUnsupported
+                ? "Unsupported message"
+                : remaining
+                ? remaining.content || `[${remaining.messageType}]`
+                : "";
+              return {
+                ...c,
+                message: remainingSnippet,
+                lastMessageAt: remaining ? new Date(remaining.createdAt) : c.lastMessageAt,
+              };
+            }
+            return c;
+          })
+        );
+      }
+    } catch (err) {
+      console.error("[Inbox]: Error deleting selected messages:", err);
+      setDeleteError(
+        err instanceof Error ? err.message : "Failed to delete selected messages."
       );
     } finally {
       setIsDeletingChat(false);
@@ -978,12 +1147,18 @@ export const InboxPage: React.FC<InboxPageProps> = ({
             conversations={conversations}
             selectedId={selectedId}
             onSelect={handleSelectConversation}
+            onDeleteConversation={(conv) => {
+              setConversationToDelete(conv);
+              setDeleteModalInitialStep("confirm-entire");
+              setDeleteError(null);
+              setDeleteModalOpen(true);
+            }}
             search={search}
             onSearchChange={setSearch}
             activeFilter={activeFilter}
             onFilterChange={setActiveFilter}
             loading={loadingConversations}
-            onRefresh={fetchConversations}
+            onRefresh={handleRefreshConversations}
           />
         </div>
 
@@ -1012,6 +1187,17 @@ export const InboxPage: React.FC<InboxPageProps> = ({
               isProfileOpen={showProfile}
               activeTypingAgent={activeTypingAgent?.agentName}
               onDeleteChat={() => {
+                setConversationToDelete(activeConversation || null);
+                setDeleteModalInitialStep("choose");
+                setDeleteError(null);
+                setDeleteModalOpen(true);
+              }}
+              isSelectionMode={isSelectionMode}
+              selectedMessageIds={selectedMessageIds}
+              onToggleSelectMessage={handleToggleSelectMessage}
+              onSelectAllMessages={handleSelectAllMessages}
+              onCancelSelection={handleCancelSelection}
+              onDeleteSelectedMessages={() => {
                 setDeleteError(null);
                 setDeleteModalOpen(true);
               }}
@@ -1071,17 +1257,36 @@ export const InboxPage: React.FC<InboxPageProps> = ({
       )}
 
       {/* Delete Chat Confirmation Modal */}
-      {activeConversation && deleteModalOpen && (
+      {(conversationToDelete || activeConversation) && deleteModalOpen && (
         <DeleteChatModal
           isOpen={deleteModalOpen}
-          conversation={activeConversation}
+          initialStep={deleteModalInitialStep}
+          conversation={(conversationToDelete || activeConversation)!}
           onClose={() => {
-            if (!isDeletingChat) setDeleteModalOpen(false);
+            if (!isDeletingChat) {
+              setDeleteModalOpen(false);
+              setConversationToDelete(null);
+            }
           }}
-          onConfirmDelete={handleConfirmDeleteChat}
+          onConfirmDeleteEntireChat={handleConfirmDeleteChat}
+          onStartSelectionMode={() => {
+            setDeleteModalOpen(false);
+            const target = conversationToDelete || activeConversation;
+            if (target && target.id !== selectedId) {
+              handleSelectConversation(target);
+            }
+            setConversationToDelete(null);
+            setIsSelectionMode(true);
+          }}
+          onConfirmDeleteSelectedMessages={handleConfirmDeleteSelectedMessages}
+          selectedMessageCount={selectedMessageIds.length}
           isDeleting={isDeletingChat}
           error={deleteError}
-          messageCount={messages.length}
+          messageCount={
+            conversationToDelete && conversationToDelete.id !== selectedId
+              ? undefined
+              : messages.length
+          }
         />
       )}
     </div>

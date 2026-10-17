@@ -12,7 +12,7 @@ function VideoNode({ data, selected }: NodeProps) {
 
   return (
     <div
-      className={`w-72 rounded-2xl bg-white border transition-all duration-200 shadow-xs ${
+      className={`w-72 rounded-xl bg-white border transition-all duration-200 shadow-xs ${
         selected
           ? "border-purple-500 ring-2 ring-purple-500/20 shadow-md"
           : "border-slate-200/90 hover:border-slate-300 hover:shadow-xs"
@@ -26,9 +26,9 @@ function VideoNode({ data, selected }: NodeProps) {
       />
 
       {/* Node Header */}
-      <div className="flex items-center justify-between px-3.5 py-2.5 bg-slate-50/80 border-b border-slate-100 rounded-t-2xl">
+      <div className="flex items-center justify-between px-3.5 py-2.5 bg-slate-50/80 border-b border-slate-100 rounded-t-xl">
         <div className="flex items-center gap-2">
-          <div className="w-6 h-6 rounded-lg bg-purple-600 text-white flex items-center justify-center shadow-2xs">
+          <div className="w-6 h-6 rounded-md bg-purple-600 text-white flex items-center justify-center shadow-2xs">
             <VideoIcon className="w-3.5 h-3.5 stroke-[2.5]" />
           </div>
           <span className="text-xs font-semibold text-slate-800">Video</span>
@@ -42,7 +42,7 @@ function VideoNode({ data, selected }: NodeProps) {
       <div className="p-3.5 space-y-2">
         {filename ? (
           <div className="space-y-2">
-            <div className="flex items-center gap-2.5 p-2.5 bg-slate-50 border border-slate-200 rounded-xl">
+            <div className="flex items-center gap-2.5 p-2.5 bg-slate-50 border border-slate-200 rounded-lg">
               <div className="w-7 h-7 rounded-lg bg-purple-100 text-purple-700 flex items-center justify-center shrink-0">
                 <VideoIcon className="w-4 h-4" />
               </div>
@@ -60,7 +60,7 @@ function VideoNode({ data, selected }: NodeProps) {
             )}
           </div>
         ) : (
-          <div className="p-4 rounded-xl border border-dashed border-slate-200 text-center text-xs text-slate-400 bg-slate-50/50 flex flex-col items-center gap-1.5">
+          <div className="p-4 rounded-lg border border-dashed border-slate-200 text-center text-xs text-slate-400 bg-slate-50/50 flex flex-col items-center gap-1.5">
             <VideoIcon className="w-5 h-5 text-slate-300 stroke-[1.5]" />
             <span>Select video in editor</span>
           </div>

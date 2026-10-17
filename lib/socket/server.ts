@@ -230,6 +230,35 @@ export function emitConversationDeleted(userId: string, conversationId: number):
 }
 
 /**
+ * Broadcast messages deleted event across processes
+ */
+export function emitMessagesDeleted(
+  userId: string,
+  conversationId: number,
+  messageIds: string[]
+): void {
+  const payload = { conversationId, messageIds };
+  publishRealtimeEvent("messages:deleted", userId, payload, conversationId)
+    .then((published) => {
+      if (!published) {
+        const io = getSocketServer();
+        if (!io) return;
+        let target = io.to(`user:${userId}`);
+        if (conversationId) target = target.to(`conversation:${conversationId}`);
+        target.emit("messages:deleted", payload);
+      }
+    })
+    .catch((err) => {
+      console.warn("[emitMessagesDeleted PubSub Warning]:", err);
+      const io = getSocketServer();
+      if (!io) return;
+      let target = io.to(`user:${userId}`);
+      if (conversationId) target = target.to(`conversation:${conversationId}`);
+      target.emit("messages:deleted", payload);
+    });
+}
+
+/**
  * Broadcast agent typing presence across processes
  */
 export function emitAgentTyping(

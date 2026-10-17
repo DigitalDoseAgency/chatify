@@ -36,15 +36,15 @@ export default function DeleteTemplateModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs animate-in fade-in duration-150"
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-emerald-950/40 backdrop-blur-xs animate-in fade-in duration-150"
       onClick={onClose}
     >
       <div
-        className="relative w-full max-w-md bg-white rounded-3xl shadow-2xl border border-slate-200 p-6 overflow-hidden space-y-4"
+        className="relative w-full max-w-md bg-white rounded-xl shadow-xl border border-slate-200 p-6 overflow-hidden space-y-4"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Warning Icon Badge */}
-        <div className="w-12 h-12 rounded-2xl bg-red-50 border border-red-200 text-red-600 flex items-center justify-center mx-auto shadow-xs">
+        <div className="w-11 h-11 rounded-lg bg-red-50 border border-red-200 text-red-600 flex items-center justify-center mx-auto shadow-xs">
           <svg
             xmlns="http://www.w3.org/2000/svg"
             viewBox="0 0 24 24"
@@ -53,7 +53,7 @@ export default function DeleteTemplateModal({
             strokeWidth="2"
             strokeLinecap="round"
             strokeLinejoin="round"
-            className="w-6 h-6"
+            className="w-5 h-5"
           >
             <path d="M3 6h18m-2 0v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6m3 0V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2" />
             <line x1="10" y1="11" x2="10" y2="17" />
@@ -62,11 +62,11 @@ export default function DeleteTemplateModal({
         </div>
 
         {/* Content */}
-        <div className="text-center space-y-2">
-          <h3 className="text-lg font-bold text-slate-900 tracking-tight">
+        <div className="text-center space-y-1.5">
+          <h3 className="text-lg font-bold text-emerald-950 tracking-tight">
             Delete Message Template
           </h3>
-          <p className="text-xs text-slate-500 leading-relaxed">
+          <p className="text-xs text-slate-600 leading-relaxed">
             Are you sure you want to permanently delete template{" "}
             <span className="font-mono font-bold text-slate-800 bg-slate-100 px-1.5 py-0.5 rounded">
               {template.name}
@@ -76,10 +76,10 @@ export default function DeleteTemplateModal({
         </div>
 
         {/* Template Quick Summary Card */}
-        <div className="p-3.5 bg-slate-50 rounded-2xl border border-slate-200/90 text-xs space-y-1.5">
+        <div className="p-3.5 bg-slate-50 rounded-lg border border-slate-200 text-xs space-y-1.5">
           <div className="flex items-center justify-between text-slate-600">
             <span className="font-semibold">Category:</span>
-            <span className="font-bold text-slate-900">{template.category}</span>
+            <span className="font-bold text-emerald-950">{template.category}</span>
           </div>
           <div className="flex items-center justify-between text-slate-600">
             <span className="font-semibold">Language:</span>
@@ -87,7 +87,7 @@ export default function DeleteTemplateModal({
           </div>
           <div className="flex items-center justify-between text-slate-600">
             <span className="font-semibold">Status:</span>
-            <span className="font-bold text-emerald-600">{template.status}</span>
+            <span className="font-bold text-emerald-700">{template.status}</span>
           </div>
           <div className="flex items-center justify-between text-slate-600">
             <span className="font-semibold">Template ID:</span>
@@ -96,7 +96,7 @@ export default function DeleteTemplateModal({
         </div>
 
         {/* Danger Alert Notice */}
-        <div className="p-3 bg-red-50/80 rounded-xl border border-red-200/90 text-[11px] text-red-700 leading-normal flex items-start gap-2">
+        <div className="p-3 bg-red-50/80 rounded-lg border border-red-200 text-[11px] text-red-700 leading-normal flex items-start gap-2">
           <svg
             xmlns="http://www.w3.org/2000/svg"
             viewBox="0 0 20 20"
@@ -110,17 +110,17 @@ export default function DeleteTemplateModal({
             />
           </svg>
           <div>
-            <strong>Permanent Action:</strong> This will delete this template across all languages from Meta Graph API. Campaigns that reference this template will no longer be able to broadcast it.
+            <strong>Permanent Action:</strong> This will delete this template across all languages from your WhatsApp Business Account. Campaigns that reference this template will no longer be able to broadcast it.
           </div>
         </div>
 
         {/* Action Buttons */}
-        <div className="grid grid-cols-2 gap-3 pt-2">
+        <div className="grid grid-cols-2 gap-2.5 pt-1">
           <button
             type="button"
             onClick={onClose}
             disabled={isDeleting}
-            className="w-full py-2.5 rounded-xl border border-slate-200 text-xs font-semibold text-slate-700 bg-white hover:bg-slate-50 transition-colors cursor-pointer"
+            className="w-full py-2 rounded-lg border border-slate-200 text-xs font-semibold text-slate-700 bg-white hover:bg-slate-50 transition-colors cursor-pointer shadow-2xs hover:border-slate-300"
           >
             Cancel
           </button>
@@ -128,12 +128,12 @@ export default function DeleteTemplateModal({
             type="button"
             onClick={onConfirm}
             disabled={isDeleting}
-            className="w-full inline-flex items-center justify-center gap-2 py-2.5 rounded-xl text-xs font-bold text-white bg-red-600 hover:bg-red-700 shadow-md shadow-red-600/20 transition-all cursor-pointer disabled:opacity-50"
+            className="w-full inline-flex items-center justify-center gap-1.5 py-2 rounded-lg text-xs font-semibold text-white bg-red-600 hover:bg-red-700 shadow-sm transition-all cursor-pointer disabled:opacity-50"
           >
             {isDeleting ? (
               <>
                 <svg
-                  className="animate-spin -ml-1 mr-1 h-4 w-4 text-white"
+                  className="animate-spin -ml-1 mr-1 h-3.5 w-3.5 text-white"
                   xmlns="http://www.w3.org/2000/svg"
                   fill="none"
                   viewBox="0 0 24 24"

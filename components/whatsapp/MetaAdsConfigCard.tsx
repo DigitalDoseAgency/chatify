@@ -331,7 +331,7 @@ export default function MetaAdsConfigCard({
             <h3 className="text-xs font-bold text-slate-900 uppercase tracking-wider">
               Diagnostic Health Check
             </h3>
-            <span className="text-[11px] text-slate-400">Graph API v26.0</span>
+            <span className="text-[11px] text-slate-400 font-medium">Meta Cloud Sync</span>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3 text-xs">

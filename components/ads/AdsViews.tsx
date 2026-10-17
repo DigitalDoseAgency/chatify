@@ -96,7 +96,7 @@ function CleanChartTooltip({
 
   return (
     <div className="bg-white text-slate-800 p-3 rounded-xl shadow-lg border border-slate-200/90 text-xs space-y-1.5 min-w-[170px] pointer-events-none">
-      <p className="font-bold text-slate-900 border-b border-slate-100 pb-1 text-xs truncate max-w-[220px]">
+      <p className="font-bold text-slate-800 border-b border-slate-100 pb-1 text-xs truncate max-w-[220px]">
         {label}
       </p>
       <div className="space-y-1 pt-0.5">
@@ -124,7 +124,7 @@ function CleanChartTooltip({
                 />
                 {name}:
               </span>
-              <span className="font-mono font-bold text-slate-900">{val}</span>
+              <span className="font-mono font-bold text-slate-800">{val}</span>
             </div>
           );
         })}
@@ -232,15 +232,15 @@ export function AdsOverviewView({
   return (
     <div className="space-y-6">
       {/* Top Banner Card */}
-      <div className="rounded-3xl bg-white border border-slate-200/90 shadow-xs p-6">
+      <div className="rounded-xl bg-white border border-slate-200/90 shadow-xs p-6">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="flex items-center gap-3.5">
-            <div className="w-12 h-12 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0 border border-emerald-100">
+            <div className="w-12 h-12 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0 border border-emerald-100">
               <Megaphone className="w-6 h-6" />
             </div>
             <div>
               <div className="flex items-center gap-2 flex-wrap">
-                <h2 className="text-lg font-bold text-slate-900">
+                <h2 className="text-lg font-bold text-slate-800">
                   Meta Click to WhatsApp Ads
                 </h2>
                 {adAccountId && (
@@ -296,8 +296,8 @@ export function AdsOverviewView({
       {/* KPI Cards Grid */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         {/* Card 1: Active Campaigns */}
-        <div className="bg-white border border-slate-200/90 rounded-2xl p-4 sm:p-5 shadow-xs flex items-center gap-3.5">
-          <div className="w-10 h-10 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0 border border-emerald-100">
+        <div className="bg-white border border-slate-200/90 rounded-xl p-4 sm:p-5 shadow-xs flex items-center gap-3.5">
+          <div className="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0 border border-emerald-100">
             <Activity className="w-5 h-5" />
           </div>
           <div>
@@ -305,7 +305,7 @@ export function AdsOverviewView({
               Active Campaigns
             </span>
             <div className="flex items-baseline gap-1.5">
-              <span className="text-xl font-extrabold text-slate-900">
+              <span className="text-xl font-extrabold text-slate-800">
                 {activeCampaignsCount}
               </span>
               <span className="text-[11px] text-slate-400">
@@ -316,8 +316,8 @@ export function AdsOverviewView({
         </div>
 
         {/* Card 2: Total Results / Conversations */}
-        <div className="bg-white border border-slate-200/90 rounded-2xl p-4 sm:p-5 shadow-xs flex items-center gap-3.5">
-          <div className="w-10 h-10 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0 border border-emerald-100">
+        <div className="bg-white border border-slate-200/90 rounded-xl p-4 sm:p-5 shadow-xs flex items-center gap-3.5">
+          <div className="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0 border border-emerald-100">
             <MessageCircle className="w-5 h-5" />
           </div>
           <div>
@@ -325,7 +325,7 @@ export function AdsOverviewView({
               Total Results / Leads
             </span>
             <div className="flex items-baseline gap-2">
-              <span className="text-xl font-extrabold text-slate-900">
+              <span className="text-xl font-extrabold text-slate-800">
                 {totalResults.toLocaleString()}
               </span>
               <span className="text-[10px] text-emerald-700 bg-emerald-50 px-1.5 py-0.5 rounded-md font-bold border border-emerald-200/60">
@@ -336,8 +336,8 @@ export function AdsOverviewView({
         </div>
 
         {/* Card 3: Total Spend */}
-        <div className="bg-white border border-slate-200/90 rounded-2xl p-4 sm:p-5 shadow-xs flex items-center gap-3.5">
-          <div className="w-10 h-10 rounded-2xl bg-amber-50 text-amber-600 flex items-center justify-center shrink-0 border border-amber-100">
+        <div className="bg-white border border-slate-200/90 rounded-xl p-4 sm:p-5 shadow-xs flex items-center gap-3.5">
+          <div className="w-10 h-10 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center shrink-0 border border-amber-100">
             <CreditCard className="w-5 h-5" />
           </div>
           <div>
@@ -345,7 +345,7 @@ export function AdsOverviewView({
               Total Spend
             </span>
             <div className="flex items-baseline gap-1.5">
-              <span className="text-xl font-extrabold text-slate-900">
+              <span className="text-xl font-extrabold text-slate-800">
                 {formatCurrencyAmount(totalSpend, primaryCurrency)}
               </span>
               <span className="text-[11px] text-slate-400">
@@ -356,8 +356,8 @@ export function AdsOverviewView({
         </div>
 
         {/* Card 4: Avg Cost / Result */}
-        <div className="bg-white border border-slate-200/90 rounded-2xl p-4 sm:p-5 shadow-xs flex items-center gap-3.5">
-          <div className="w-10 h-10 rounded-2xl bg-sky-50 text-sky-600 flex items-center justify-center shrink-0 border border-sky-100">
+        <div className="bg-white border border-slate-200/90 rounded-xl p-4 sm:p-5 shadow-xs flex items-center gap-3.5">
+          <div className="w-10 h-10 rounded-xl bg-sky-50 text-sky-600 flex items-center justify-center shrink-0 border border-sky-100">
             <TrendingUp className="w-5 h-5" />
           </div>
           <div>
@@ -365,7 +365,7 @@ export function AdsOverviewView({
               Avg Cost / Result
             </span>
             <div className="flex items-baseline gap-1.5">
-              <span className="text-xl font-extrabold text-slate-900">
+              <span className="text-xl font-extrabold text-slate-800">
                 {formatCurrencyAmount(avgCostPerResult, primaryCurrency)}
               </span>
               <span className="text-[11px] text-slate-400">/ result</span>
@@ -375,16 +375,16 @@ export function AdsOverviewView({
       </div>
 
       {/* 72-Hour Free Conversation Window Banner - Clean light theme */}
-      <div className="rounded-2xl bg-gradient-to-r from-emerald-50 via-teal-50/70 to-emerald-50 border border-emerald-200/90 text-slate-800 p-5 sm:p-6 shadow-xs relative overflow-hidden">
+      <div className="rounded-xl bg-gradient-to-r from-emerald-50 via-teal-50/70 to-emerald-50 border border-emerald-200/90 text-slate-800 p-5 sm:p-6 shadow-xs relative overflow-hidden">
         <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div className="space-y-1 max-w-xl">
             <div className="flex items-center gap-2">
-              <Sparkles className="w-4 h-4 text-emerald-600" />
+              <MessageCircle className="w-4 h-4 text-emerald-600" />
               <span className="text-xs font-bold uppercase tracking-wider text-emerald-800">
                 Meta 72-Hour Free Window Policy
               </span>
             </div>
-            <h3 className="text-base sm:text-lg font-bold text-slate-900">
+            <h3 className="text-base sm:text-lg font-bold text-slate-800">
               Free Messaging for CTWA Leads
             </h3>
             <p className="text-xs text-slate-600 leading-relaxed">
@@ -414,12 +414,12 @@ export function AdsOverviewView({
 
       {/* Top Campaigns Performance Quick Chart */}
       {isMounted && overviewChartData.length > 0 && (
-        <div className="bg-white border border-slate-200/90 rounded-3xl p-6 shadow-xs space-y-4">
+        <div className="bg-white border border-slate-200/90 rounded-xl p-6 shadow-xs space-y-4">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
             <div>
               <div className="flex items-center gap-2">
                 <BarChart3 className="w-4 h-4 text-emerald-600" />
-                <h3 className="text-sm font-bold text-slate-900">
+                <h3 className="text-sm font-bold text-slate-800">
                   Campaign Performance Overview
                 </h3>
               </div>
@@ -479,10 +479,10 @@ export function AdsOverviewView({
       )}
 
       {/* Recent Campaigns Section */}
-      <div className="bg-white border border-slate-200/90 rounded-3xl p-6 shadow-xs space-y-4">
+      <div className="bg-white border border-slate-200/90 rounded-xl p-6 shadow-xs space-y-4">
         <div className="flex items-center justify-between">
           <div>
-            <h3 className="text-sm font-bold text-slate-900">
+            <h3 className="text-sm font-bold text-slate-800">
               Recent Campaigns
             </h3>
             <p className="text-xs text-slate-500 mt-0.5">
@@ -500,7 +500,7 @@ export function AdsOverviewView({
         </div>
 
         {recentAds.length === 0 ? (
-          <div className="text-center py-8 border border-dashed border-slate-200 rounded-2xl">
+          <div className="text-center py-8 border border-dashed border-slate-200 rounded-xl">
             <Megaphone className="w-8 h-8 text-slate-300 mx-auto mb-2" />
             <p className="text-xs font-semibold text-slate-700">
               No campaigns found
@@ -534,7 +534,7 @@ export function AdsOverviewView({
                     key={ad.id}
                     className="hover:bg-slate-50/70 transition-colors"
                   >
-                    <td className="py-3 pl-2 font-semibold text-slate-900">
+                    <td className="py-3 pl-2 font-semibold text-slate-800">
                       {ad.name}
                     </td>
                     <td className="py-3">
@@ -612,15 +612,15 @@ export function AdAccountsView({
   return (
     <div className="space-y-6">
       {/* Account Details Card */}
-      <div className="rounded-3xl bg-white border border-slate-200/90 p-6 shadow-xs">
+      <div className="rounded-xl bg-white border border-slate-200/90 p-6 shadow-xs">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 border-b border-slate-100">
           <div className="flex items-center gap-3">
-            <div className="w-12 h-12 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0 border border-emerald-100">
+            <div className="w-12 h-12 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0 border border-emerald-100">
               <CreditCard className="w-6 h-6" />
             </div>
             <div>
               <div className="flex items-center gap-2">
-                <h3 className="text-base font-bold text-slate-900">
+                <h3 className="text-base font-bold text-slate-800">
                   {businessName} Meta Ad Account
                 </h3>
                 <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
@@ -710,14 +710,14 @@ export function AdAccountsView({
       </div>
 
       {/* Permissions & Scopes Card */}
-      <div className="rounded-3xl bg-white border border-slate-200/90 p-6 shadow-xs space-y-4">
-        <h4 className="text-sm font-bold text-slate-900">
+      <div className="rounded-xl bg-white border border-slate-200/90 p-6 shadow-xs space-y-4">
+        <h4 className="text-sm font-bold text-slate-800">
           Meta Marketing API Permissions & Scopes
         </h4>
         <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3">
           {[
             { scope: "ads_management", label: "Ads Management", active: true },
-            { scope: "ads_read", label: "Ads Read Telemetry", active: true },
+            { scope: "ads_read", label: "Ads Read Access", active: true },
             {
               scope: "pages_show_list",
               label: "Facebook Pages Access",
@@ -770,14 +770,14 @@ export function AdSetsView({
 
   return (
     <div className="space-y-6">
-      <div className="rounded-3xl bg-white border border-slate-200/90 p-6 shadow-xs">
+      <div className="rounded-xl bg-white border border-slate-200/90 p-6 shadow-xs">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-slate-100">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0 border border-emerald-100">
+            <div className="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0 border border-emerald-100">
               <Layers className="w-5 h-5" />
             </div>
             <div>
-              <h3 className="text-base font-bold text-slate-900">
+              <h3 className="text-base font-bold text-slate-800">
                 Ad Sets ({ads.length})
               </h3>
               <p className="text-xs text-slate-500 mt-0.5">
@@ -832,7 +832,7 @@ export function AdSetsView({
                         <button
                           type="button"
                           onClick={() => setInspectingAd(ad)}
-                          className="font-bold text-slate-900 block truncate text-left hover:text-emerald-700 hover:underline cursor-pointer"
+                          className="font-bold text-slate-800 block truncate text-left hover:text-emerald-700 hover:underline cursor-pointer"
                         >
                           {insights.adSetName || `${ad.name} - Ad Set`}
                         </button>
@@ -876,7 +876,7 @@ export function AdSetsView({
                       </td>
                       <td className="py-3.5">
                         <div className="space-y-0.5">
-                          <span className="font-bold text-slate-900 block">
+                          <span className="font-bold text-slate-800 block">
                             {formatCurrencyAmount(insights.spend || 0, ad.currency)}
                           </span>
                           <span className="text-[10px] text-emerald-700 font-semibold block">
@@ -899,7 +899,7 @@ export function AdSetsView({
                         <button
                           type="button"
                           onClick={() => setInspectingAd(ad)}
-                          title="Inspect full Meta Ad Set data & raw JSON"
+                          title="View Ad Set details"
                           className="p-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 hover:text-emerald-700 transition-all inline-flex items-center shadow-2xs cursor-pointer"
                         >
                           <Info className="w-3.5 h-3.5" />
@@ -938,18 +938,18 @@ export function IndividualAdsView({ ads, onCreateAd }: IndividualAdsViewProps) {
 
   return (
     <div className="space-y-6">
-      <div className="rounded-3xl bg-white border border-slate-200/90 p-6 shadow-xs">
+      <div className="rounded-xl bg-white border border-slate-200/90 p-6 shadow-xs">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-slate-100">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0 border border-emerald-100">
+            <div className="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0 border border-emerald-100">
               <MousePointerClick className="w-5 h-5" />
             </div>
             <div>
-              <h3 className="text-base font-bold text-slate-900">
+              <h3 className="text-base font-bold text-slate-800">
                 Ads ({ads.length})
               </h3>
               <p className="text-xs text-slate-500 mt-0.5">
-                Individual Click-to-WhatsApp ad units, creative copy, welcome experience, and live delivery telemetry.
+                Individual Click-to-WhatsApp ad units, creative copy, welcome experience, and live delivery performance.
               </p>
             </div>
           </div>
@@ -1018,7 +1018,7 @@ export function IndividualAdsView({ ads, onCreateAd }: IndividualAdsViewProps) {
                             <button
                               type="button"
                               onClick={() => setInspectingAd(ad)}
-                              className="font-semibold text-slate-900 block truncate max-w-[180px] text-left hover:text-emerald-700 hover:underline cursor-pointer"
+                              className="font-semibold text-slate-800 block truncate max-w-[180px] text-left hover:text-emerald-700 hover:underline cursor-pointer"
                               title={ad.name}
                             >
                               {ad.name}
@@ -1057,7 +1057,7 @@ export function IndividualAdsView({ ads, onCreateAd }: IndividualAdsViewProps) {
                         </span>
                       </td>
                       <td className="py-3.5">
-                        <span className="font-bold text-slate-900 block">
+                        <span className="font-bold text-slate-800 block">
                           {formatCurrencyAmount(insights.spend || 0, ad.currency)}
                         </span>
                         <span className="text-[10px] text-slate-400 block">
@@ -1114,7 +1114,7 @@ export function IndividualAdsView({ ads, onCreateAd }: IndividualAdsViewProps) {
                           <button
                             type="button"
                             onClick={() => setInspectingAd(ad)}
-                            title="Inspect complete Meta Ad parameters & raw JSON"
+                            title="View ad details"
                             className="p-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 hover:text-emerald-700 transition-all inline-flex items-center shadow-2xs cursor-pointer"
                           >
                             <Info className="w-3.5 h-3.5" />
@@ -1158,14 +1158,14 @@ export function CreativesView({ ads, onCreateAd }: CreativesViewProps) {
 
   return (
     <div className="space-y-6">
-      <div className="rounded-3xl bg-white border border-slate-200/90 p-6 shadow-xs">
+      <div className="rounded-xl bg-white border border-slate-200/90 p-6 shadow-xs">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 border-b border-slate-100">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0 border border-emerald-100">
+            <div className="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0 border border-emerald-100">
               <Palette className="w-5 h-5" />
             </div>
             <div>
-              <h3 className="text-base font-bold text-slate-900">
+              <h3 className="text-base font-bold text-slate-800">
                 Ad Creatives Library ({creatives.length})
               </h3>
               <p className="text-xs text-slate-500 mt-0.5">
@@ -1197,7 +1197,7 @@ export function CreativesView({ ads, onCreateAd }: CreativesViewProps) {
             {creatives.map((ad) => (
               <div
                 key={ad.id}
-                className="rounded-2xl border border-slate-200/90 overflow-hidden bg-slate-50/50 hover:shadow-xs transition-shadow flex flex-col"
+                className="rounded-xl border border-slate-200/90 overflow-hidden bg-slate-50/50 hover:shadow-xs transition-shadow flex flex-col"
               >
                 {/* Media Preview - Clean light background */}
                 <div className="h-44 bg-slate-100/90 border-b border-slate-200/80 flex items-center justify-center relative overflow-hidden">
@@ -1226,7 +1226,7 @@ export function CreativesView({ ads, onCreateAd }: CreativesViewProps) {
                     <span className="text-[10px] uppercase font-bold text-emerald-700 block">
                       {ad.name}
                     </span>
-                    <h4 className="text-xs font-bold text-slate-900 leading-snug line-clamp-2">
+                    <h4 className="text-xs font-bold text-slate-800 leading-snug line-clamp-2">
                       {ad.headline || "Chat with us on WhatsApp"}
                     </h4>
                     {ad.primaryText && (
@@ -1246,10 +1246,10 @@ export function CreativesView({ ads, onCreateAd }: CreativesViewProps) {
                       type="button"
                       onClick={() => setInspectingAd(ad)}
                       className="inline-flex items-center gap-1 text-[11px] font-semibold text-slate-600 hover:text-emerald-700 px-2 py-1 rounded-lg border border-slate-200 hover:bg-slate-50 cursor-pointer transition-colors shadow-2xs"
-                      title="Inspect full Meta creative specs and raw JSON"
+                      title="View creative details and welcome message"
                     >
-                      <Info className="w-3 h-3" />
-                      <span>Full Data</span>
+                      <Info className="w-3.5 h-3.5" />
+                      <span>View Details</span>
                     </button>
                   </div>
                 </div>
@@ -1285,13 +1285,13 @@ export function AudiencesView({ ads }: AudiencesViewProps) {
 
   return (
     <div className="space-y-6">
-      <div className="rounded-3xl bg-white border border-slate-200/90 p-6 shadow-xs space-y-6">
+      <div className="rounded-xl bg-white border border-slate-200/90 p-6 shadow-xs space-y-6">
         <div className="flex items-center gap-3 pb-4 border-b border-slate-100">
-          <div className="w-10 h-10 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0 border border-emerald-100">
+          <div className="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0 border border-emerald-100">
             <Users className="w-5 h-5" />
           </div>
           <div>
-            <h3 className="text-base font-bold text-slate-900">
+            <h3 className="text-base font-bold text-slate-800">
               WhatsApp Audiences & Targeting
             </h3>
             <p className="text-xs text-slate-500 mt-0.5">
@@ -1302,7 +1302,7 @@ export function AudiencesView({ ads }: AudiencesViewProps) {
 
         {/* Audience Segment Cards */}
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-          <div className="p-5 rounded-2xl border border-slate-200/90 bg-slate-50/50 space-y-2">
+          <div className="p-5 rounded-xl border border-slate-200/90 bg-slate-50/50 space-y-2">
             <div className="flex items-center justify-between">
               <span className="text-xs font-bold text-slate-800">
                 WhatsApp Inbound Leads
@@ -1314,12 +1314,12 @@ export function AudiencesView({ ads }: AudiencesViewProps) {
             <p className="text-xs text-slate-500">
               Users who initiated a chat through your Click-to-WhatsApp ads.
             </p>
-            <div className="pt-2 text-xl font-extrabold text-slate-900">
+            <div className="pt-2 text-xl font-extrabold text-slate-800">
               {totalConversations.toLocaleString()} contacts
             </div>
           </div>
 
-          <div className="p-5 rounded-2xl border border-slate-200/90 bg-slate-50/50 space-y-2">
+          <div className="p-5 rounded-xl border border-slate-200/90 bg-slate-50/50 space-y-2">
             <div className="flex items-center justify-between">
               <span className="text-xs font-bold text-slate-800">
                 72-Hour Free Window Cohort
@@ -1336,7 +1336,7 @@ export function AudiencesView({ ads }: AudiencesViewProps) {
             </div>
           </div>
 
-          <div className="p-5 rounded-2xl border border-slate-200/90 bg-slate-50/50 space-y-2">
+          <div className="p-5 rounded-xl border border-slate-200/90 bg-slate-50/50 space-y-2">
             <div className="flex items-center justify-between">
               <span className="text-xs font-bold text-slate-800">
                 Lookalike & Custom Audiences
@@ -1355,7 +1355,7 @@ export function AudiencesView({ ads }: AudiencesViewProps) {
         </div>
 
         {/* Targeting Info */}
-        <div className="p-4 rounded-2xl bg-emerald-50/60 border border-emerald-100 text-xs text-slate-700 space-y-1.5">
+        <div className="p-4 rounded-xl bg-emerald-50/60 border border-emerald-100 text-xs text-slate-700 space-y-1.5">
           <span className="font-bold text-emerald-900 block">
             Automatic Contact Synchronization
           </span>
@@ -1495,16 +1495,16 @@ export function InsightsView({ ads }: InsightsViewProps) {
   return (
     <div className="space-y-6">
       {/* Top Header Card */}
-      <div className="rounded-3xl bg-white border border-slate-200/90 shadow-xs p-6">
+      <div className="rounded-xl bg-white border border-slate-200/90 shadow-xs p-6">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="flex items-center gap-3.5">
-            <div className="w-12 h-12 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0 border border-emerald-100">
+            <div className="w-12 h-12 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0 border border-emerald-100">
               <TrendingUp className="w-6 h-6" />
             </div>
             <div>
               <div className="flex items-center gap-2 flex-wrap">
-                <h2 className="text-lg font-bold text-slate-900">
-                  Campaign Telemetry & Performance Analytics
+                <h2 className="text-lg font-bold text-slate-800">
+                  Campaign Analytics & Performance
                 </h2>
                 <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
                   <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
@@ -1522,11 +1522,11 @@ export function InsightsView({ ads }: InsightsViewProps) {
 
       {/* KPI Stat Cards Grid */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3.5">
-        <div className="p-4 rounded-2xl bg-white border border-slate-200/90 shadow-xs">
+        <div className="p-4 rounded-xl bg-white border border-slate-200/90 shadow-xs">
           <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">
             Total Spend
           </span>
-          <span className="text-xl font-black text-slate-900 mt-1 block">
+          <span className="text-xl font-black text-slate-800 mt-1 block">
             {formatCurrencyAmount(totalSpend, primaryCurrency)}
           </span>
           <span className="text-[10px] text-slate-400 mt-0.5 block">
@@ -1534,7 +1534,7 @@ export function InsightsView({ ads }: InsightsViewProps) {
           </span>
         </div>
 
-        <div className="p-4 rounded-2xl bg-white border border-slate-200/90 shadow-xs">
+        <div className="p-4 rounded-xl bg-white border border-slate-200/90 shadow-xs">
           <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">
             WhatsApp Chats
           </span>
@@ -1546,11 +1546,11 @@ export function InsightsView({ ads }: InsightsViewProps) {
           </span>
         </div>
 
-        <div className="p-4 rounded-2xl bg-white border border-slate-200/90 shadow-xs">
+        <div className="p-4 rounded-xl bg-white border border-slate-200/90 shadow-xs">
           <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">
             Cost / WhatsApp Lead
           </span>
-          <span className="text-xl font-black text-slate-900 mt-1 block">
+          <span className="text-xl font-black text-slate-800 mt-1 block">
             {formatCurrencyAmount(avgCostPerResult, primaryCurrency)}
           </span>
           <span className="text-[10px] text-slate-400 mt-0.5 block">
@@ -1558,11 +1558,11 @@ export function InsightsView({ ads }: InsightsViewProps) {
           </span>
         </div>
 
-        <div className="p-4 rounded-2xl bg-white border border-slate-200/90 shadow-xs">
+        <div className="p-4 rounded-xl bg-white border border-slate-200/90 shadow-xs">
           <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">
             Link Clicks
           </span>
-          <span className="text-xl font-black text-slate-900 mt-1 block">
+          <span className="text-xl font-black text-slate-800 mt-1 block">
             {totalLinkClicks.toLocaleString()}
           </span>
           <span className="text-[10px] text-sky-600 font-semibold mt-0.5 block">
@@ -1570,11 +1570,11 @@ export function InsightsView({ ads }: InsightsViewProps) {
           </span>
         </div>
 
-        <div className="p-4 rounded-2xl bg-white border border-slate-200/90 shadow-xs">
+        <div className="p-4 rounded-xl bg-white border border-slate-200/90 shadow-xs">
           <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">
             Total Impressions
           </span>
-          <span className="text-xl font-black text-slate-900 mt-1 block">
+          <span className="text-xl font-black text-slate-800 mt-1 block">
             {totalImpressions.toLocaleString()}
           </span>
           <span className="text-[10px] text-slate-400 mt-0.5 block">
@@ -1582,7 +1582,7 @@ export function InsightsView({ ads }: InsightsViewProps) {
           </span>
         </div>
 
-        <div className="p-4 rounded-2xl bg-white border border-slate-200/90 shadow-xs">
+        <div className="p-4 rounded-xl bg-white border border-slate-200/90 shadow-xs">
           <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">
             Conversion Rate
           </span>
@@ -1596,13 +1596,13 @@ export function InsightsView({ ads }: InsightsViewProps) {
       </div>
 
       {/* Main Interactive Chart Section */}
-      <div className="rounded-3xl bg-white border border-slate-200/90 p-6 shadow-xs space-y-4">
+      <div className="rounded-xl bg-white border border-slate-200/90 p-6 shadow-xs space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-2 border-b border-slate-100">
           <div>
             <div className="flex items-center gap-2">
               <BarChart3 className="w-4 h-4 text-emerald-600" />
-              <h3 className="text-sm font-bold text-slate-900">
-                Campaign Performance Telemetry
+              <h3 className="text-sm font-bold text-slate-800">
+                Campaign Performance Analytics
               </h3>
             </div>
             <p className="text-xs text-slate-500 mt-0.5">
@@ -1619,7 +1619,7 @@ export function InsightsView({ ads }: InsightsViewProps) {
               className={`px-3 py-1.5 rounded-lg cursor-pointer transition-all ${
                 chartMetric === "spend_conversations"
                   ? "bg-white text-emerald-800 shadow-2xs font-bold border border-emerald-200/80"
-                  : "text-slate-600 hover:text-slate-900"
+                  : "text-slate-600 hover:text-slate-800"
               }`}
             >
               Spend vs. WhatsApp Chats
@@ -1630,7 +1630,7 @@ export function InsightsView({ ads }: InsightsViewProps) {
               className={`px-3 py-1.5 rounded-lg cursor-pointer transition-all ${
                 chartMetric === "impressions_reach"
                   ? "bg-white text-slate-800 shadow-2xs font-bold border border-slate-200/80"
-                  : "text-slate-600 hover:text-slate-900"
+                  : "text-slate-600 hover:text-slate-800"
               }`}
             >
               Impressions & Reach
@@ -1641,7 +1641,7 @@ export function InsightsView({ ads }: InsightsViewProps) {
               className={`px-3 py-1.5 rounded-lg cursor-pointer transition-all ${
                 chartMetric === "clicks_funnel"
                   ? "bg-white text-slate-800 shadow-2xs font-bold border border-slate-200/80"
-                  : "text-slate-600 hover:text-slate-900"
+                  : "text-slate-600 hover:text-slate-800"
               }`}
             >
               Clicks & Conversions
@@ -1842,10 +1842,10 @@ export function InsightsView({ ads }: InsightsViewProps) {
       {/* Two-Column Analytics Grid */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         {/* Left Column: Cost Efficiency per Campaign */}
-        <div className="rounded-3xl bg-white border border-slate-200/90 p-6 shadow-xs space-y-4">
+        <div className="rounded-xl bg-white border border-slate-200/90 p-6 shadow-xs space-y-4">
           <div className="flex items-center justify-between border-b border-slate-100 pb-3">
             <div>
-              <h3 className="text-sm font-bold text-slate-900">
+              <h3 className="text-sm font-bold text-slate-800">
                 Cost Per WhatsApp Lead by Campaign
               </h3>
               <p className="text-xs text-slate-500 mt-0.5">
@@ -1928,10 +1928,10 @@ export function InsightsView({ ads }: InsightsViewProps) {
         </div>
 
         {/* Right Column: Spend Allocation Donut Chart */}
-        <div className="rounded-3xl bg-white border border-slate-200/90 p-6 shadow-xs space-y-4">
+        <div className="rounded-xl bg-white border border-slate-200/90 p-6 shadow-xs space-y-4">
           <div className="flex items-center justify-between border-b border-slate-100 pb-3">
             <div>
-              <h3 className="text-sm font-bold text-slate-900">
+              <h3 className="text-sm font-bold text-slate-800">
                 Budget & Spend Allocation
               </h3>
               <p className="text-xs text-slate-500 mt-0.5">
@@ -1976,7 +1976,7 @@ export function InsightsView({ ads }: InsightsViewProps) {
                   <span className="text-[10px] uppercase font-bold text-slate-400">
                     Total
                   </span>
-                  <span className="text-sm font-black text-slate-900">
+                  <span className="text-sm font-black text-slate-800">
                     {formatCurrencyAmount(totalSpend, primaryCurrency)}
                   </span>
                 </div>
@@ -2001,7 +2001,7 @@ export function InsightsView({ ads }: InsightsViewProps) {
                         {item.name}
                       </span>
                     </div>
-                    <span className="font-mono font-bold text-slate-900 shrink-0">
+                    <span className="font-mono font-bold text-slate-800 shrink-0">
                       {item.percent}%
                     </span>
                   </div>
@@ -2013,10 +2013,10 @@ export function InsightsView({ ads }: InsightsViewProps) {
       </div>
 
       {/* 4-Stage WhatsApp Acquisition Funnel */}
-      <div className="rounded-3xl bg-white border border-slate-200/90 p-6 shadow-xs space-y-4">
+      <div className="rounded-xl bg-white border border-slate-200/90 p-6 shadow-xs space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-100 pb-3">
           <div>
-            <h3 className="text-sm font-bold text-slate-900">
+            <h3 className="text-sm font-bold text-slate-800">
               Click-to-WhatsApp Customer Acquisition Funnel
             </h3>
             <p className="text-xs text-slate-500 mt-0.5">
@@ -2031,7 +2031,7 @@ export function InsightsView({ ads }: InsightsViewProps) {
 
         <div className="grid grid-cols-1 md:grid-cols-4 gap-4 pt-2">
           {/* Stage 1: Impressions */}
-          <div className="p-4 rounded-2xl border border-slate-200/80 bg-slate-50/50 space-y-2">
+          <div className="p-4 rounded-xl border border-slate-200/80 bg-slate-50/50 space-y-2">
             <div className="flex items-center justify-between">
               <span className="text-[11px] font-bold text-slate-600">
                 1. Impressions
@@ -2040,7 +2040,7 @@ export function InsightsView({ ads }: InsightsViewProps) {
                 100%
               </span>
             </div>
-            <div className="text-xl font-extrabold text-slate-900">
+            <div className="text-xl font-extrabold text-slate-800">
               {totalImpressions.toLocaleString()}
             </div>
             <div className="w-full bg-slate-200 h-1.5 rounded-full overflow-hidden">
@@ -2052,7 +2052,7 @@ export function InsightsView({ ads }: InsightsViewProps) {
           </div>
 
           {/* Stage 2: Unique Reach */}
-          <div className="p-4 rounded-2xl border border-slate-200/80 bg-slate-50/50 space-y-2">
+          <div className="p-4 rounded-xl border border-slate-200/80 bg-slate-50/50 space-y-2">
             <div className="flex items-center justify-between">
               <span className="text-[11px] font-bold text-slate-600">
                 2. Unique Reach
@@ -2064,7 +2064,7 @@ export function InsightsView({ ads }: InsightsViewProps) {
                 %
               </span>
             </div>
-            <div className="text-xl font-extrabold text-slate-900">
+            <div className="text-xl font-extrabold text-slate-800">
               {totalReach.toLocaleString()}
             </div>
             <div className="w-full bg-slate-200 h-1.5 rounded-full overflow-hidden">
@@ -2086,7 +2086,7 @@ export function InsightsView({ ads }: InsightsViewProps) {
           </div>
 
           {/* Stage 3: Link Clicks */}
-          <div className="p-4 rounded-2xl border border-slate-200/80 bg-slate-50/50 space-y-2">
+          <div className="p-4 rounded-xl border border-slate-200/80 bg-slate-50/50 space-y-2">
             <div className="flex items-center justify-between">
               <span className="text-[11px] font-bold text-slate-600">
                 3. Link Clicks
@@ -2095,7 +2095,7 @@ export function InsightsView({ ads }: InsightsViewProps) {
                 {ctr}% CTR
               </span>
             </div>
-            <div className="text-xl font-extrabold text-slate-900">
+            <div className="text-xl font-extrabold text-slate-800">
               {totalLinkClicks.toLocaleString()}
             </div>
             <div className="w-full bg-slate-200 h-1.5 rounded-full overflow-hidden">
@@ -2117,7 +2117,7 @@ export function InsightsView({ ads }: InsightsViewProps) {
           </div>
 
           {/* Stage 4: WhatsApp Chats */}
-          <div className="p-4 rounded-2xl border border-emerald-200 bg-emerald-50/50 space-y-2">
+          <div className="p-4 rounded-xl border border-emerald-200 bg-emerald-50/50 space-y-2">
             <div className="flex items-center justify-between">
               <span className="text-[11px] font-bold text-emerald-800">
                 4. Inbound Chats
@@ -2150,14 +2150,14 @@ export function InsightsView({ ads }: InsightsViewProps) {
       </div>
 
       {/* Telemetry Breakdown Table */}
-      <div className="rounded-3xl bg-white border border-slate-200/90 p-6 shadow-xs space-y-4">
+      <div className="rounded-xl bg-white border border-slate-200/90 p-6 shadow-xs space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
-            <h3 className="text-sm font-bold text-slate-900">
-              Campaign Telemetry & Insights Breakdown
+            <h3 className="text-sm font-bold text-slate-800">
+              Campaign Performance Breakdown
             </h3>
             <p className="text-xs text-slate-500 mt-0.5">
-              Granular metrics recorded directly by Meta Graph API.
+              Granular metrics recorded directly from Meta Ads Manager.
             </p>
           </div>
 
@@ -2175,14 +2175,14 @@ export function InsightsView({ ads }: InsightsViewProps) {
         </div>
 
         {filteredAds.length === 0 ? (
-          <div className="text-center py-10 border border-dashed border-slate-200 rounded-2xl">
+          <div className="text-center py-10 border border-dashed border-slate-200 rounded-xl">
             <p className="text-xs font-semibold text-slate-700">
               No campaigns found
             </p>
             <p className="text-xs text-slate-400 mt-1">
               {searchQuery
                 ? "Try adjusting your search query."
-                : "No campaign telemetry available."}
+                : "No campaign performance data available."}
             </p>
           </div>
         ) : (
@@ -2225,7 +2225,7 @@ export function InsightsView({ ads }: InsightsViewProps) {
                     >
                       <td className="py-3 pl-2">
                         <span
-                          className="font-semibold text-slate-900 block truncate max-w-[200px]"
+                          className="font-semibold text-slate-800 block truncate max-w-[200px]"
                           title={ad.name}
                         >
                           {ad.name}
@@ -2300,14 +2300,14 @@ export function BillingView({ ads, adAccountId }: BillingViewProps) {
 
   return (
     <div className="space-y-6">
-      <div className="rounded-3xl bg-white border border-slate-200/90 p-6 shadow-xs space-y-6">
+      <div className="rounded-xl bg-white border border-slate-200/90 p-6 shadow-xs space-y-6">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-slate-100">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-2xl bg-amber-50 text-amber-600 flex items-center justify-center shrink-0 border border-amber-100">
+            <div className="w-10 h-10 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center shrink-0 border border-amber-100">
               <CreditCard className="w-5 h-5" />
             </div>
             <div>
-              <h3 className="text-base font-bold text-slate-900">
+              <h3 className="text-base font-bold text-slate-800">
                 Meta Ads Spend & Billing
               </h3>
               <p className="text-xs text-slate-500 mt-0.5">
@@ -2329,18 +2329,18 @@ export function BillingView({ ads, adAccountId }: BillingViewProps) {
 
         {/* Spend Overview */}
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-          <div className="p-5 rounded-2xl bg-slate-50/70 border border-slate-100 space-y-1">
+          <div className="p-5 rounded-xl bg-slate-50/70 border border-slate-100 space-y-1">
             <span className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider block">
               Cumulative Ad Spend
             </span>
-            <span className="text-2xl font-black text-slate-900">
+            <span className="text-2xl font-black text-slate-800">
               {formatCurrencyAmount(totalSpend, primaryCurrency, {
                 showCode: true,
               })}
             </span>
           </div>
 
-          <div className="p-5 rounded-2xl bg-slate-50/70 border border-slate-100 space-y-1">
+          <div className="p-5 rounded-xl bg-slate-50/70 border border-slate-100 space-y-1">
             <span className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider block">
               Meta Billing Account ID
             </span>
@@ -2349,7 +2349,7 @@ export function BillingView({ ads, adAccountId }: BillingViewProps) {
             </span>
           </div>
 
-          <div className="p-5 rounded-2xl bg-slate-50/70 border border-slate-100 space-y-1">
+          <div className="p-5 rounded-xl bg-slate-50/70 border border-slate-100 space-y-1">
             <span className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider block">
               Payment Method Standing
             </span>
@@ -2374,7 +2374,7 @@ export function BillingView({ ads, adAccountId }: BillingViewProps) {
                 className="py-3 flex items-center justify-between text-xs"
               >
                 <span className="font-semibold text-slate-800">{ad.name}</span>
-                <span className="font-bold text-slate-900">
+                <span className="font-bold text-slate-800">
                   {formatCurrencyAmount(
                     ad.cachedInsights?.spend || 0,
                     ad.currency || primaryCurrency,
@@ -2412,13 +2412,13 @@ export function AdsSettingsView({
 }: AdsSettingsViewProps) {
   return (
     <div className="space-y-6">
-      <div className="rounded-3xl bg-white border border-slate-200/90 p-6 shadow-xs space-y-6">
+      <div className="rounded-xl bg-white border border-slate-200/90 p-6 shadow-xs space-y-6">
         <div className="flex items-center gap-3 pb-4 border-b border-slate-100">
-          <div className="w-10 h-10 rounded-2xl bg-slate-100 text-slate-700 flex items-center justify-center shrink-0 border border-slate-200">
+          <div className="w-10 h-10 rounded-xl bg-slate-100 text-slate-700 flex items-center justify-center shrink-0 border border-slate-200">
             <Settings className="w-5 h-5" />
           </div>
           <div>
-            <h3 className="text-base font-bold text-slate-900">
+            <h3 className="text-base font-bold text-slate-800">
               Meta Ads Configurations
             </h3>
             <p className="text-xs text-slate-500 mt-0.5">
@@ -2429,9 +2429,9 @@ export function AdsSettingsView({
         </div>
 
         <div className="space-y-4 max-w-2xl">
-          <div className="flex items-center justify-between p-4 rounded-2xl border border-slate-100 bg-slate-50/70">
+          <div className="flex items-center justify-between p-4 rounded-xl border border-slate-100 bg-slate-50/70">
             <div>
-              <span className="text-xs font-bold text-slate-900 block">
+              <span className="text-xs font-bold text-slate-800 block">
                 Meta Ad Account
               </span>
               <span className="text-xs font-mono text-slate-500">
@@ -2447,9 +2447,9 @@ export function AdsSettingsView({
             </button>
           </div>
 
-          <div className="flex items-center justify-between p-4 rounded-2xl border border-slate-100 bg-slate-50/70">
+          <div className="flex items-center justify-between p-4 rounded-xl border border-slate-100 bg-slate-50/70">
             <div>
-              <span className="text-xs font-bold text-slate-900 block">
+              <span className="text-xs font-bold text-slate-800 block">
                 Facebook Page Binding
               </span>
               <span className="text-xs font-mono text-slate-500">
@@ -2465,9 +2465,9 @@ export function AdsSettingsView({
             </button>
           </div>
 
-          <div className="flex items-center justify-between p-4 rounded-2xl border border-slate-100 bg-slate-50/70">
+          <div className="flex items-center justify-between p-4 rounded-xl border border-slate-100 bg-slate-50/70">
             <div>
-              <span className="text-xs font-bold text-slate-900 block">
+              <span className="text-xs font-bold text-slate-800 block">
                 WhatsApp Business Connection
               </span>
               <span className="text-xs text-slate-500">

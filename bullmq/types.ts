@@ -13,6 +13,12 @@ export interface CampaignMessageJobData {
   campaignMessageId: string;
   customerPhoneNumber: string;
   recipientName?: string | null;
+  category?: "MARKETING" | "UTILITY" | "AUTHENTICATION" | string;
+  optimizationSpec?: {
+    bidStrategy?: "LOWEST_COST_WITH_BID_CAP";
+    bidAmount?: number;
+  };
+  ttlSeconds?: number;
   templateData?: {
     presetId?: string;
     headerType?: string;
@@ -24,6 +30,7 @@ export interface CampaignMessageJobData {
     footer?: string;
     buttons?: string[];
     templateName?: string;
+    category?: string;
     language?: { code: string } | string;
     components?: Array<Record<string, unknown>>;
     flowId?: string | null;

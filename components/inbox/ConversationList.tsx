@@ -9,6 +9,7 @@ interface ConversationListProps {
   conversations: ConversationItemData[];
   selectedId?: number | null;
   onSelect: (conv: ConversationItemData) => void;
+  onDeleteConversation?: (conv: ConversationItemData) => void;
   search: string;
   onSearchChange: (search: string) => void;
   activeFilter: "all" | "unread" | "contacts";
@@ -21,6 +22,7 @@ export const ConversationList: React.FC<ConversationListProps> = ({
   conversations,
   selectedId,
   onSelect,
+  onDeleteConversation,
   search,
   onSearchChange,
   activeFilter,
@@ -80,7 +82,8 @@ export const ConversationList: React.FC<ConversationListProps> = ({
               onClick={onRefresh}
               disabled={loading}
               title="Refresh conversations"
-              className="p-1.5 text-slate-400 hover:text-slate-700 hover:bg-slate-100 rounded-lg transition-colors cursor-pointer disabled:opacity-50"
+              aria-label="Refresh conversations"
+              className="p-1.5 text-slate-400 hover:text-slate-700 hover:bg-slate-100 rounded-lg transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
             >
               <ArrowPathIcon
                 className={`w-4 h-4 ${loading ? "animate-spin text-emerald-600" : ""}`}
@@ -188,6 +191,7 @@ export const ConversationList: React.FC<ConversationListProps> = ({
               conversation={conv}
               isSelected={selectedId === conv.id}
               onSelect={onSelect}
+              onDelete={onDeleteConversation}
             />
           ))
         )}

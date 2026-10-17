@@ -41,6 +41,7 @@ export const businessCredentials = pgTable(
     // Cart & Catalog configurations
     isCartEnabled: boolean("is_cart_enabled").default(false).notNull(),
     isCatalogVisible: boolean("is_catalog_visible").default(false).notNull(),
+    selectedCatalogId: varchar("selected_catalog_id", { length: 255 }),
 
     // Message tier / limit assigned by Meta (e.g. 'TIER_1K', 'TIER_10K', 'TIER_UNLIMITED', etc.)
     messageLimitByMeta: varchar("message_limit_by_meta", { length: 50 }),

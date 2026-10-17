@@ -9,11 +9,11 @@ import { LayersIcon } from "../icons";
 function CarouselNode({ data, selected }: NodeProps) {
   const nodeData = (data || {}) as unknown as CarouselNodeData;
   const bodyText = nodeData.bodyText || "";
-  const cards = nodeData.cards || [];
+  const cards = Array.isArray(nodeData.cards) ? nodeData.cards : [];
 
   return (
     <div
-      className={`w-80 rounded-2xl bg-white border transition-all duration-200 shadow-xs ${
+      className={`w-80 rounded-xl bg-white border transition-all duration-200 shadow-xs ${
         selected
           ? "border-indigo-500 ring-2 ring-indigo-500/20 shadow-md"
           : "border-slate-200/90 hover:border-slate-300 hover:shadow-xs"
@@ -27,9 +27,9 @@ function CarouselNode({ data, selected }: NodeProps) {
       />
 
       {/* Node Header */}
-      <div className="flex items-center justify-between px-3.5 py-2.5 bg-slate-50/80 border-b border-slate-100 rounded-t-2xl">
+      <div className="flex items-center justify-between px-3.5 py-2.5 bg-slate-50/80 border-b border-slate-100 rounded-t-xl">
         <div className="flex items-center gap-2">
-          <div className="w-6 h-6 rounded-lg bg-indigo-600 text-white flex items-center justify-center shadow-2xs">
+          <div className="w-6 h-6 rounded-md bg-indigo-600 text-white flex items-center justify-center shadow-2xs">
             <LayersIcon className="w-3.5 h-3.5 stroke-[2.5]" />
           </div>
           <span className="text-xs font-semibold text-slate-800">Carousel</span>
@@ -42,7 +42,7 @@ function CarouselNode({ data, selected }: NodeProps) {
       {/* Node Body */}
       <div className="p-3.5 space-y-2.5">
         {bodyText ? (
-          <p className="text-xs text-slate-700 bg-slate-50 border border-slate-200/80 p-2 rounded-xl line-clamp-2 leading-relaxed">
+          <p className="text-xs text-slate-700 bg-slate-50 border border-slate-200/80 p-2 rounded-lg line-clamp-2 leading-relaxed">
             {bodyText}
           </p>
         ) : (
@@ -50,7 +50,7 @@ function CarouselNode({ data, selected }: NodeProps) {
         )}
 
         {cards.length === 0 ? (
-          <div className="p-4 rounded-xl border border-dashed border-slate-200 text-center text-xs text-slate-400 bg-slate-50/50 flex flex-col items-center gap-1.5">
+          <div className="p-4 rounded-lg border border-dashed border-slate-200 text-center text-xs text-slate-400 bg-slate-50/50 flex flex-col items-center gap-1.5">
             <LayersIcon className="w-5 h-5 text-slate-300 stroke-[1.5]" />
             <span>Add carousel cards (min 2)</span>
           </div>
@@ -63,7 +63,7 @@ function CarouselNode({ data, selected }: NodeProps) {
               return (
                 <div
                   key={card.id || idx}
-                  className="w-24 shrink-0 rounded-xl border border-slate-200 bg-slate-50 overflow-hidden flex flex-col"
+                  className="w-24 shrink-0 rounded-lg border border-slate-200 bg-slate-50 overflow-hidden flex flex-col"
                 >
                   <div className="relative h-14 w-full bg-slate-200">
                     {cardImgUrl ? (
@@ -87,7 +87,7 @@ function CarouselNode({ data, selected }: NodeProps) {
               );
             })}
             {cards.length > 3 && (
-              <div className="w-12 shrink-0 rounded-xl border border-dashed border-slate-300 bg-slate-50 flex items-center justify-center text-xs font-semibold text-slate-500">
+              <div className="w-12 shrink-0 rounded-lg border border-dashed border-slate-300 bg-slate-50 flex items-center justify-center text-xs font-semibold text-slate-500">
                 +{cards.length - 3}
               </div>
             )}

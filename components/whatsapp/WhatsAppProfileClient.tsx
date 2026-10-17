@@ -1620,12 +1620,11 @@ export default function WhatsAppProfileClient({
                           clipRule="evenodd"
                         />
                       </svg>
-                      <span>Meta WhatsApp Cloud API</span>
+                      <span>WhatsApp Business Profile</span>
                     </div>
                     <p className="text-[11px] text-emerald-950/80 leading-relaxed">
-                      Edits made here are securely transmitted to Meta’s WhatsApp Business
-                      Profile Graph API endpoints. Once confirmed by Meta, changes appear
-                      instantly on your WhatsApp Business presence.
+                      Edits made here are securely transmitted to WhatsApp Business servers.
+                      Once confirmed by Meta, changes appear instantly on your WhatsApp Business presence.
                     </p>
                   </div>
                 </div>

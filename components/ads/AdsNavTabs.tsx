@@ -99,7 +99,7 @@ export function AdsNavTabs({
   ];
 
   return (
-    <div className="w-full bg-white border border-slate-200/90 rounded-2xl p-1.5 shadow-2xs overflow-x-auto scrollbar-none">
+    <div className="w-full bg-white border border-slate-200/90 rounded-xl p-1.5 shadow-2xs overflow-x-auto scrollbar-none">
       <nav className="flex items-center gap-1.5 min-w-max" aria-label="Ads navigation tabs">
         {tabs.map((tab) => {
           const isActive = activeTab === tab.id;
@@ -110,8 +110,8 @@ export function AdsNavTabs({
               onClick={() => onSelectTab(tab.id)}
               className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-semibold transition-all duration-150 cursor-pointer ${
                 isActive
-                  ? "bg-emerald-600 text-white shadow-xs font-bold"
-                  : "text-slate-600 hover:text-slate-900 hover:bg-slate-100/90 font-medium"
+                  ? "bg-[#008069] text-white shadow-xs font-bold"
+                  : "text-slate-600 hover:text-slate-800 hover:bg-slate-100/90 font-medium"
               }`}
             >
               <span className={isActive ? "text-white" : "text-slate-400"}>

@@ -16,7 +16,7 @@ import {
   SpinnerIcon,
   PhotoIcon,
   MusicalNoteIcon,
-  SparklesIcon,
+  StickerIcon,
   CheckIcon,
 } from "./icons";
 import { extractFirstUrl, type LinkPreviewData } from "@/lib/utils/link-preview";
@@ -32,7 +32,7 @@ const EmojiPicker = dynamic(() => import("emoji-picker-react"), {
 });
 
 /**
- * Meta Cloud API v26.0 File Size Limits
+ * WhatsApp Cloud API File Size Limits
  */
 const META_MEDIA_LIMITS = {
   IMAGE: 5 * 1024 * 1024,      // 5 MB
@@ -803,15 +803,15 @@ export const MessageComposer: React.FC<MessageComposerProps> = ({
       {showAttachmentMenu && (
         <div
           ref={attachmentMenuRef}
-          className="absolute bottom-16 left-12 z-50 w-64 bg-white rounded-2xl shadow-xl border border-slate-200/90 p-2 space-y-1 animate-in fade-in zoom-in-95"
+          className="absolute bottom-16 left-12 z-50 w-64 bg-white rounded-2xl shadow-xl border border-slate-200 p-2 space-y-1 animate-in fade-in zoom-in-95"
         >
           {/* Photos & Videos */}
           <button
             type="button"
             onClick={() => photoVideoInputRef.current?.click()}
-            className="w-full flex items-center gap-3 p-2.5 rounded-xl hover:bg-slate-50 transition-colors text-left cursor-pointer group"
+            className="w-full flex items-center gap-3 p-2 rounded-xl hover:bg-slate-50 transition-colors text-left cursor-pointer group"
           >
-            <div className="w-9 h-9 rounded-full bg-gradient-to-tr from-purple-500 to-pink-500 text-white flex items-center justify-center shrink-0 shadow-2xs group-hover:scale-105 transition-transform">
+            <div className="w-8 h-8 rounded-lg bg-slate-100 border border-slate-200 text-slate-700 flex items-center justify-center shrink-0 group-hover:bg-slate-200/80 transition-colors">
               <PhotoIcon className="w-4 h-4" />
             </div>
             <div className="min-w-0 flex-1">
@@ -824,9 +824,9 @@ export const MessageComposer: React.FC<MessageComposerProps> = ({
           <button
             type="button"
             onClick={() => documentInputRef.current?.click()}
-            className="w-full flex items-center gap-3 p-2.5 rounded-xl hover:bg-slate-50 transition-colors text-left cursor-pointer group"
+            className="w-full flex items-center gap-3 p-2 rounded-xl hover:bg-slate-50 transition-colors text-left cursor-pointer group"
           >
-            <div className="w-9 h-9 rounded-full bg-gradient-to-tr from-blue-500 to-indigo-600 text-white flex items-center justify-center shrink-0 shadow-2xs group-hover:scale-105 transition-transform">
+            <div className="w-8 h-8 rounded-lg bg-slate-100 border border-slate-200 text-slate-700 flex items-center justify-center shrink-0 group-hover:bg-slate-200/80 transition-colors">
               <DocumentTextIcon className="w-4 h-4" />
             </div>
             <div className="min-w-0 flex-1">
@@ -839,9 +839,9 @@ export const MessageComposer: React.FC<MessageComposerProps> = ({
           <button
             type="button"
             onClick={() => audioInputRef.current?.click()}
-            className="w-full flex items-center gap-3 p-2.5 rounded-xl hover:bg-slate-50 transition-colors text-left cursor-pointer group"
+            className="w-full flex items-center gap-3 p-2 rounded-xl hover:bg-slate-50 transition-colors text-left cursor-pointer group"
           >
-            <div className="w-9 h-9 rounded-full bg-gradient-to-tr from-amber-500 to-orange-500 text-white flex items-center justify-center shrink-0 shadow-2xs group-hover:scale-105 transition-transform">
+            <div className="w-8 h-8 rounded-lg bg-slate-100 border border-slate-200 text-slate-700 flex items-center justify-center shrink-0 group-hover:bg-slate-200/80 transition-colors">
               <MusicalNoteIcon className="w-4 h-4" />
             </div>
             <div className="min-w-0 flex-1">
@@ -854,10 +854,10 @@ export const MessageComposer: React.FC<MessageComposerProps> = ({
           <button
             type="button"
             onClick={() => stickerInputRef.current?.click()}
-            className="w-full flex items-center gap-3 p-2.5 rounded-xl hover:bg-slate-50 transition-colors text-left cursor-pointer group"
+            className="w-full flex items-center gap-3 p-2 rounded-xl hover:bg-slate-50 transition-colors text-left cursor-pointer group"
           >
-            <div className="w-9 h-9 rounded-full bg-gradient-to-tr from-teal-400 to-emerald-600 text-white flex items-center justify-center shrink-0 shadow-2xs group-hover:scale-105 transition-transform">
-              <SparklesIcon className="w-4 h-4" />
+            <div className="w-8 h-8 rounded-lg bg-slate-100 border border-slate-200 text-slate-700 flex items-center justify-center shrink-0 group-hover:bg-slate-200/80 transition-colors">
+              <StickerIcon className="w-4 h-4" />
             </div>
             <div className="min-w-0 flex-1">
               <div className="text-xs font-semibold text-slate-800">Sticker</div>
@@ -943,104 +943,132 @@ export const MessageComposer: React.FC<MessageComposerProps> = ({
           {/* Action Buttons Group */}
           <div className="flex items-center gap-1">
             {/* Emoji Button */}
-            <button
-              ref={emojiBtnRef}
-              type="button"
-              disabled={sending || !isWindowActive}
-              onClick={() => setShowEmojiPicker((prev) => !prev)}
-              title={showEmojiPicker ? "Close emoji picker" : "Add emoji"}
-              className={`h-[42px] w-[42px] rounded-xl border border-slate-200 transition-colors shrink-0 cursor-pointer flex items-center justify-center ${
-                showEmojiPicker
-                  ? "bg-amber-100/60 border-amber-300 text-amber-800"
-                  : "text-slate-500 hover:text-amber-600 hover:border-amber-200 hover:bg-amber-50/60"
-              } disabled:opacity-40 disabled:cursor-not-allowed`}
-            >
-              <SmileIcon className="w-4 h-4" />
-            </button>
+            <div className="relative group">
+              <button
+                ref={emojiBtnRef}
+                type="button"
+                disabled={sending || !isWindowActive}
+                onClick={() => setShowEmojiPicker((prev) => !prev)}
+                title={showEmojiPicker ? "Close emoji picker" : "Add emoji"}
+                aria-label="Add emoji"
+                className={`h-[42px] w-[42px] rounded-xl border border-slate-200 transition-colors shrink-0 cursor-pointer flex items-center justify-center ${
+                  showEmojiPicker
+                    ? "bg-amber-100/60 border-amber-300 text-amber-800"
+                    : "text-slate-500 hover:text-amber-600 hover:border-amber-200 hover:bg-amber-50/60"
+                } disabled:opacity-40 disabled:cursor-not-allowed`}
+              >
+                <SmileIcon className="w-4 h-4" />
+              </button>
+              <div className="pointer-events-none absolute -top-8 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-md bg-slate-900 px-2 py-0.5 text-[11px] font-medium text-white shadow-md opacity-0 group-hover:opacity-100 transition-opacity z-30">
+                Emojis
+              </div>
+            </div>
 
             {/* Attachment Menu Button */}
-            <button
-              ref={attachmentBtnRef}
-              type="button"
-              disabled={sending || !isWindowActive}
-              onClick={() => setShowAttachmentMenu((prev) => !prev)}
-              title={
-                !isWindowActive
-                  ? "Window expired (use template with media)"
-                  : "Attach photo, video, audio, document, or sticker"
-              }
-              className={`h-[42px] w-[42px] rounded-xl border transition-colors shrink-0 cursor-pointer flex items-center justify-center ${
-                showAttachmentMenu
-                  ? "bg-emerald-100/60 border-emerald-300 text-emerald-800"
-                  : "border-slate-200 text-slate-500 hover:text-emerald-700 hover:border-emerald-200 hover:bg-emerald-50/60"
-              } disabled:opacity-40 disabled:cursor-not-allowed`}
-            >
-              {stagedMedia?.uploading ? (
-                <SpinnerIcon className="w-4 h-4 text-emerald-600" />
-              ) : (
-                <PaperclipIcon className="w-4 h-4" />
-              )}
-            </button>
+            <div className="relative group">
+              <button
+                ref={attachmentBtnRef}
+                type="button"
+                disabled={sending || !isWindowActive}
+                onClick={() => setShowAttachmentMenu((prev) => !prev)}
+                title={
+                  !isWindowActive
+                    ? "Window expired (use template with media)"
+                    : "Attach photo, video, audio, document, or sticker"
+                }
+                aria-label="Attach media or document"
+                className={`h-[42px] w-[42px] rounded-xl border transition-colors shrink-0 cursor-pointer flex items-center justify-center ${
+                  showAttachmentMenu
+                    ? "bg-emerald-100/60 border-emerald-300 text-emerald-800"
+                    : "border-slate-200 text-slate-500 hover:text-emerald-700 hover:border-emerald-200 hover:bg-emerald-50/60"
+                } disabled:opacity-40 disabled:cursor-not-allowed`}
+              >
+                {stagedMedia?.uploading ? (
+                  <SpinnerIcon className="w-4 h-4 text-emerald-600" />
+                ) : (
+                  <PaperclipIcon className="w-4 h-4" />
+                )}
+              </button>
+              <div className="pointer-events-none absolute -top-8 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-md bg-slate-900 px-2 py-0.5 text-[11px] font-medium text-white shadow-md opacity-0 group-hover:opacity-100 transition-opacity z-30">
+                Attachments
+              </div>
+            </div>
 
             {/* Microphone Button */}
-            <button
-              type="button"
-              disabled={sending || Boolean(stagedMedia) || !isWindowActive}
-              onClick={() => {
-                if (!isWindowActive) {
-                  onOpenTemplates();
-                  return;
+            <div className="relative group">
+              <button
+                type="button"
+                disabled={sending || Boolean(stagedMedia) || !isWindowActive}
+                onClick={() => {
+                  if (!isWindowActive) {
+                    onOpenTemplates();
+                    return;
+                  }
+                  setIsRecording(true);
+                }}
+                title={
+                  !isWindowActive
+                    ? "Window expired (use template)"
+                    : stagedMedia
+                    ? "Cannot record voice while media is attached"
+                    : "Record voice message"
                 }
-                setIsRecording(true);
-              }}
-              title={
-                !isWindowActive
-                  ? "Window expired (use template)"
-                  : stagedMedia
-                  ? "Cannot record voice while media is attached"
-                  : "Record voice message"
-              }
-              className="h-[42px] w-[42px] rounded-xl border border-slate-200 text-slate-500 hover:text-emerald-700 hover:border-emerald-200 hover:bg-emerald-50/60 disabled:opacity-40 disabled:cursor-not-allowed transition-colors shrink-0 cursor-pointer flex items-center justify-center"
-            >
-              <MicrophoneIcon className="w-4 h-4" />
-            </button>
+                aria-label="Record voice message"
+                className="h-[42px] w-[42px] rounded-xl border border-slate-200 text-slate-500 hover:text-emerald-700 hover:border-emerald-200 hover:bg-emerald-50/60 disabled:opacity-40 disabled:cursor-not-allowed transition-colors shrink-0 cursor-pointer flex items-center justify-center"
+              >
+                <MicrophoneIcon className="w-4 h-4" />
+              </button>
+              <div className="pointer-events-none absolute -top-8 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-md bg-slate-900 px-2 py-0.5 text-[11px] font-medium text-white shadow-md opacity-0 group-hover:opacity-100 transition-opacity z-30">
+                Voice Note
+              </div>
+            </div>
 
             {/* Flows Trigger Button */}
             {onOpenFlows && (
-              <button
-                type="button"
-                disabled={sending || !isWindowActive}
-                onClick={onOpenFlows}
-                title="Trigger Automated WhatsApp Flow"
-                className={`h-[42px] px-2.5 rounded-xl border transition-colors shrink-0 cursor-pointer flex items-center gap-1.5 text-xs font-semibold ${
-                  !isWindowActive
-                    ? "border-slate-200 text-slate-400 opacity-40 cursor-not-allowed"
-                    : "border-slate-200 text-slate-600 hover:text-indigo-600 hover:border-indigo-200 hover:bg-indigo-50/60"
-                }`}
-              >
-                <LightningIcon className="w-3.5 h-3.5 text-indigo-600" />
-                <span className="hidden xl:inline">Flows</span>
-              </button>
+              <div className="relative group">
+                <button
+                  type="button"
+                  disabled={sending || !isWindowActive}
+                  onClick={onOpenFlows}
+                  title="WhatsApp Flows"
+                  aria-label="WhatsApp Flows"
+                  className={`h-[42px] w-[42px] rounded-xl border transition-colors shrink-0 cursor-pointer flex items-center justify-center ${
+                    !isWindowActive
+                      ? "border-slate-200 text-slate-400 opacity-40 cursor-not-allowed"
+                      : "border-slate-200 text-slate-600 hover:text-indigo-600 hover:border-indigo-200 hover:bg-indigo-50/60"
+                  }`}
+                >
+                  <LightningIcon className="w-4 h-4 text-indigo-600" />
+                </button>
+                <div className="pointer-events-none absolute -top-8 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-md bg-slate-900 px-2 py-0.5 text-[11px] font-medium text-white shadow-md opacity-0 group-hover:opacity-100 transition-opacity z-30">
+                  WhatsApp Flows
+                </div>
+              </div>
             )}
 
             {/* Templates Action Button */}
-            <button
-              type="button"
-              onClick={onOpenTemplates}
-              title="Send Approved WhatsApp Template"
-              className={`h-[42px] px-3 rounded-xl border transition-colors shrink-0 cursor-pointer flex items-center gap-1.5 text-xs font-semibold ${
-                !isWindowActive
-                  ? "border-amber-300 bg-amber-50 text-amber-900 hover:bg-amber-100"
-                  : "border-slate-200 text-slate-600 hover:text-emerald-700 hover:border-emerald-200 hover:bg-emerald-50/60"
-              }`}
-            >
-              <DocumentTextIcon
-                className={`w-4 h-4 ${
-                  !isWindowActive ? "text-amber-700" : "text-emerald-600"
+            <div className="relative group">
+              <button
+                type="button"
+                onClick={onOpenTemplates}
+                title={!isWindowActive ? "Choose Template (Required)" : "Message Templates"}
+                aria-label="Message Templates"
+                className={`h-[42px] w-[42px] rounded-xl border transition-colors shrink-0 cursor-pointer flex items-center justify-center ${
+                  !isWindowActive
+                    ? "border-amber-300 bg-amber-50 text-amber-900 hover:bg-amber-100"
+                    : "border-slate-200 text-slate-600 hover:text-emerald-700 hover:border-emerald-200 hover:bg-emerald-50/60"
                 }`}
-              />
-              <span className="hidden sm:inline">Templates</span>
-            </button>
+              >
+                <DocumentTextIcon
+                  className={`w-4 h-4 ${
+                    !isWindowActive ? "text-amber-700" : "text-emerald-600"
+                  }`}
+                />
+              </button>
+              <div className="pointer-events-none absolute -top-8 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-md bg-slate-900 px-2 py-0.5 text-[11px] font-medium text-white shadow-md opacity-0 group-hover:opacity-100 transition-opacity z-30">
+                {!isWindowActive ? "Choose Template (Required)" : "Message Templates"}
+              </div>
+            </div>
           </div>
 
           {/* Text Area (Shown when no media is staged, or for free-form messaging) */}

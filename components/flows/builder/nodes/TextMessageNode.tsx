@@ -11,7 +11,7 @@ function TextMessageNode({ data, selected }: NodeProps) {
 
   return (
     <div
-      className={`w-72 rounded-2xl bg-white border transition-all duration-200 shadow-xs ${
+      className={`w-72 rounded-xl bg-white border transition-all duration-200 shadow-xs ${
         selected
           ? "border-sky-500 ring-2 ring-sky-500/20 shadow-md"
           : "border-slate-200/90 hover:border-slate-300 hover:shadow-xs"
@@ -25,9 +25,9 @@ function TextMessageNode({ data, selected }: NodeProps) {
       />
 
       {/* Node Header */}
-      <div className="flex items-center justify-between px-3.5 py-2.5 bg-slate-50/80 border-b border-slate-100 rounded-t-2xl">
+      <div className="flex items-center justify-between px-3.5 py-2.5 bg-slate-50/80 border-b border-slate-100 rounded-t-xl">
         <div className="flex items-center gap-2">
-          <div className="w-6 h-6 rounded-lg bg-sky-500 text-white flex items-center justify-center shadow-2xs">
+          <div className="w-6 h-6 rounded-md bg-sky-500 text-white flex items-center justify-center shadow-2xs">
             <MessageSquareIcon className="w-3.5 h-3.5 stroke-[2.5]" />
           </div>
           <span className="text-xs font-semibold text-slate-800">Text Message</span>
@@ -40,11 +40,11 @@ function TextMessageNode({ data, selected }: NodeProps) {
       {/* Node Body */}
       <div className="p-3.5 space-y-2">
         {bodyText ? (
-          <div className="p-2.5 bg-slate-50 border border-slate-200/70 rounded-xl text-xs text-slate-800 whitespace-pre-wrap line-clamp-4 leading-relaxed font-sans">
+          <div className="p-2.5 bg-slate-50 border border-slate-200/70 rounded-lg text-xs text-slate-800 whitespace-pre-wrap line-clamp-4 leading-relaxed font-sans">
             {bodyText}
           </div>
         ) : (
-          <div className="p-3 rounded-xl border border-dashed border-slate-200 text-center text-xs text-slate-400 bg-slate-50/50">
+          <div className="p-3 rounded-lg border border-dashed border-slate-200 text-center text-xs text-slate-400 bg-slate-50/50">
             Set message text in editor
           </div>
         )}

@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React from "react";
 import {
   ConversationItemData,
   CustomerServiceWindowState,
@@ -11,8 +11,6 @@ import {
   ChevronLeftIcon,
   UserIcon,
   LockClosedIcon,
-  CheckIcon,
-  DocumentDuplicateIcon,
   ArrowPathIcon,
   UserCircleIcon,
   TrashIcon,
@@ -39,8 +37,6 @@ export const ChatHeader: React.FC<ChatHeaderProps> = ({
   isProfileOpen = false,
   onDeleteChat,
 }) => {
-  const [copied, setCopied] = useState(false);
-
   const isWindowActive = serviceWindow?.isActive ?? true;
   const hoursLeft = serviceWindow?.hoursRemaining ?? 24;
 
@@ -60,15 +56,6 @@ export const ChatHeader: React.FC<ChatHeaderProps> = ({
     : "";
 
   const avatarColor = getAvatarColor(contactName || conversation.customerPhoneNumber);
-
-  const handleCopyPhone = (e: React.MouseEvent) => {
-    e.stopPropagation();
-    if (conversation.customerPhoneNumber) {
-      navigator.clipboard.writeText(conversation.customerPhoneNumber);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
-    }
-  };
 
   return (
     <div className="h-16 px-4 sm:px-5 border-b border-slate-200/80 bg-white flex items-center justify-between shrink-0 shadow-2xs z-10">
@@ -93,7 +80,7 @@ export const ChatHeader: React.FC<ChatHeaderProps> = ({
         >
           {/* Contact Avatar */}
           <div
-            className={`w-10 h-10 rounded-full flex items-center justify-center font-bold text-xs shrink-0 border transition-all group-hover:shadow-xs group-hover:scale-105 ${avatarColor.bg} ${avatarColor.text} ${avatarColor.border}`}
+            className={`w-10 h-10 rounded-full flex items-center justify-center font-bold text-xs shrink-0 border transition-all ${avatarColor.bg} ${avatarColor.text} ${avatarColor.border}`}
           >
             {hasContactName && initials ? (
               initials
@@ -105,20 +92,20 @@ export const ChatHeader: React.FC<ChatHeaderProps> = ({
           {/* Name & Subtitle */}
           <div className="min-w-0">
             <div className="flex items-center gap-2">
-              <h2 className="text-sm font-bold text-slate-900 group-hover:text-emerald-700 transition-colors truncate leading-tight">
+              <h2 className="text-sm font-semibold text-slate-900 group-hover:text-emerald-700 transition-colors truncate leading-tight">
                 {primaryTitle}
               </h2>
               {conversation.contactCategory && (
-                <span className="hidden sm:inline-block px-2 py-0.5 text-[10px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200/80 rounded-full">
+                <span className="hidden sm:inline-block px-2 py-0.5 text-[10px] font-medium bg-slate-100 text-slate-700 border border-slate-200/80 rounded-md">
                   {conversation.contactCategory}
                 </span>
               )}
               {conversation.referralHeadline && (
                 <span
                   title={`Ad Lead: ${conversation.referralHeadline}`}
-                  className="hidden md:inline-flex items-center gap-1 px-2 py-0.5 text-[10px] font-bold bg-indigo-50 text-indigo-700 border border-indigo-200/80 rounded-full max-w-[160px] truncate"
+                  className="hidden md:inline-flex items-center gap-1 px-2 py-0.5 text-[10px] font-semibold bg-slate-100 text-slate-700 border border-slate-200/80 rounded-md max-w-[160px] truncate"
                 >
-                  <span className="w-1.5 h-1.5 rounded-full bg-indigo-500" />
+                  <span className="w-1.5 h-1.5 rounded-full bg-slate-500" />
                   {conversation.referralHeadline}
                 </span>
               )}
@@ -160,7 +147,7 @@ export const ChatHeader: React.FC<ChatHeaderProps> = ({
                 title={`72-Hour CTWA Free Conversation Window is active (~${freeHoursLeft}h remaining). Free-form messages & templates have $0 Meta conversation fee.`}
                 className="flex items-center gap-1.5 px-2.5 py-1 bg-purple-50 border border-purple-200/80 text-purple-700 text-xs rounded-full font-medium shadow-2xs"
               >
-                <span className="w-2 h-2 rounded-full bg-purple-500 animate-pulse" />
+                <span className="w-1.5 h-1.5 rounded-full bg-purple-500" />
                 <span className="hidden sm:inline font-semibold">72h Free Window:</span>
                 <span>~{freeHoursLeft}h ($0 Fee)</span>
               </div>
@@ -173,7 +160,7 @@ export const ChatHeader: React.FC<ChatHeaderProps> = ({
                 title={`Customer service window is active (~${hoursLeft}h left). Free-form messaging is allowed.`}
                 className="flex items-center gap-1.5 px-2.5 py-1 bg-emerald-50 border border-emerald-200/80 text-emerald-700 text-xs rounded-full font-medium shadow-2xs"
               >
-                <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
+                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
                 <span className="hidden sm:inline font-semibold">24h Window:</span>
                 <span>~{hoursLeft}h left</span>
               </div>
@@ -191,20 +178,6 @@ export const ChatHeader: React.FC<ChatHeaderProps> = ({
           );
         })()}
 
-        {/* Copy Phone Number */}
-        <button
-          type="button"
-          onClick={handleCopyPhone}
-          title={copied ? "Copied!" : "Copy phone number"}
-          className="p-1.5 text-slate-400 hover:text-slate-700 hover:bg-slate-100 rounded-lg transition-colors cursor-pointer relative"
-        >
-          {copied ? (
-            <CheckIcon className="w-4 h-4 text-emerald-600" />
-          ) : (
-            <DocumentDuplicateIcon className="w-4 h-4" />
-          )}
-        </button>
-
         {/* Refresh Messages */}
         {onRefreshMessages && (
           <button
@@ -212,7 +185,8 @@ export const ChatHeader: React.FC<ChatHeaderProps> = ({
             onClick={onRefreshMessages}
             disabled={loadingMessages}
             title="Refresh messages"
-            className="p-1.5 text-slate-400 hover:text-slate-700 hover:bg-slate-100 rounded-lg transition-colors cursor-pointer disabled:opacity-50"
+            aria-label="Refresh messages"
+            className="p-1.5 text-slate-400 hover:text-slate-700 hover:bg-slate-100 rounded-lg transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
           >
             <ArrowPathIcon
               className={`w-4 h-4 ${loadingMessages ? "animate-spin text-emerald-600" : ""}`}
