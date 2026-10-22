@@ -31,6 +31,11 @@ function LoginForm() {
     const form = e.currentTarget;
     const formData = new FormData(form);
 
+    const planParam = searchParams?.get("plan");
+    if (planParam) {
+      formData.set("plan", planParam);
+    }
+
     startTransition(async () => {
       const result = await loginUser(formData);
       if (!result.success) {
@@ -41,11 +46,12 @@ function LoginForm() {
         }
         setSuccessMessage("Login successful! Redirecting...");
         const destination =
-          result.user?.role === "admin"
+          result.redirectTo ||
+          (result.user?.role === "admin"
             ? "/admin"
             : result.user?.role === "agent"
             ? "/agent"
-            : "/dashboard";
+            : "/dashboard");
         router.replace(destination);
       }
     });

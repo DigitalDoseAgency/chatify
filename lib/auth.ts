@@ -9,6 +9,12 @@ export interface SessionUser {
   email: string;
   role: string;
   tenantUserId?: string;
+  planId?: string | null;
+  hasActivePlan?: boolean;
+  isTrial?: boolean;
+  trialDaysRemaining?: number;
+  isTrialExpired?: boolean;
+  trialEndsAt?: string | null;
 }
 
 /**
@@ -59,7 +65,8 @@ export async function getCurrentUser(): Promise<SessionUser | null> {
  * 3. Verifies account actively exists in PostgreSQL with 'active' status.
  *    - For business/admin users: checks users table.
  *    - For agents: checks agents table.
- * 4. Immediately terminates session and redirects to /login if deactivated or deleted.
+ * 4. Resolves authoritative subscription and free trial validity.
+ * 5. Immediately terminates session and redirects to /login if deactivated or deleted.
  */
 export async function requireAuth(): Promise<SessionUser> {
   const cookieStore = await cookies();
@@ -76,7 +83,7 @@ export async function requireAuth(): Promise<SessionUser> {
     redirect("/login");
   }
 
-  // If user is an agent, verify active status in agents table
+  // If user is an agent, verify active status in agents table and check tenant's subscription
   if (user.role === "agent") {
     try {
       const { getAgentById } = await import("./db/queries/agents");
@@ -85,12 +92,27 @@ export async function requireAuth(): Promise<SessionUser> {
         await clearSessionCookie();
         redirect("/login");
       }
+
+      let subStatus;
+      try {
+        const { getUserSubscriptionStatus } = await import("./billing/subscription-service");
+        subStatus = await getUserSubscriptionStatus(dbAgent.userId);
+      } catch {
+        subStatus = null;
+      }
+
       return {
         id: dbAgent.id,
         username: dbAgent.name,
         email: dbAgent.email,
         role: "agent",
         tenantUserId: dbAgent.userId,
+        planId: subStatus?.plan?.id || null,
+        hasActivePlan: subStatus ? subStatus.hasActiveSubscription : true,
+        isTrial: subStatus?.isTrial,
+        trialDaysRemaining: subStatus?.trialDaysRemaining,
+        isTrialExpired: subStatus?.isTrialExpired,
+        trialEndsAt: subStatus?.trialEndsAt?.toISOString() || null,
       };
     } catch (err: any) {
       if (err?.message === "NEXT_REDIRECT") throw err;
@@ -111,6 +133,8 @@ export async function requireAuth(): Promise<SessionUser> {
       email: user.email,
       role: user.role,
       tenantUserId: user.tenantUserId,
+      planId: user.planId,
+      hasActivePlan: user.hasActivePlan,
     };
   }
 
@@ -119,11 +143,42 @@ export async function requireAuth(): Promise<SessionUser> {
     redirect("/login");
   }
 
+  // Super admins have full permanent access without subscription gating
+  if (dbUser.role === "admin") {
+    return {
+      id: dbUser.id,
+      username: dbUser.username,
+      email: dbUser.email,
+      role: dbUser.role,
+      planId: dbUser.planId,
+      hasActivePlan: true,
+      isTrial: false,
+      trialDaysRemaining: 9999,
+      isTrialExpired: false,
+    };
+  }
+
+  // Evaluate authoritative subscription and free trial state
+  let subStatus;
+  try {
+    const { getUserSubscriptionStatus } = await import("./billing/subscription-service");
+    subStatus = await getUserSubscriptionStatus(dbUser.id);
+  } catch (e) {
+    console.warn("[requireAuth] Error resolving subscription status:", e);
+    subStatus = null;
+  }
+
   return {
     id: dbUser.id,
     username: dbUser.username,
     email: dbUser.email,
     role: dbUser.role,
+    planId: subStatus?.plan?.id || dbUser.planId,
+    hasActivePlan: subStatus ? subStatus.hasActiveSubscription : Boolean(dbUser.planId),
+    isTrial: subStatus?.isTrial,
+    trialDaysRemaining: subStatus?.trialDaysRemaining,
+    isTrialExpired: subStatus?.isTrialExpired,
+    trialEndsAt: subStatus?.trialEndsAt?.toISOString() || null,
   };
 }
 
@@ -146,12 +201,26 @@ export async function requireAdmin(): Promise<SessionUser> {
 /**
  * Guard for Business tenant routes (/agents, /broadcast, /settings, etc.)
  * Restricts agents from accessing business management pages.
+ * Disallows access if the tenant's free trial has expired without an active subscription.
  */
-export async function requireBusiness(): Promise<SessionUser> {
+export async function requireBusiness(options?: {
+  allowExpiredTrial?: boolean;
+}): Promise<SessionUser> {
   const user = await requireAuth();
   if (user.role === "agent") {
     redirect("/agent");
   }
+
+  // Disallow everything if free trial has expired and user hasn't subscribed
+  if (user.role !== "admin" && !options?.allowExpiredTrial) {
+    if (user.isTrialExpired) {
+      redirect("/plans?expired=true");
+    }
+    if (!user.hasActivePlan) {
+      redirect("/plans");
+    }
+  }
+
   return user;
 }
 
@@ -193,11 +262,19 @@ export async function requireAgent() {
  * Require permission for a specific feature.
  * Authenticated business users have full access to their tenant resources.
  * Agents have access only if their permissions array includes the module.
+ * Both are disallowed if tenant's free trial has expired without an active plan.
  */
 export async function requirePermission(
   permission: PortalPermission
 ): Promise<{ user: SessionUser; tenantUserId: string }> {
   const user = await requireAuth();
+
+  // Disallow everything if tenant's free trial has expired without an active plan
+  if (user.role !== "admin") {
+    if (!user.hasActivePlan || user.isTrialExpired) {
+      redirect("/plans?expired=true");
+    }
+  }
 
   if (user.role === "agent") {
     const { getAgentById } = await import("./db/queries/agents");

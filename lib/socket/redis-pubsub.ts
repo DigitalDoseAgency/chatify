@@ -20,7 +20,9 @@ export type RealtimeEventType =
   | "campaign:status"
   | "order:received"
   | "order:updated"
-  | "agent:typing";
+  | "agent:typing"
+  | "billing:status_updated"
+  | "billing_status_updated";
 
 
 export interface RealtimeEventPayload {
@@ -280,6 +282,13 @@ export function initRedisSubscriber(io: SocketIOServer): void {
 
           case "agent:typing": {
             target.emit("agent:typing", data);
+            break;
+          }
+
+          case "billing:status_updated":
+          case "billing_status_updated": {
+            activeIo.to(`user:${userId}`).emit("billing:status_updated", data);
+            activeIo.to(`user:${userId}`).emit("billing_status_updated", data);
             break;
           }
 

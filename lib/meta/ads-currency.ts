@@ -100,6 +100,37 @@ export function formatBudgetFromCents(
 }
 
 /**
+ * Converts a major currency unit amount (e.g. 500 Rupees or 20 Dollars)
+ * into Meta's smallest integer unit (e.g. 50000 paise or 2000 cents).
+ */
+export function convertMajorToSmallestUnit(
+  amount: number | string | null | undefined,
+  currency?: string | null
+): number {
+  const num = typeof amount === "string" ? parseFloat(amount) : (amount ?? 0);
+  const safeNum = isNaN(num) || num < 0 ? 0 : num;
+  const normalizedCurr = (currency || "INR").trim().toUpperCase();
+  const isZeroDecimal = ["JPY", "KRW", "CLP", "VND", "PYG"].includes(normalizedCurr);
+  return isZeroDecimal ? Math.round(safeNum) : Math.round(safeNum * 100);
+}
+
+/**
+ * Converts Meta's smallest integer unit (cents/paise) back into a standard major unit decimal number.
+ */
+export function convertSmallestToMajorUnit(
+  centsOrPaise: number | null | undefined,
+  currency?: string | null
+): number {
+  if (centsOrPaise === null || centsOrPaise === undefined || isNaN(centsOrPaise)) {
+    return 0;
+  }
+  const normalizedCurr = (currency || "INR").trim().toUpperCase();
+  const isZeroDecimal = ["JPY", "KRW", "CLP", "VND", "PYG"].includes(normalizedCurr);
+  return isZeroDecimal ? centsOrPaise : centsOrPaise / 100;
+}
+
+
+/**
  * Resolves the primary currency from an array of MetaAd entities.
  * Defaults to "INR" if no currency is found.
  */

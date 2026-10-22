@@ -757,6 +757,14 @@ export async function createMarketingAdSet(params: {
 /**
  * Create an Ad Creative containing page_welcome_message or website destination and WhatsApp CTA
  */
+export interface CarouselCardItem {
+  headline: string;
+  description?: string;
+  imageHash?: string;
+  imageUrl?: string;
+  link?: string;
+}
+
 export async function createMarketingAdCreative(params: {
   adAccountId: string;
   accessToken: string;
@@ -768,6 +776,7 @@ export async function createMarketingAdCreative(params: {
   description?: string;
   imageHash?: string;
   imageUrl?: string;
+  carouselCards?: CarouselCardItem[];
   conversionModality?: WhatsAppConversionModality;
   websiteUrl?: string;
   ctaType?: MetaCallToActionType | string;
@@ -785,12 +794,14 @@ export async function createMarketingAdCreative(params: {
     description,
     imageHash,
     imageUrl,
+    carouselCards,
     conversionModality = "CLICK_TO_WHATSAPP",
     websiteUrl,
     ctaType,
     objective,
     pageWelcomeMessage,
   } = params;
+
   const actId = normalizeAdAccountId(adAccountId);
   const cleanPhone = normalizePhoneNumber(whatsappPhoneNumber);
   const waLink = cleanPhone ? `https://wa.me/${cleanPhone}` : "https://api.whatsapp.com/send";
@@ -834,11 +845,50 @@ export async function createMarketingAdCreative(params: {
     linkData.page_welcome_message = pageWelcomeMessage;
   }
 
-  if (imageHash) {
-    linkData.image_hash = imageHash;
-  } else if (imageUrl) {
-    linkData.picture = imageUrl;
+  // Handle Carousel (Multiple Cards) vs Single Image Creative
+  if (carouselCards && carouselCards.length >= 2) {
+    const childAttachments = carouselCards.map((card) => {
+      const cardCta = isWebsite
+        ? {
+            type: resolvedCtaType,
+            value: {
+              link: card.link || destinationLink,
+            },
+          }
+        : {
+            type: resolvedCtaType,
+            value: {
+              app_destination: "WHATSAPP",
+              link: waLink,
+            },
+          };
+
+      const attachment: Record<string, unknown> = {
+        link: card.link || destinationLink,
+        name: card.headline || headline || "Chat on WhatsApp",
+        description: card.description || description || undefined,
+        call_to_action: cardCta,
+      };
+
+      if (card.imageHash) {
+        attachment.image_hash = card.imageHash;
+      } else if (card.imageUrl) {
+        attachment.picture = card.imageUrl;
+      }
+
+      return attachment;
+    });
+
+    linkData.child_attachments = childAttachments;
+    linkData.multi_share_optimized = true;
+  } else {
+    if (imageHash) {
+      linkData.image_hash = imageHash;
+    } else if (imageUrl) {
+      linkData.picture = imageUrl;
+    }
   }
+
 
   const res = await metaAdsFetch<{ id?: string; error?: MetaApiErrorResponse }>({
     url: `${GRAPH_BASE_URL}/${actId}/adcreatives`,
@@ -975,7 +1025,274 @@ export async function updateMarketingAdStatus(params: {
   return true;
 }
 
+/**
+ * Deletes an ad or an entire campaign on Meta Graph API
+ */
+export async function deleteMarketingAd(params: {
+  adId: string;
+  campaignId?: string;
+  adSetId?: string;
+  accessToken: string;
+  deleteCampaign?: boolean;
+}): Promise<boolean> {
+  const { adId, campaignId, accessToken, deleteCampaign } = params;
+
+  if (deleteCampaign && campaignId) {
+    const res = await metaAdsFetch<{ success?: boolean; error?: MetaApiErrorResponse }>({
+      url: `${GRAPH_BASE_URL}/${campaignId}`,
+      method: "DELETE",
+      accessToken,
+      description: `Delete Meta Campaign (${campaignId})`,
+    });
+
+    const data = res.data || {};
+    if (!res.ok || data.error) {
+      const err = data.error || (res.error as MetaApiErrorResponse);
+      if (
+        err?.code === 100 ||
+        err?.code === 803 ||
+        err?.message?.toLowerCase().includes("does not exist") ||
+        err?.message?.toLowerCase().includes("cannot find")
+      ) {
+        console.warn(`[Meta Ads Delete] Campaign ${campaignId} already deleted or not found on Meta.`);
+        return true;
+      }
+      throw new Error(`Failed to delete Meta Campaign: ${translateMetaApiError(err)}`);
+    }
+    return data.success ?? true;
+  }
+
+  if (adId) {
+    const res = await metaAdsFetch<{ success?: boolean; error?: MetaApiErrorResponse }>({
+      url: `${GRAPH_BASE_URL}/${adId}`,
+      method: "DELETE",
+      accessToken,
+      description: `Delete Meta Ad (${adId})`,
+    });
+
+    const data = res.data || {};
+    if (!res.ok || data.error) {
+      const err = data.error || (res.error as MetaApiErrorResponse);
+      if (
+        err?.code === 100 ||
+        err?.code === 803 ||
+        err?.message?.toLowerCase().includes("does not exist") ||
+        err?.message?.toLowerCase().includes("cannot find")
+      ) {
+        console.warn(`[Meta Ads Delete] Ad ${adId} already deleted or not found on Meta.`);
+        return true;
+      }
+      throw new Error(`Failed to delete Meta Ad: ${translateMetaApiError(err)}`);
+    }
+    return data.success ?? true;
+  }
+
+  return true;
+}
+
+export interface UpdateMarketingAdParams {
+  adAccountId: string;
+  accessToken: string;
+  campaignId: string;
+  adSetId?: string;
+  adId: string;
+  name?: string;
+  dailyBudget?: number; // In cents/paise
+  pageId?: string;
+  whatsappPhoneNumber?: string;
+  headline?: string;
+  primaryText?: string;
+  description?: string;
+  imageHash?: string;
+  imageUrl?: string;
+  conversionModality?: WhatsAppConversionModality;
+  websiteUrl?: string;
+  ctaType?: string;
+  objective?: string;
+  welcomeMessage?: WelcomeMessageConfig;
+  carouselCards?: CarouselCardItem[];
+}
+
+
+
+export interface UpdateMarketingAdResult {
+  updatedCampaign: boolean;
+  updatedAdSet: boolean;
+  updatedAd: boolean;
+  newCreativeId?: string;
+}
+
+/**
+ * Updates an existing ad campaign, ad set, budget, and creative copy/assets on Meta Marketing API
+ */
+export async function updateMarketingAd(
+  params: UpdateMarketingAdParams
+): Promise<UpdateMarketingAdResult> {
+  const {
+    adAccountId,
+    accessToken,
+    campaignId,
+    adSetId,
+    adId,
+    name,
+    dailyBudget,
+    pageId,
+    whatsappPhoneNumber,
+    headline,
+    primaryText,
+    description,
+    imageHash,
+    imageUrl,
+    conversionModality = "CLICK_TO_WHATSAPP",
+    websiteUrl,
+    ctaType,
+    objective,
+    welcomeMessage,
+    carouselCards,
+  } = params;
+
+
+  let updatedCampaign = false;
+  let updatedAdSet = false;
+  let updatedAd = false;
+  let newCreativeId: string | undefined;
+
+  // 1. Update Campaign Level (Name)
+  if (name && campaignId) {
+    try {
+      const campRes = await metaAdsFetch<{ success?: boolean; error?: MetaApiErrorResponse }>({
+        url: `${GRAPH_BASE_URL}/${campaignId}`,
+        method: "POST",
+        accessToken,
+        body: { name },
+        description: `Update Campaign Name (${campaignId} -> ${name})`,
+      });
+      if (campRes.ok && !campRes.data?.error) {
+        updatedCampaign = true;
+      } else {
+        console.warn("[updateMarketingAd] Warning updating campaign name:", campRes.data?.error);
+      }
+    } catch (campErr) {
+      console.warn("[updateMarketingAd] Campaign name update warning:", campErr);
+    }
+  }
+
+  // 2. Update Ad Set Level (Name & Daily Budget)
+  if (adSetId) {
+    const adSetBody: Record<string, unknown> = {};
+    if (name) {
+      adSetBody.name = `${name} - Ad Set`;
+    }
+    if (dailyBudget !== undefined && dailyBudget !== null && dailyBudget > 0) {
+      adSetBody.daily_budget = dailyBudget;
+    }
+
+    if (Object.keys(adSetBody).length > 0) {
+      try {
+        const adSetRes = await metaAdsFetch<{ success?: boolean; error?: MetaApiErrorResponse }>({
+          url: `${GRAPH_BASE_URL}/${adSetId}`,
+          method: "POST",
+          accessToken,
+          body: adSetBody,
+          description: `Update Ad Set (${adSetId})`,
+        });
+        if (adSetRes.ok && !adSetRes.data?.error) {
+          updatedAdSet = true;
+        } else {
+          console.warn("[updateMarketingAd] Warning updating ad set:", adSetRes.data?.error);
+        }
+      } catch (adSetErr) {
+        console.warn("[updateMarketingAd] Ad Set update warning:", adSetErr);
+      }
+    }
+  }
+
+  // 3. Update Creative (if any creative parameters are provided)
+  const hasCreativeChanges = Boolean(
+    headline !== undefined ||
+    primaryText !== undefined ||
+    description !== undefined ||
+    imageHash !== undefined ||
+    imageUrl !== undefined ||
+    ctaType !== undefined ||
+    welcomeMessage !== undefined ||
+    (carouselCards && carouselCards.length >= 2)
+  );
+
+  if (hasCreativeChanges && pageId) {
+    let welcomeMessageJson: string | undefined;
+    if (welcomeMessage) {
+      welcomeMessageJson = formatPageWelcomeMessage(welcomeMessage);
+    }
+
+    newCreativeId = await createMarketingAdCreative({
+      adAccountId,
+      accessToken,
+      name: `${name || "Ad"} - Creative ${Date.now()}`,
+      pageId,
+      whatsappPhoneNumber,
+      headline: headline || "Chat on WhatsApp",
+      primaryText: primaryText || "",
+      description,
+      imageHash,
+      imageUrl,
+      carouselCards: carouselCards && carouselCards.length >= 2 ? carouselCards : undefined,
+      conversionModality,
+      websiteUrl,
+      ctaType,
+      objective,
+      pageWelcomeMessage: welcomeMessageJson,
+    });
+
+
+    const adBody: Record<string, unknown> = {
+      creative: { creative_id: newCreativeId },
+    };
+    if (name) {
+      adBody.name = `${name} - Ad`;
+    }
+
+    const adRes = await metaAdsFetch<{ success?: boolean; error?: MetaApiErrorResponse }>({
+      url: `${GRAPH_BASE_URL}/${adId}`,
+      method: "POST",
+      accessToken,
+      body: adBody,
+      description: `Update Ad Creative & Name (${adId})`,
+    });
+
+    const adData = adRes.data || {};
+    if (!adRes.ok || adData.error) {
+      throw new Error(
+        `Failed to update Ad with new creative: ${translateMetaApiError(
+          adData.error || (adRes.error as MetaApiErrorResponse)
+        )}`
+      );
+    }
+    updatedAd = true;
+  } else if (name && adId) {
+    // Only update Ad Name if no creative changes
+    const adRes = await metaAdsFetch<{ success?: boolean; error?: MetaApiErrorResponse }>({
+      url: `${GRAPH_BASE_URL}/${adId}`,
+      method: "POST",
+      accessToken,
+      body: { name: `${name} - Ad` },
+      description: `Update Ad Name (${adId})`,
+    });
+    if (adRes.ok && !adRes.data?.error) {
+      updatedAd = true;
+    }
+  }
+
+  return {
+    updatedCampaign,
+    updatedAdSet,
+    updatedAd,
+    newCreativeId,
+  };
+}
+
 export interface AdInsightsResult {
+
   impressions: number;
   reach: number;
   spend: number;
@@ -1074,7 +1391,9 @@ export interface CreateFullAdParams {
   imageHash?: string;
   welcomeMessage?: WelcomeMessageConfig;
   status?: "ACTIVE" | "PAUSED";
+  carouselCards?: CarouselCardItem[];
 }
+
 
 /**
  * End-to-end Click to WhatsApp Ad creation pipeline across 5 Meta dependency stages
@@ -1107,6 +1426,7 @@ export async function createFullClickToWhatsAppAd(
     imageUrl,
     welcomeMessage,
     status = "PAUSED",
+    carouselCards,
   } = params;
 
   const pipelineStart = Date.now();
@@ -1115,8 +1435,34 @@ export async function createFullClickToWhatsAppAd(
   let resolvedImageHash = params.imageHash;
   let resolvedImageUrl = imageUrl;
 
-  // Step 1: Media Upload (if image file or URL provided without existing hash)
-  if (!resolvedImageHash && (imageBlob || imageUrl)) {
+  // Step 1: Media Upload for Single Image or Carousel Cards
+  const resolvedCarouselCards: CarouselCardItem[] = [];
+  if (carouselCards && carouselCards.length >= 2) {
+    console.log(`[Meta Ads Pipeline] [Step 1/5] Processing ${carouselCards.length} Carousel card images...`);
+    for (let i = 0; i < carouselCards.length; i++) {
+      const card = carouselCards[i];
+      let cardHash = card.imageHash;
+      let cardUrl = card.imageUrl;
+      if (!cardHash && cardUrl && !cardUrl.startsWith("blob:")) {
+        try {
+          const uploadResult = await uploadAdImage({
+            adAccountId,
+            accessToken,
+            imageUrl: cardUrl,
+          });
+          cardHash = uploadResult.hash;
+          if (uploadResult.url) cardUrl = uploadResult.url;
+        } catch (uploadErr) {
+          console.warn(`[Meta Ads Pipeline] Warning uploading carousel card #${i + 1} image:`, uploadErr);
+        }
+      }
+      resolvedCarouselCards.push({
+        ...card,
+        imageHash: cardHash,
+        imageUrl: cardUrl,
+      });
+    }
+  } else if (!resolvedImageHash && (imageBlob || imageUrl)) {
     try {
       console.log(`[Meta Ads Pipeline] [Step 1/5] Uploading image asset...`);
       const uploadResult = await uploadAdImage({
@@ -1137,6 +1483,7 @@ export async function createFullClickToWhatsAppAd(
   } else if (resolvedImageHash) {
     console.log(`[Meta Ads Pipeline] [Step 1/5 Skipped] Using existing Image Hash: ${resolvedImageHash}`);
   }
+
 
   // Step 2: Format & Validate page_welcome_message
   let welcomeMessageJson: string | undefined;
@@ -1197,7 +1544,9 @@ export async function createFullClickToWhatsAppAd(
       description,
       imageHash: resolvedImageHash,
       imageUrl: resolvedImageUrl,
+      carouselCards: resolvedCarouselCards.length >= 2 ? resolvedCarouselCards : undefined,
       conversionModality,
+
       websiteUrl,
       ctaType,
       objective,
@@ -1256,9 +1605,9 @@ export async function createFullClickToWhatsAppAd(
     currency,
     headline,
     primaryText,
-    mediaUrl: resolvedImageUrl || null,
-    mediaType: "image",
-    imageHash: resolvedImageHash || null,
+    mediaUrl: resolvedCarouselCards[0]?.imageUrl || resolvedImageUrl || null,
+    mediaType: resolvedCarouselCards.length >= 2 ? "carousel" : "image",
+    imageHash: resolvedCarouselCards[0]?.imageHash || resolvedImageHash || null,
     welcomeMessageType: welcomeMessage?.type || "autofill",
     welcomeMessageData: {
       ...((welcomeMessage as unknown as Record<string, unknown>) || {}),
@@ -1275,8 +1624,10 @@ export async function createFullClickToWhatsAppAd(
       costPerConversation: 0,
       lastSyncedAt: new Date().toISOString(),
       ctaType: resolvedCtaType,
+      carouselCards: resolvedCarouselCards.length >= 2 ? resolvedCarouselCards : undefined,
     },
   };
+
 
   if (dbSaver) {
     return await dbSaver(recordPayload);

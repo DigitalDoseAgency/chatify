@@ -1,12 +1,13 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/auth";
 import { getUserById, deleteUserWithCascade } from "@/lib/db/queries/users";
+import { getUserSubscriptionDetailsForAdmin } from "@/lib/db/queries/subscriptions";
 
 export const dynamic = "force-dynamic";
 
 /**
  * GET /api/admin/users/[id]
- * Fetch user details for admin.
+ * Fetch user details along with full plan, subscription, and payment details for admin.
  */
 export async function GET(
   _req: NextRequest,
@@ -38,7 +39,15 @@ export async function GET(
       );
     }
 
-    return NextResponse.json({ success: true, data: targetUser });
+    const subscriptionDetails = await getUserSubscriptionDetailsForAdmin(id);
+
+    return NextResponse.json({
+      success: true,
+      data: {
+        ...targetUser,
+        subscriptionDetails,
+      },
+    });
   } catch (error) {
     console.error("[Admin API GET user] Error:", error);
     return NextResponse.json(

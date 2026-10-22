@@ -29,6 +29,7 @@ export default async function SupportTicketsPage() {
       credential={credential}
       title="Support Tickets"
       subtitle="Generate and track support tickets for technical issues, billing, WhatsApp API, or campaigns"
+      allowDisconnected={true}
     >
       <UserTicketsClient
         initialTickets={initialTickets}

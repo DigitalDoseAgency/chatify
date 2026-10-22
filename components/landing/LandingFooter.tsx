@@ -108,12 +108,21 @@ export default function LandingFooter() {
         {/* Clean Sub-Footer Bar */}
         <div className="pt-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-slate-500 text-center sm:text-left">
           <p>&copy; {currentYear} Chatify. All rights reserved.</p>
-          <Link
-            href="/privacy-policy"
-            className="text-slate-500 hover:text-emerald-700 transition-colors underline-offset-4 hover:underline font-medium"
-          >
-            Privacy Policy
-          </Link>
+          <div className="flex items-center gap-4">
+            <Link
+              href="/privacy-policy"
+              className="text-slate-500 hover:text-emerald-700 transition-colors underline-offset-4 hover:underline font-medium"
+            >
+              Privacy Policy
+            </Link>
+            <span>&bull;</span>
+            <Link
+              href="/refund-policy"
+              className="text-slate-500 hover:text-emerald-700 transition-colors underline-offset-4 hover:underline font-medium"
+            >
+              Refund Policy
+            </Link>
+          </div>
         </div>
       </div>
     </footer>

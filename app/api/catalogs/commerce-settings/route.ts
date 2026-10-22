@@ -93,6 +93,8 @@ export async function POST(req: NextRequest) {
     const syncAllPhoneNumbers = Boolean(body.sync_all_phone_numbers || body.syncAllPhoneNumbers);
     const targetPhoneNumberId = (body.phone_number_id || body.phoneNumberId || credential.phoneNumberId) as string;
 
+    const forceLocal = Boolean(body.force_local || body.forceLocal);
+
     // Prerequisite Guard: Cannot make catalog visible if no active catalog is attached to WABA
     if (isCatalogVisible === true) {
       let activeCatalogId = credential.selectedCatalogId;
@@ -114,6 +116,24 @@ export async function POST(req: NextRequest) {
           { status: 400 }
         );
       }
+    }
+
+    // If forceLocal is requested (e.g. bypassing Meta API due to permission constraints #10)
+    if (forceLocal) {
+      await updateCommerceSettings(tenantUserId, {
+        isCartEnabled,
+        isCatalogVisible,
+      });
+
+      return NextResponse.json({
+        success: true,
+        meta_synced: false,
+        warning: "Commerce settings saved locally in portal. Meta WhatsApp sync was bypassed.",
+        settings: {
+          is_cart_enabled: isCartEnabled ?? credential.isCartEnabled,
+          is_catalog_visible: isCatalogVisible ?? credential.isCatalogVisible,
+        },
+      });
     }
 
     // 1. Update on Meta phone number(s)
@@ -164,9 +184,19 @@ export async function POST(req: NextRequest) {
       },
     });
   } catch (err: any) {
+    const isPermissionError =
+      err.message?.includes("#10") ||
+      err.message?.toLowerCase().includes("permission") ||
+      err.message?.toLowerCase().includes("asset assignment");
+
     return NextResponse.json(
-      { success: false, error: err.message || "Failed to update commerce settings" },
-      { status: 500 }
+      {
+        success: false,
+        error: err.message || "Failed to update commerce settings",
+        code: isPermissionError ? 10 : undefined,
+        can_save_locally: isPermissionError,
+      },
+      { status: isPermissionError ? 403 : 500 }
     );
   }
 }

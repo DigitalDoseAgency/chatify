@@ -20,6 +20,7 @@ export interface DashboardClientProps {
   phoneDetails?: WhatsAppPhoneDetailsData | null;
   isTokenExpired?: boolean;
   dashboardData: UserDashboardData;
+  hasActivePlan?: boolean;
 }
 
 export default function DashboardClient({
@@ -28,6 +29,7 @@ export default function DashboardClient({
   phoneDetails,
   isTokenExpired = false,
   dashboardData,
+  hasActivePlan = true,
 }: DashboardClientProps) {
   const isConnected = Boolean(
     credential &&
@@ -61,11 +63,27 @@ export default function DashboardClient({
                 <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
                 WABA Active
               </span>
+            ) : !hasActivePlan ? (
+              <Link
+                href="/plans"
+                className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded text-[11px] font-semibold bg-rose-50 text-rose-700 border border-rose-200/80 hover:bg-rose-100 hover:border-rose-300 transition-colors group cursor-pointer"
+                title="Can't access WhatsApp features without an active subscription plan. Click to view plans."
+              >
+                <span className="w-1.5 h-1.5 rounded-full bg-rose-500 shrink-0" />
+                <span>Not Connected</span>
+                <span className="text-[9px] uppercase font-bold tracking-wider px-1.5 py-0.2 bg-rose-200/80 text-rose-800 rounded">
+                  Plan Required
+                </span>
+              </Link>
             ) : (
-              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-semibold bg-amber-50 text-amber-700 border border-amber-200/70">
+              <Link
+                href="/manage?tab=profile"
+                className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded text-[11px] font-semibold bg-amber-50 text-amber-700 border border-amber-200/70 hover:bg-amber-100 transition-colors"
+                title="WhatsApp is disconnected. Click to connect."
+              >
                 <span className="w-1.5 h-1.5 rounded-full bg-amber-500" />
-                Disconnected
-              </span>
+                <span>Not Connected</span>
+              </Link>
             )}
           </div>
           <p className="text-xs text-slate-500 leading-relaxed">
@@ -153,6 +171,7 @@ export default function DashboardClient({
         credential={credential}
         phoneDetails={phoneDetails}
         isTokenExpired={isTokenExpired}
+        hasActivePlan={hasActivePlan}
       />
     </div>
   );

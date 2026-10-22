@@ -18,3 +18,4 @@ export * from "./plans";
 export * from "./business-settings";
 export * from "./live-chat-settings";
 export * from "./orders";
+export * from "./subscriptions";

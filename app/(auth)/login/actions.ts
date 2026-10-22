@@ -15,6 +15,7 @@ import { checkLoginRateLimit, resetLoginRateLimit } from "@/lib/rate-limit";
 export interface LoginResult {
   success: boolean;
   error?: string;
+  redirectTo?: string;
   user?: {
     id: string;
     username: string;
@@ -26,6 +27,7 @@ export interface LoginResult {
 export async function loginUser(formData: FormData): Promise<LoginResult> {
   const usernameInput = formData.get("username")?.toString().trim();
   const password = formData.get("password")?.toString();
+  const planInput = formData.get("plan")?.toString().trim();
 
   if (!usernameInput || !password) {
     return { success: false, error: "Please enter both username and password." };
@@ -126,9 +128,21 @@ export async function loginUser(formData: FormData): Promise<LoginResult> {
           };
         }
 
+        let agentRedirectTo = "/agent";
+        try {
+          const { getUserSubscriptionStatus } = await import("@/lib/billing/subscription-service");
+          const tenantSub = await getUserSubscriptionStatus(agent.userId);
+          if (!tenantSub.hasActiveSubscription || tenantSub.isTrialExpired) {
+            agentRedirectTo = "/plans?expired=true";
+          }
+        } catch {
+          // fallback to /agent
+        }
+
         return {
           success: true,
           user: sessionUserData,
+          redirectTo: agentRedirectTo,
         };
       }
 
@@ -171,7 +185,30 @@ export async function loginUser(formData: FormData): Promise<LoginResult> {
     resetLoginRateLimit(`ip:${clientIp}`);
     resetLoginRateLimit(`user:${usernameInput.toLowerCase()}`);
 
-    // 10. Set cryptographically signed HTTP-only session cookie
+    // 10. For business users: start free trial on initial login if not already started
+    let redirectTo = user.role === "admin" ? "/admin" : "/dashboard";
+    if (user.role === "business" || user.role === "user") {
+      try {
+        const { getUserSubscriptionStatus, startUserFreeTrial } = await import(
+          "@/lib/billing/subscription-service"
+        );
+        let subStatus = await getUserSubscriptionStatus(user.id);
+
+        // When the user initially logs in, start their free trial of which plans selected assign that plans free days.
+        if (!subStatus.subscription) {
+          subStatus = await startUserFreeTrial(user.id, planInput || user.planId || undefined);
+        }
+
+        // After free trial days, if they didn't subscribe to any plan, disallow everything.
+        if (!subStatus.hasActiveSubscription || subStatus.isTrialExpired) {
+          redirectTo = "/plans?expired=true";
+        }
+      } catch (subErr) {
+        console.warn("[loginUser] Warning initializing free trial on login:", subErr);
+      }
+    }
+
+    // 11. Set cryptographically signed HTTP-only session cookie
     const sessionUserData = {
       id: user.id,
       username: user.username,
@@ -192,6 +229,7 @@ export async function loginUser(formData: FormData): Promise<LoginResult> {
     return {
       success: true,
       user: sessionUserData,
+      redirectTo,
     };
   } catch (err) {
     console.error("Login error:", err);

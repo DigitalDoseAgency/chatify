@@ -63,6 +63,7 @@ export interface ProductInput {
   title: string;
   description: string;
   price: string; // e.g. "149.99 USD" or numeric formatted
+  sale_price?: string;
   currency: string;
   availability: "in stock" | "out of stock" | "preorder" | "available for order";
   condition?: "new" | "refurbished" | "used";
@@ -462,6 +463,7 @@ export async function updateWhatsAppCommerceSettings(
   const res = await fetch(url, {
     method: "POST",
     headers: {
+      "Content-Type": "application/json",
       Authorization: `Bearer ${accessToken}`,
       Accept: "application/json",
     },
@@ -469,9 +471,13 @@ export async function updateWhatsAppCommerceSettings(
 
   const json = await res.json();
   if (!res.ok || json.error) {
-    throw new Error(
-      json.error?.message || `Failed to update commerce settings for phone ${phoneNumberId}`
-    );
+    const errorMsg = json.error?.message || `Failed to update commerce settings for phone ${phoneNumberId}`;
+    if (json.error?.code === 10 || errorMsg.includes("permission for this action")) {
+      throw new Error(
+        `(#10) Application does not have permission for this action. Your Meta access token requires 'whatsapp_business_management' permission and Full Control (Manage WABA) asset assignment in Meta Business Suite.`
+      );
+    }
+    throw new Error(errorMsg);
   }
 
   return { success: true };
@@ -757,40 +763,119 @@ export async function updateProductItem(
   updateData: Partial<ProductInput>,
   accessToken: string,
   catalogId?: string
-): Promise<{ success: boolean }> {
-  const url = `https://graph.facebook.com/${META_API_VERSION}/${productItemId}`;
-  const body: Record<string, unknown> = {};
-
-  if (updateData.title) body.title = updateData.title.trim();
-  if (updateData.description) body.description = updateData.description.trim();
-  if (updateData.price) {
-    let p = updateData.price.trim();
-    if (updateData.currency && !p.includes(updateData.currency)) {
-      p = `${p} ${updateData.currency}`;
-    }
-    body.price = p;
+): Promise<{ success: boolean; handle?: string }> {
+  let formattedPrice = updateData.price ? updateData.price.trim() : undefined;
+  if (formattedPrice && updateData.currency && !formattedPrice.includes(updateData.currency)) {
+    formattedPrice = `${formattedPrice} ${updateData.currency}`;
   }
+
+  let formattedSalePrice = updateData.sale_price ? updateData.sale_price.trim() : undefined;
+  if (formattedSalePrice && updateData.currency && !formattedSalePrice.includes(updateData.currency)) {
+    formattedSalePrice = `${formattedSalePrice} ${updateData.currency}`;
+  }
+
+  const body: Record<string, unknown> = {};
+  if (updateData.title) {
+    body.title = updateData.title.trim();
+    body.name = updateData.title.trim(); // Meta direct node expects 'name'
+  }
+  if (updateData.description) body.description = updateData.description.trim();
+  if (formattedPrice) body.price = formattedPrice;
+  if (formattedSalePrice) body.sale_price = formattedSalePrice;
+  if (updateData.currency) body.currency = updateData.currency.trim().toUpperCase();
   if (updateData.availability) body.availability = updateData.availability;
   if (updateData.condition) body.condition = updateData.condition;
-  if (updateData.link) body.link = updateData.link.trim();
-  if (updateData.image_link) body.image_link = updateData.image_link.trim();
+  if (updateData.link) {
+    body.link = updateData.link.trim();
+    body.url = updateData.link.trim();
+  }
+  if (updateData.image_link) {
+    body.image_link = updateData.image_link.trim();
+    body.image_url = updateData.image_link.trim();
+  }
   if (updateData.brand) body.brand = updateData.brand.trim();
+  if (updateData.category) body.category = updateData.category.trim();
 
-  const res = await fetch(url, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      Authorization: `Bearer ${accessToken}`,
-      Accept: "application/json",
-    },
-    body: JSON.stringify(body),
-  });
+  let directNodeSuccess = false;
+  let lastError: Error | null = null;
 
-  const json = await res.json();
-  if (!res.ok || json.error) {
-    throw new Error(
-      json.error?.message || `Failed to update product item ${productItemId}`
-    );
+  // 1. Try Direct Product Item Node (POST /{productItemId})
+  try {
+    const url = `https://graph.facebook.com/${META_API_VERSION}/${productItemId}`;
+    const res = await fetch(url, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${accessToken}`,
+        Accept: "application/json",
+      },
+      body: JSON.stringify(body),
+    });
+
+    const json = await res.json();
+    if (res.ok && !json.error) {
+      directNodeSuccess = true;
+    } else {
+      lastError = new Error(
+        json.error?.message || `Failed to update product item ${productItemId} (HTTP ${res.status})`
+      );
+    }
+  } catch (err: any) {
+    lastError = err instanceof Error ? err : new Error(String(err));
+  }
+
+  // 2. If Direct Node failed (e.g. items_batch data source restriction) and catalogId is available,
+  // fallback to modern items_batch UPDATE
+  if (!directNodeSuccess && catalogId) {
+    const retailerId = updateData.retailer_id || productItemId;
+    try {
+      const batchPayload = {
+        item_type: "PRODUCT_ITEM",
+        requests: [
+          {
+            method: "UPDATE",
+            data: {
+              id: retailerId.trim(),
+              ...(updateData.title ? { title: updateData.title.trim() } : {}),
+              ...(updateData.description ? { description: updateData.description.trim() } : {}),
+              ...(formattedPrice ? { price: formattedPrice } : {}),
+              ...(formattedSalePrice ? { sale_price: formattedSalePrice } : {}),
+              ...(updateData.currency ? { currency: updateData.currency.trim().toUpperCase() } : {}),
+              ...(updateData.availability ? { availability: updateData.availability } : {}),
+              ...(updateData.condition ? { condition: updateData.condition } : {}),
+              ...(updateData.link ? { link: updateData.link.trim() } : {}),
+              ...(updateData.image_link ? { image_link: updateData.image_link.trim() } : {}),
+              ...(updateData.brand ? { brand: updateData.brand.trim() } : {}),
+              ...(updateData.category ? { category: updateData.category.trim() } : {}),
+            },
+          },
+        ],
+      };
+
+      const batchUrl = `https://graph.facebook.com/${META_API_VERSION}/${catalogId}/items_batch`;
+      const batchRes = await fetch(batchUrl, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${accessToken}`,
+          Accept: "application/json",
+        },
+        body: JSON.stringify(batchPayload),
+      });
+
+      const batchJson = await batchRes.json();
+      if (batchRes.ok && !batchJson.error) {
+        directNodeSuccess = true;
+      } else {
+        throw new Error(
+          batchJson.error?.message || `Failed to update product via items_batch (HTTP ${batchRes.status})`
+        );
+      }
+    } catch (batchErr: any) {
+      throw lastError || batchErr;
+    }
+  } else if (!directNodeSuccess) {
+    throw lastError || new Error(`Failed to update product item ${productItemId}`);
   }
 
   if (catalogId) {

@@ -24,6 +24,7 @@ export interface NavbarProps {
   isDisconnecting?: boolean;
   user?: SessionUser;
   isConnected?: boolean;
+  hasActivePlan?: boolean;
   actions?: React.ReactNode;
   children?: React.ReactNode;
   className?: string;
@@ -44,6 +45,7 @@ export default function Navbar({
   isDisconnecting = false,
   user,
   isConnected = false,
+  hasActivePlan = true,
   actions,
   children,
   className = "",
@@ -245,6 +247,31 @@ export default function Navbar({
       <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
         {actions}
         {children}
+
+        {/* Active Free Trial Badge */}
+        {hasActivePlan && user?.isTrial && (
+          <Link
+            href="/plans"
+            className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-emerald-200 bg-emerald-50 text-xs font-semibold text-emerald-800 hover:bg-emerald-100 transition-colors"
+            title="Your account is currently on a free trial. Click to view subscription plans."
+          >
+            <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse shrink-0" />
+            <span>Trial: {user.trialDaysRemaining ?? 0}d left</span>
+          </Link>
+        )}
+
+        {/* WhatsApp Plan Required Badge */}
+        {!isConnected && !hasActivePlan && (
+          <Link
+            href="/plans"
+            className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-rose-200 bg-rose-50 text-xs font-semibold text-rose-700 hover:bg-rose-100 transition-colors"
+            title="Can't access WhatsApp without an active subscription plan. Click to view plans."
+          >
+            <span className="h-1.5 w-1.5 rounded-full bg-rose-500 shrink-0" />
+            <span className="hidden md:inline">WhatsApp:</span>
+            <span>Plan Required</span>
+          </Link>
+        )}
 
         {/* WhatsApp Disconnect Button */}
         {onDisconnect && isConnected && (

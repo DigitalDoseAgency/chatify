@@ -23,6 +23,7 @@ import {
   normalizePhoneNumber,
   type ContactsQueryInput,
 } from "@/lib/validations/contacts";
+import { assertCanAddContacts } from "@/lib/billing/entitlements";
 import {
   emitContactCreated,
   emitContactUpdated,
@@ -128,6 +129,9 @@ export async function createContactAction(
         error: `A contact with phone number ${norm.e164 || input.phoneNumber} already exists.`,
       };
     }
+
+    // Enforce billing contact quota assertion
+    await assertCanAddContacts(tenantUserId, 1);
 
     const ageNum =
       input.age !== undefined && input.age !== null && input.age !== ""
@@ -361,6 +365,9 @@ export async function importContactsCsvAction(
         error: "No valid contact records with phone numbers found in CSV.",
       };
     }
+
+    // Enforce billing contact quota assertion for bulk records
+    await assertCanAddContacts(tenantUserId, sanitizedList.length);
 
     const { added, updated } = await bulkUpsertContacts(tenantUserId, sanitizedList);
     // Ensure all contacts are immediately ready in live-chats

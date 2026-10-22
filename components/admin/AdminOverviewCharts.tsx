@@ -87,18 +87,18 @@ function CustomAreaTooltip({ active, payload, label }: CustomTooltipProps) {
   if (!active || !payload || !payload.length) return null;
 
   return (
-    <div className="bg-slate-900/95 text-white p-3 rounded-lg shadow-xl border border-slate-800 text-xs space-y-1.5 backdrop-blur-xs min-w-[160px]">
-      <p className="font-semibold text-slate-300 border-b border-slate-800 pb-1">{label}</p>
+    <div className="bg-white text-slate-800 p-3 rounded-lg shadow-lg border border-slate-200 text-xs space-y-1.5 min-w-[160px]">
+      <p className="font-semibold text-slate-900 border-b border-slate-100 pb-1">{label}</p>
       {payload.map((entry, idx) => (
         <div key={idx} className="flex items-center justify-between gap-4">
-          <span className="flex items-center gap-1.5 text-slate-300">
+          <span className="flex items-center gap-1.5 text-slate-600">
             <span
               className="w-2 h-2 rounded-full shrink-0"
               style={{ backgroundColor: entry.color }}
             />
             {entry.name}:
           </span>
-          <span className="font-bold tabular-nums text-white">{entry.value}</span>
+          <span className="font-bold tabular-nums text-slate-900">{entry.value}</span>
         </div>
       ))}
     </div>
@@ -109,20 +109,20 @@ function CustomBarTooltip({ active, payload, label }: CustomTooltipProps) {
   if (!active || !payload || !payload.length) return null;
 
   return (
-    <div className="bg-slate-900/95 text-white p-3 rounded-lg shadow-xl border border-slate-800 text-xs space-y-1.5 backdrop-blur-xs min-w-[170px]">
-      <p className="font-semibold text-slate-200 border-b border-slate-800 pb-1 truncate max-w-[200px]">
+    <div className="bg-white text-slate-800 p-3 rounded-lg shadow-lg border border-slate-200 text-xs space-y-1.5 min-w-[170px]">
+      <p className="font-semibold text-slate-900 border-b border-slate-100 pb-1 truncate max-w-[200px]">
         {label}
       </p>
       {payload.map((entry, idx) => (
         <div key={idx} className="flex items-center justify-between gap-4">
-          <span className="flex items-center gap-1.5 text-slate-300">
+          <span className="flex items-center gap-1.5 text-slate-600">
             <span
               className="w-2 h-2 rounded-full shrink-0"
               style={{ backgroundColor: entry.color }}
             />
             {entry.name}:
           </span>
-          <span className="font-bold tabular-nums text-white">
+          <span className="font-bold tabular-nums text-slate-900">
             {typeof entry.value === "number" ? entry.value.toLocaleString() : entry.value}
           </span>
         </div>
@@ -137,14 +137,14 @@ function CustomPieTooltip({ active, payload }: CustomTooltipProps) {
   const itemFill = data.payload && typeof data.payload.fill === "string" ? data.payload.fill : data.color;
 
   return (
-    <div className="bg-slate-900/95 text-white p-2.5 rounded-lg shadow-xl border border-slate-800 text-xs backdrop-blur-xs">
+    <div className="bg-white text-slate-800 p-2.5 rounded-lg shadow-lg border border-slate-200 text-xs">
       <div className="flex items-center gap-2">
         <span
           className="w-2.5 h-2.5 rounded-full shrink-0"
           style={{ backgroundColor: itemFill }}
         />
-        <span className="font-medium text-slate-300">{data.name}:</span>
-        <span className="font-bold tabular-nums text-white">{data.value}</span>
+        <span className="font-medium text-slate-600">{data.name}:</span>
+        <span className="font-bold tabular-nums text-slate-900">{data.value}</span>
       </div>
     </div>
   );

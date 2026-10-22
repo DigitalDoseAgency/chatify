@@ -18,6 +18,10 @@ The platform implements a strict row-level multi-tenancy model scoped by tenant 
   3. `user` / `agent`: Operational team members assigned to handle customer conversations, live chats, and message dispatch within a business tenant's workspace. Agents authenticate with scoped credentials referencing their parent `tenantUserId`.
 - **Session Architecture & Security**:
   - Authentication powered by Supabase Auth and internal cryptographically signed HMAC-SHA256 session cookies (`portal_session`).
+  - Strict 30-minute inactivity session expiration policy (`SESSION_INACTIVITY_MAX_AGE = 1800`) in [lib/session.ts](file:///g:/Company%20DigitalDose/whatsapp-portal/lib/session.ts), where idle sessions expire automatically and require re-authentication.
+  - Client-readable companion cookie (`session_active`) enables instant client-side presence detection and graceful session teardown upon browser closure.
+  - Multi-engine cookie eviction via [clearSessionCookie](file:///g:/Company%20DigitalDose/whatsapp-portal/lib/session.ts) ensuring immediate browser removal with `maxAge: 0`.
+  - Dynamic HTTPS detection (`isSecureConnection`) preventing cookie drops across reverse proxies and HTTP/HTTPS hybrid environments.
   - Route guards in [lib/auth.ts](file:///g:/Company%20DigitalDose/whatsapp-portal/lib/auth.ts) verify session validity and query the database on each privileged transition to guarantee account status is `active`.
   - Passwords hashed with `bcryptjs` using salted rounds.
 - **Edge Proxy & Request Normalization**:
@@ -66,8 +70,9 @@ The platform implements a strict row-level multi-tenancy model scoped by tenant 
 - **Multi-Instance Pub/Sub**: Redis Pub/Sub adapter in [lib/socket/redis-pubsub.ts](file:///g:/Company%20DigitalDose/whatsapp-portal/lib/socket/redis-pubsub.ts) synchronizing events across clustered worker and web instances.
 - **Room Taxonomy**:
   - `user:{userId}`: Tenant-wide room for workspace broadcasts, contact mutations, and conversation counters.
-  - `conversation:{conversationId}`: Thread-scoped room for new chat messages, delivery ticks, typing indicators, and message reactions.
-- **Client Real-Time Hook**: [hooks/useSocket.ts](file:///g:/Company%20DigitalDose/whatsapp-portal/hooks/useSocket.ts) providing automatic reconnects and dispatching typed handlers (`new_message`, `message_status`, `message_reaction`, `conversation_updated`, `conversation_read`, `contact_created`, `contact_updated`, `contact_deleted`).
+  - `conversation:{conversationId}`: Thread-scoped room for new chat messages, delivery ticks, typing indicators, message reactions, mark-as-read receipts, and thread deletions.
+- **Client Real-Time Hook**: [hooks/useSocket.ts](file:///g:/Company%20DigitalDose/whatsapp-portal/hooks/useSocket.ts) providing automatic reconnects and dispatching typed handlers (`new_message`, `message_status`, `message_reaction`, `conversation_updated`, `conversation_read`, `conversation_deleted`, `agent_typing`, `order_received`, `contact_created`, `contact_updated`, `contact_deleted`).
+- **Live Ephemeral Typing & Receipt Events**: Ephemeral agent typing broadcast (`emitAgentTyping`) and live mark-as-read updates (`emitConversationRead`) dispatched without database write locks.
 
 ### Audio & Media Processing Pipeline
 - **Audio Transcoding Tools**: `ffmpeg-static` (v5.3.0) and `fluent-ffmpeg` (v2.1.3).
@@ -105,15 +110,29 @@ The platform implements a strict row-level multi-tenancy model scoped by tenant 
   2. *Start Node / Referral Trigger Matching*: If the inbound text or ad referral matches an active flow trigger, initiates a new flow session.
   3. *Human Agent Inbox Fallback*: If no flow is triggered, message is queued directly into the Live Chat Inbox for human agent response.
 
+### WhatsApp Commerce & Product Catalog Architecture (ADR-0001)
+- **Direct Meta Graph API Proxy**: In accordance with [ADR-0001](file:///g:/Company%20DigitalDose/whatsapp-portal/docs/adr/0001-direct-graph-api-proxy-for-catalogs.md), the platform operates as a direct Graph API proxy with Redis TTL caching rather than maintaining mirrored database tables.
+- **Cache Strategy & Invalidation**: Product listings cached in Redis (`CACHE_TTL_SECONDS = 300`) with instant write-through invalidation upon tenant mutations, catalog attachments, or manual refresh triggers.
+- **Commerce Settings Engine**: Managed via [lib/meta/catalog.ts](file:///g:/Company%20DigitalDose/whatsapp-portal/lib/meta/catalog.ts) and configured per phone number (`is_catalog_visible`, `is_cart_enabled`) on `/{phone-number-id}/whatsapp_commerce_settings` with prerequisite active catalog validation.
+- **Interactive Commerce Simulator**: [components/catalog/CommerceSettingsCard.tsx](file:///g:/Company%20DigitalDose/whatsapp-portal/components/catalog/CommerceSettingsCard.tsx) provides a real-time mobile preview simulator comparing WhatsApp chat headers vs business profile storefront views.
+
 ### Meta Marketing API & Click to WhatsApp (CTWA) Engine
 - **Meta Graph API Version**: `v26.0` (configurable via `META_API_VERSION`).
-- **Marketing API Orchestration**: Multi-step ad creation pipeline in [lib/meta/ads-orchestrator.ts](file:///g:/Company%20DigitalDose/whatsapp-portal/lib/meta/ads-orchestrator.ts):
-  1. *ODAX Campaign Creation*: Creates marketing campaigns with objectives (`OUTCOME_ENGAGEMENT`, `OUTCOME_LEADS`) and `is_adset_budget_sharing_enabled: false`.
+- **Marketing API Orchestration**: Multi-step ad creation and lifecycle pipeline in [lib/meta/ads-orchestrator.ts](file:///g:/Company%20DigitalDose/whatsapp-portal/lib/meta/ads-orchestrator.ts):
+  1. *ODAX Campaign Creation*: Creates marketing campaigns with objectives (`OUTCOME_ENGAGEMENT`, `OUTCOME_LEADS`, `OUTCOME_SALES`) and `is_adset_budget_sharing_enabled: false`.
   2. *CTWA Ad Set Creation*: Creates ad sets with `destination_type: "WHATSAPP"` and `bid_strategy: "LOWEST_COST_WITHOUT_CAP"`.
-  3. *Ad Creative Creation*: Generates creatives linking Facebook Pages, Instagram accounts, and WABAs with structured `page_welcome_message` JSON payloads (autofill messages and interactive icebreaker prompts).
-  4. *Ad Creation*: Links Ad Sets to Ad Creatives with delivery state controls (`ACTIVE`, `PAUSED`).
-- **Ad Image Staging**: Two-stage binary upload via `/adimages` endpoint with SHA-256 hash deduplication.
+  3. *Ad Creative Creation*: Generates Single Image, Video, or Multi-Image Carousel creatives (`object_story_spec.link_data.child_attachments`) linking Facebook Pages, Instagram accounts, and WABAs with structured `page_welcome_message` JSON payloads (autofill messages and interactive icebreaker prompts).
+  4. *Ad Creation & Status Control*: Links Ad Sets to Ad Creatives with delivery state controls (`ACTIVE`, `PAUSED`, `ARCHIVED`).
+- **Carousel Multi-Image Creatives**: Supports 2 to 10 scrollable card attachments (`CarouselCardItem`) with individual headline, description, link, and staged image hashes. Batch uploads images directly to Meta's `/adimages` endpoint.
+- **Ad Editing & Deletion Lifecycle**: Dedicated CRUD operations in [lib/db/queries/meta-ads.ts](file:///g:/Company%20DigitalDose/whatsapp-portal/lib/db/queries/meta-ads.ts) supporting full ad updates (name, daily budget, headlines, copy, carousel cards, welcome messages) and permanent deletion from Meta Ads Manager with database cascade.
+- **Currency & Budget Localization Engine**: Implemented in [lib/meta/ads-currency.ts](file:///g:/Company%20DigitalDose/whatsapp-portal/lib/meta/ads-currency.ts). Automatically formats ad account currency (INR ₹, USD $, EUR €, GBP £, etc.) and seamlessly converts between major currency display units and Meta's integer smallest units (e.g. 50000 paise &harr; ₹500, 2000 cents &harr; $20, zero-decimal JPY).
+- **On-the-Fly Ad Reconciliation**: Automatically synchronizes remote ad statuses, spend, impressions, and performance telemetry against Meta Ads Manager via `GET /api/whatsapp/ads?sync=true` and `/api/whatsapp/ads/sync`.
 - **Meta Conversions API (CAPI)**: Server-side event tracking in [lib/meta/conversions.ts](file:///g:/Company%20DigitalDose/whatsapp-portal/lib/meta/conversions.ts) dispatching conversion events (`Lead`, `Purchase`, `Contact`) to Meta Datasets (Pixels) with SHA-256 hashed phone numbers and `ctwa_clid` attribution.
+
+### Link Preview Scraper & SSRF Defense
+- **Open Graph Scraper**: Implemented in [lib/utils/link-preview.ts](file:///g:/Company%20DigitalDose/whatsapp-portal/lib/utils/link-preview.ts). Automatically extracts Open Graph title, description, and thumbnail image for URLs detected in chat messages.
+- **SSRF Hardened Security**: Strictly verifies hostnames against internal, loopback (`localhost`, `127.0.0.1`, `::1`), RFC 1918 private subnets (`10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16`), and cloud instance metadata addresses (`169.254.169.254`, `metadata.google.internal`) to prevent server-side request forgery.
+- **Redis Link Cache**: Caches scraped metadata in Redis to prevent repeated scraping of popular links.
 
 ### Rate Limiting & Validation
 - **Sliding Window Rate Limiter**: In-memory sliding window limiter in [lib/rate-limit.ts](file:///g:/Company%20DigitalDose/whatsapp-portal/lib/rate-limit.ts) with automatic 10-minute cleanup protecting authentication, registration, and Meta dispatch routes.
@@ -134,30 +153,31 @@ The platform implements a strict row-level multi-tenancy model scoped by tenant 
 ┌───────────────────────────────────────▼────────────────────────────────────────────────────────────────────────┐
 │                                                     users                                                      │
 │     (id, username, email, phone_number, password, role, status, plan_id, opt_out_keywords, opt_out_message)    │
-└───┬──────────────┬──────────────┬──────────────┬──────────────┬──────────────┬──────────────┬──────────────────┘
-    │ 1:1          │ 1:1          │ 1:N          │ 1:N          │ 1:N          │ 1:N          │ 1:N
-    ▼              ▼              ▼              ▼              ▼              ▼              ▼
-┌──────────────┐┌──────────────┐┌───────────┐ ┌─────────────┐ ┌─────────────┐┌─────────────┐┌─────────────┐
-│  business_   ││  business_   ││ contacts  │ │  campaigns  │ │    flows    ││  meta_ads   ││   tickets   │
-│ credentials  ││   settings   │└─────┬─────┘ └──────┬──────┘ └──────┬──────┘└─────────────┘└──────┬──────┘
-└──────────────┘└──────────────┘      │              │ 1:N           │ 1:N                         │ 1:N
-                                      │              ▼               ├──────────────┐              ▼
-                       ┌──────────────┤       ┌─────────────┐        ▼              ▼       ┌─────────────┐
-                       │              │       │  campaign_  │ ┌────────────┐ ┌────────────┐ │   ticket_   │
-                       │ 1:N          │       │  messages   │ │ flow_nodes │ │ flow_edges │ │  messages   │
-                       ▼              │       └─────────────┘ └────────────┘ └────────────┘ └─────────────┘
-                ┌──────────────┐      │              ▲               │
-                │    agents    │      │              │               │ 1:N
-                └──────────────┘      │              │ M:N (Junction)▼
-                                      │              ├───────►┌──────────────┐
-                                      │              │        │flow_sessions │
-                                      │ 1:N          │        └──────┬───────┘
-                                      ▼              │               │ 1:N
-                             ┌─────────────────┐     │               │
-                             │  conversations  │     │               │
-                             └────────┬────────┘     │               │
-                                      │ 1:N          │               │
-                                      ▼              │               │
+└───┬──────────────┬──────────────┬──────────────┬──────────────┬──────────────┬──────────────┬──────────┬───────┘
+    │ 1:1          │ 1:1          │ 1:N          │ 1:N          │ 1:N          │ 1:N          │ 1:N      │ 1:N
+    ▼              ▼              ▼              ▼              ▼              ▼              ▼          ▼
+┌──────────────┐┌──────────────┐┌───────────┐ ┌─────────────┐ ┌─────────────┐┌─────────────┐┌─────────┐┌─────────┐
+│  business_   ││  business_   ││ contacts  │ │  campaigns  │ │    flows    ││  meta_ads   ││ tickets ││whatsapp_│
+│ credentials  ││   settings   │└─────┬─────┘ └──────┬──────┘ └──────┬──────┘└─────────────┘└────┬────┘│ orders  │
+└──────────────┘└──────────────┘      │              │ 1:N           │ 1:N                       │ 1:N └────▲────┘
+                                      │              ▼               ├──────────────┐            ▼          │
+                       ┌──────────────┤       ┌─────────────┐        ▼              ▼     ┌───────────┐     │
+                       │              │       │  campaign_  │ ┌────────────┐ ┌────────────┤  ticket_  │     │
+                       │ 1:N          │       │  messages   │ │ flow_nodes │ │ flow_edges ││ messages │     │
+                       ▼              │       └─────────────┘ └────────────┘ └────────────┴───────────┘     │
+                ┌──────────────┐      │              ▲               │                                      │
+                │    agents    │      │              │               │ 1:N                                  │
+                └──────────────┘      │              │ M:N (Junction)▼                                      │
+                                      │              ├───────►┌──────────────┐                              │
+                                      │              │        │flow_sessions │                              │
+                                      │ 1:N          │        └──────┬───────┘                              │
+                                      ▼              │               │ 1:N                                  │
+                             ┌─────────────────┐     │               │                                      │
+                             │  conversations  │     │               │                                      │
+                             └────────┬────────┘     │               │                                      │
+                                      │ 1:N          │               │                                      │
+                                      ├──────────────┼───────────────┼──────────────────────────────────────┘
+                                      ▼              │               │ (1:N Orders)
                              ┌─────────────────┐     │               │
                              │    messages     │─────┴───────────────┘
                              └─────────────────┘
@@ -181,13 +201,14 @@ Core tenant authentication identities and administrative accounts.
 
 #### 2. `business_credentials`
 Meta WhatsApp Cloud API and Meta Marketing credentials per business tenant.
-- `id` (`uuid`, PK, `defaultRandom()`): Unique credential record identifier.
+- `id` (`serial`, PK): Auto-incrementing integer credential record identifier.
 - `userId` (`uuid`, FK &rarr; `users.id`, CASCADE): Business tenant reference.
 - `wabaId` (`varchar(255)`): WhatsApp Business Account ID.
 - `phoneNumberId` (`varchar(255)`): WhatsApp Phone Number ID.
 - `accessToken` (`text`): System User permanent access token for WhatsApp Cloud API.
 - `isCartEnabled` (`boolean`, default `false`): Enables WhatsApp in-chat ordering cart.
 - `isCatalogVisible` (`boolean`, default `false`): Toggles product catalog visibility.
+- `selectedCatalogId` (`varchar(255)`): Currently attached active Meta Product Catalog ID linked to tenant WABA.
 - `messageLimitByMeta` (`varchar(50)`): Meta messaging tier (`'TIER_1K'`, `'TIER_10K'`, `'TIER_100K'`, `'TIER_UNLIMITED'`).
 - `adAccountId` (`varchar(255)`): Meta Ad Account ID (`act_...`).
 - `facebookPageId` (`varchar(255)`): Connected Facebook Page ID for CTWA ads.
@@ -362,11 +383,11 @@ Click to WhatsApp (CTWA) advertising campaigns created via the Meta Marketing AP
 - `currency` (`varchar(10)`, default `'USD'`): Three-letter currency code.
 - `headline`, `primaryText` (`text`): Creative copy.
 - `mediaUrl` (`text`): Staged media URL.
-- `mediaType` (`varchar(20)`, default `'image'`): Media format (`'image'`, `'video'`).
+- `mediaType` (`varchar(20)`, default `'image'`): Media format (`'image'`, `'video'`, `'carousel'`).
 - `imageHash` (`varchar(255)`): Meta Ad Image SHA-256 hash handle for creative reuse.
 - `welcomeMessageType` (`varchar(50)`, default `'autofill'`): WhatsApp greeting format (`'autofill'`, `'ice_breakers'`).
 - `welcomeMessageData` (`jsonb`): Welcome message configuration (greeting text, autofill copy, icebreaker items).
-- `cachedInsights` (`jsonb`): Telemetry metrics cached from Meta Insights API (`impressions`, `reach`, `spend`, `cpc`, `cpm`, `ctr`, `conversationsStarted`, `costPerConversation`, `lastSyncedAt`).
+- `cachedInsights` (`jsonb`): Telemetry metrics and creative snapshots cached from Meta Insights API (`impressions`, `reach`, `spend`, `cpc`, `cpm`, `ctr`, `conversationsStarted`, `costPerConversation`, `carouselCards`, `lastSyncedAt`).
 - `createdAt`, `updatedAt` (`timestamptz`): Audit timestamps.
 
 #### 15. `medias`
@@ -439,6 +460,24 @@ Threaded discussion replies, staff responses, and internal notes attached to a s
 - `isInternalNote` (`boolean`, default `false`): Flag restricting visibility to platform administrative staff only.
 - `createdAt`, `updatedAt` (`timestamptz`): Audit timestamps.
 
+#### 20. `whatsapp_orders`
+Inbound shopping cart orders submitted by customers directly from WhatsApp catalog interactions.
+- `id` (`serial`, PK): Unique sequential order identifier.
+- `userId` (`uuid`, FK &rarr; `users.id`, CASCADE): Business tenant reference.
+- `conversationId` (`integer`, FK &rarr; `conversations.id`, SET NULL): Associated conversation thread reference.
+- `contactId` (`uuid`, FK &rarr; `contacts.id`, SET NULL): Associated customer contact record.
+- `wamid` (`varchar(255)`, NOT NULL, UNIQUE): Inbound Meta message ID for deduplication.
+- `customerPhone` (`varchar(50)`, NOT NULL): Customer E.164 phone number.
+- `customerName` (`text`): Customer name from WhatsApp profile or contact book.
+- `catalogId` (`varchar(255)`, NOT NULL): Originating Meta Product Catalog ID.
+- `items` (`jsonb`, NOT NULL): Array of `OrderItem` objects (`product_retailer_id`, `quantity`, `item_price`, `currency`, `name`, `image_url`).
+- `itemCount` (`integer`, default `1`): Aggregate quantity of items in the order.
+- `customerNote` (`text`): Optional customer instructions or delivery notes.
+- `totalAmount` (`numeric(12, 2)`, NOT NULL): Computed order gross monetary amount.
+- `currency` (`varchar(10)`, default `'USD'`): Three-letter currency code.
+- `status` (`varchar(50)`, default `'pending'`): Fulfillment state (`'pending'`, `'confirmed'`, `'fulfilled'`, `'cancelled'`).
+- `createdAt`, `updatedAt` (`timestamp`): Audit timestamps.
+
 ### Database Enumeration Types
 The database defines 13 PostgreSQL enums in [lib/db/schema/enums.ts](file:///g:/Company%20DigitalDose/whatsapp-portal/lib/db/schema/enums.ts):
 1. `user_role`: `'admin'`, `'business'`, `'user'`.
@@ -472,11 +511,16 @@ The database defines 13 PostgreSQL enums in [lib/db/schema/enums.ts](file:///g:/
 - **Template Management**: `GET/POST/DELETE /{WABA_ID}/message_templates`
 - **WhatsApp Business Profile**: `GET/POST /{PHONE_NUMBER_ID}/whatsapp_business_profile`
 - **Two-Step Verification Registration**: `POST /{PHONE_NUMBER_ID}/register`
-- **Ad Campaigns**: `POST /act_{AD_ACCOUNT_ID}/campaigns`
-- **Ad Sets**: `POST /act_{AD_ACCOUNT_ID}/adsets`
+- **Phone Number Commerce Settings**: `GET/POST /{PHONE_NUMBER_ID}/whatsapp_commerce_settings`
+- **WABA Attached Product Catalogs**: `GET/POST/DELETE /{WABA_ID}/product_catalogs`
+- **Catalog Product Inventory**: `GET/POST /{CATALOG_ID}/products`
+- **Catalog Batch Items Processing**: `POST /{CATALOG_ID}/items_batch`
+- **Catalog Single Product Item**: `GET/POST/DELETE /{CATALOG_ID}/products/{PRODUCT_ITEM_ID}`
+- **Ad Campaigns**: `POST/PATCH/DELETE /act_{AD_ACCOUNT_ID}/campaigns`
+- **Ad Sets**: `POST/PATCH /act_{AD_ACCOUNT_ID}/adsets`
 - **Ad Creatives**: `POST /act_{AD_ACCOUNT_ID}/adcreatives`
 - **Ad Images**: `POST /act_{AD_ACCOUNT_ID}/adimages`
-- **Ad Delivery Status**: `POST /{AD_ID}`
+- **Ad Delivery Status & Deletion**: `POST/DELETE /{AD_ID}`
 - **Ad Insights**: `GET /{AD_ID}/insights`
 - **Targeting Search**: `GET /search?type=adgeolocation`
 - **Conversions API (CAPI)**: `POST /{DATASET_ID}/events`
@@ -519,11 +563,29 @@ Managed in [lib/meta/profile.ts](file:///g:/Company%20DigitalDose/whatsapp-porta
 - **Two-Step Verification**: Registers a 6-digit PIN with Meta servers via `/{PHONE_NUMBER_ID}/register` to activate sender numbers.
 
 ### Meta OAuth Scopes & Permissions Hierarchy
-The platform requests scoped permissions during Meta OAuth authorization to power messaging and advertising automation:
+The platform requests scoped permissions during Meta OAuth authorization to power messaging, commerce, and advertising automation:
 - `pages_show_list`: Enables the portal to query `GET /me/accounts` to retrieve the list of Facebook Pages managed by the authenticated user, along with assigned administrative tasks and categories. This permission allows business tenants to select and verify the brand Page associated with their WhatsApp Business Account for Click to WhatsApp (CTWA) ads without manually copying numeric IDs.
-- `ads_management`: Grants authority to create and modify marketing campaigns, ad sets, ad creatives (`object_story_spec`), ad images, and ad statuses on behalf of the business tenant.
+- `ads_management`: Grants authority to create, update, and delete marketing campaigns, ad sets, ad creatives (`object_story_spec`), ad images, and ad delivery statuses on behalf of the business tenant.
 - `ads_read`: Ingests campaign delivery telemetry, active statuses, targeting parameters, and ad-level performance insights.
 - `whatsapp_business_messaging`: Enables end-to-end WhatsApp Business Cloud API communication, template synchronization, customer care messaging, and inbound ad referral routing.
+- `whatsapp_business_management`: Grants authority to read and update WhatsApp phone number commerce settings (`is_catalog_visible`, `is_cart_enabled`) and attach catalogs to WABAs.
+- `catalog_management`: Authorizes direct querying and inventory mutations across product catalogs linked to the Meta Business Portfolio.
+
+### WhatsApp Business Catalog & Commerce Settings (`whatsapp_commerce_settings`)
+Implemented in [lib/meta/catalog.ts](file:///g:/Company%20DigitalDose/whatsapp-portal/lib/meta/catalog.ts) and [components/catalog/CommerceSettingsCard.tsx](file:///g:/Company%20DigitalDose/whatsapp-portal/components/catalog/CommerceSettingsCard.tsx):
+- **Per-Phone-Number Granularity**: While product catalogs are attached at the WABA level (`/{waba-id}/product_catalogs`), customer-facing storefront and cart interactions are configured strictly per phone number (`/{phone-number-id}/whatsapp_commerce_settings`).
+- **Storefront Visibility (`is_catalog_visible`)**: Governs whether the shopping bag storefront icon appears in chat headers and on the business profile, and whether direct `wa.me/c/<phone_number>` links work.
+- **Shopping Cart & Ordering (`is_cart_enabled`)**: Controls whether customers see the cart icon, can add multiple items to a cart, and can dispatch native WhatsApp `order` messages.
+- **Prerequisite Active Catalog Guard**: Enabling `is_catalog_visible=true` strictly requires an active, approved catalog linked to the parent WABA. The UI blocks toggling visibility without a catalog, offering modal guidance to connect one first.
+- **Direct Graph API Proxy (ADR-0001)**: Inventory is queried directly from Meta Graph API with Redis caching (`CACHE_TTL_SECONDS = 300`) to guarantee zero synchronization drift with Meta Commerce Manager.
+
+### Meta Ads Carousel Creatives & Full Lifecycle Management
+Managed via [lib/meta/ads-orchestrator.ts](file:///g:/Company%20DigitalDose/whatsapp-portal/lib/meta/ads-orchestrator.ts) and [lib/db/queries/meta-ads.ts](file:///g:/Company%20DigitalDose/whatsapp-portal/lib/db/queries/meta-ads.ts):
+- **Multi-Image Carousel Format**: Creates and manages multi-card ad creatives (`object_story_spec.link_data.child_attachments`) containing 2 to 10 cards with individual image hashes, headlines, descriptions, and call-to-action buttons.
+- **Batch Image Uploading**: Uploads multiple images concurrently to Meta's `/adimages` endpoint, deduplicating via SHA-256 hashes to prevent redundant network transfers.
+- **Ad Editing**: `PATCH /api/whatsapp/ads/[id]` updates campaign name, daily budget, creative media/carousel cards, copy, and WhatsApp greeting experiences both on Meta and in the local database.
+- **Permanent Ad Deletion**: `DELETE /api/whatsapp/ads/[id]` deletes ads or whole campaigns permanently from Meta Ads Manager (`DELETE /{ad-id}`) and cascades local database record removal.
+- **Live Reconciliation (`?sync=true`)**: The ads dashboard performs automatic background reconciliation against Meta Ads Manager, refreshing delivery statuses, impressions, spend, and remote IDs.
 
 ### Facebook Page Integration & Click to WhatsApp (CTWA) Binding
 Managed via [lib/meta/ad-accounts.ts](file:///g:/Company%20DigitalDose/whatsapp-portal/lib/meta/ad-accounts.ts), [app/api/ads/accounts/route.ts](file:///g:/Company%20DigitalDose/whatsapp-portal/app/api/ads/accounts/route.ts), and [components/ads/SelectAdAccountAndPageModal.tsx](file:///g:/Company%20DigitalDose/whatsapp-portal/components/ads/SelectAdAccountAndPageModal.tsx):
@@ -608,13 +670,14 @@ Broadcast campaigns are dispatched via BullMQ in [bullmq/queue.ts](file:///g:/Co
 
 ### Main Business Dashboard (`app/(dashboard)/*`)
 - `/dashboard`: Platform overview, live message delivery metrics, active conversation tallies, and recent analytics.
-- `/live-chats`: Real-time live messaging inbox, 24-hour care window timer, 72-hour CTWA free window indicator, audio voice note recording, quick replies, templates, and emoji picker.
+- `/live-chats`: Real-time live messaging inbox, 24-hour care window timer, 72-hour CTWA free window indicator, audio voice note recording, quick replies, templates, link previews, and emoji picker.
 - `/contacts`: Customer directory, CSV bulk import/export, demographic tags, search and segmentation.
 - `/campaigns`, `/campaigns/new`, `/campaigns/[id]/edit`: Broadcast marketing campaigns, audience targeting filters, template selection, scheduling, and attached automation flows.
 - `/flows`, `/flows/[id]`: Visual drag-and-drop conversational automation canvas with live test simulations.
-- `/ads`: Meta Click to WhatsApp Ads builder, campaign creation wizard, real-time insights sync, and status toggles.
+- `/ads`: Meta Click to WhatsApp Ads builder, campaign creation wizard, carousel creatives, real-time insights sync, edit/delete actions, and status toggles.
 - `/templates`: WhatsApp Message Templates management, Meta synchronization, template creation, and approval tracking.
-- `/orders`: WhatsApp cart orders received from customers inside conversations.
+- `/catalog`: Meta Product Catalog management, connected storefront catalog switching, product item inventory browser, single/batch additions, moderation review tracking, and phone-number-level Commerce Settings with live mobile simulator preview.
+- `/orders`: WhatsApp cart orders received from customers inside conversations, with line items, total value, and fulfillment tracking.
 - `/agents`: Agent staff management, permission configuration, and conversation delegation.
 - `/manage`: Dedicated Business Settings & Operational Management console (working hours schedules, timezone, welcome greeting & off-hours auto-responses, profile verification, staff overview, plan quotas).
 - `/plans`: Subscription Tiers & Plans page displaying active subscription, usage vs resource capacities (contacts, campaigns, team members, WhatsApp numbers, messages), and public plan options.
@@ -650,17 +713,31 @@ Centralized oversight portal restricted strictly to the `admin` role:
 - `/api/whatsapp/profile/*`: Profile sync, display name, picture, and 2-step verification registration.
 - `/api/ads/accounts`: Fetches accessible Meta Ad Accounts and Facebook Pages via `pages_show_list` (GET), and saves tenant account and Facebook Page selections (POST).
 - `/api/ads/disconnect`: Disconnects Meta Ads credentials, resetting ad account and Facebook Page bindings.
-- `/api/whatsapp/ads/*`: CTWA campaign creation, targeting search, media staging, insights sync.
+- `/api/whatsapp/ads`: CTWA campaign listing, creation, and on-the-fly reconciliation (`?sync=true`).
+- `/api/whatsapp/ads/[id]`: Single ad fetching (GET), detail and creative editing (PATCH), and permanent deletion from Meta and database (DELETE).
+- `/api/whatsapp/ads/sync`: Batch reconciliation of ads and telemetry insights against Meta Ads Manager.
+- `/api/whatsapp/ads/locations`: Search targeting locations via Meta geolocation API.
+- `/api/whatsapp/ads/upload-media`: Staging ad creatives and images to Meta `/adimages`.
 - `/api/whatsapp/conversions` & `/api/conversions`: Conversions API (CAPI) server-to-server event dispatch.
-- `/api/whatsapp/commerce` & `/api/catalog`: Product catalog items and cart settings.
+- `/api/catalogs`: Lists Meta product catalogs owned by or linked to the tenant's Business Portfolio.
+- `/api/catalogs/commerce-settings`: Gets and updates phone-number-level `is_catalog_visible` and `is_cart_enabled` directly against Graph API `/{phone-number-id}/whatsapp_commerce_settings` with database sync.
+- `/api/catalogs/switch`: Switches the active storefront catalog linked to the WABA container.
+- `/api/catalogs/[catalogId]`: Fetches catalog metadata and status.
+- `/api/catalogs/[catalogId]/products`: Fetches products from Meta with Redis caching and creates new product items.
+- `/api/catalogs/[catalogId]/products/[productId]`: Fetches, updates, or deletes individual product items from Meta.
+- `/api/catalogs/[catalogId]/refresh`: Invalidates Redis cache and fetches fresh products from Meta Commerce Manager.
 - `/api/orders`: WhatsApp cart order ingestion and tracking.
 - `/api/manage/business-settings`: Tenant business operational settings CRUD (schedules, timezone, auto-replies; backward-compatible alias `/api/manage/live-chat-settings`).
 - `/api/tickets`, `/api/tickets/[id]`, `/api/tickets/[id]/messages`: Support ticket lifecycle, threaded conversations, and staff internal notes.
 - `/api/messages/send`: Outbound message dispatch endpoint (text, media, template).
-- `/api/conversations/*`: Conversation list, thread history, read status acknowledgments.
+- `/api/conversations`: Conversation list and thread queries.
+- `/api/conversations/[id]`: Deletes conversation and cascades messages, emitting `conversation_deleted` (DELETE).
+- `/api/conversations/[id]/read`: Marks inbound messages as read, resets unread count, and emits `conversation_read` (POST).
+- `/api/conversations/[id]/typing`: Broadcasts ephemeral agent typing status to customer/agents without database writes (POST).
 - `/api/contacts/*`: Contact mutations, CSV bulk upload, export.
 - `/api/flows/*`: Flow CRUD, canvas graph persistence, session initialization.
 - `/api/medias/*`: Media upload and local streaming.
+- `/api/utils/link-preview`: Server-side Open Graph scraper with SSRF defense (blocking private IPv4, loopback, and cloud metadata) and Redis caching.
 
 ### Real-Time Socket Endpoint (`pages/api/socket/io.ts`)
 - Mounted on the underlying HTTP server to provide Engine.IO polling and WebSocket upgrade bridges.
@@ -716,6 +793,10 @@ _Avoid_: Role capability, privilege, feature toggle
 **User Account**:
 A credentialed identity record with an assigned role and activation status that authenticates into the portal.
 _Avoid_: Login, profile, member
+
+**Session Inactivity Window**:
+A continuous 30-minute idle duration after which an authenticated user session token automatically expires, requiring re-authentication.
+_Avoid_: Idle timeout, session duration, login TTL, expiration timer
 
 ### Meta WhatsApp Cloud API Integration
 
@@ -810,8 +891,20 @@ The operational step within the portal where a business tenant chooses which of 
 _Avoid_: Page linking, account binding, fan page setup
 
 **Meta Permission Scope**:
-An explicit authorization privilege granted via Meta OAuth (such as `pages_show_list`, `ads_management`, `ads_read`, or `whatsapp_business_messaging`) enabling the portal to interact with corresponding Meta Graph API endpoints.
+An explicit authorization privilege granted via Meta OAuth (such as `pages_show_list`, `ads_management`, `ads_read`, `whatsapp_business_messaging`, `whatsapp_business_management`, or `catalog_management`) enabling the portal to interact with corresponding Meta Graph API endpoints.
 _Avoid_: Role flag, access right, token capability
+
+**Carousel Ad Creative**:
+A multi-card Click to WhatsApp ad creative featuring 2 to 10 scrollable image cards with individual headlines, descriptions, and call-to-action buttons.
+_Avoid_: Multi-image ad, card slider, carousel banner, multi-photo ad
+
+**Currency Smallest Unit**:
+The integer monetary amount (e.g. cents, paise) required by the Meta Marketing API for ad budgets to prevent decimal floating-point rounding errors.
+_Avoid_: Minor unit, micro-budget, raw currency, subunit
+
+**Ad Reconciliation**:
+The synchronization process that queries Meta Ads Manager to align local ad records, delivery statuses, spend metrics, and remote identifiers with Meta's authoritative state.
+_Avoid_: Ad refresh, ads sync, campaign poll, status fetch
 
 ### Message Templates & Content Approval
 
@@ -890,6 +983,14 @@ _Avoid_: Emoji tapback, tapback, emote
 **Voice Note**:
 An audio recording packaged in WhatsApp-compatible Opus format and playable natively inside the conversation interface.
 _Avoid_: Audio clip, voice message, sound recording
+
+**Typing Indicator**:
+A transient real-time socket event notifying participants in a conversation thread that an agent is composing a message without persisting to the database.
+_Avoid_: Chat bubble, typing status, composing event, presence ping
+
+**Link Preview**:
+A rich snippet card displaying Open Graph title, description, and thumbnail extracted from a detected URL within a message with SSRF defense.
+_Avoid_: URL unfurl, web card, link snapshot, site preview
 
 ### Interactive Messaging
 
@@ -979,6 +1080,22 @@ _Avoid_: Store migration, inventory flip, catalog replace
 An interactive WhatsApp ordering container enabling customers to add multiple catalog products and submit an order directly within the conversation.
 _Avoid_: Shopping basket, order bag, checkout cart
 
+**Commerce Settings**:
+A per-phone-number configuration (`is_catalog_visible`, `is_cart_enabled`) governing WhatsApp customer storefront bag icon and shopping cart visibility.
+_Avoid_: Store settings, shop preferences, catalog config, commerce controls
+
+**Single Product Message (SPM)**:
+An interactive WhatsApp message showcasing a single product item from the connected catalog with item details and a direct order or view prompt.
+_Avoid_: Product card, single item message, product ping, item spotlight
+
+**Multi-Product Message (MPM)**:
+An interactive WhatsApp message presenting up to 30 product items organized into sections from the connected catalog for browsing and ordering.
+_Avoid_: Collection message, catalog list, product menu, multi-item message
+
+**WhatsApp Order**:
+A customer-submitted shopping cart message containing ordered catalog items, quantities, prices, currency, and notes received within a conversation.
+_Avoid_: WhatsApp purchase, chat checkout, cart submission, conversation order
+
 ### Media Assets & Storage
 
 **Media Asset**:
@@ -1030,6 +1147,46 @@ _Avoid_: Package, tier, bundle, membership
 **Resource Quota**:
 The maximum allowable capacity of phone numbers, team agents, contacts, or campaigns defined by a tenant's subscription plan.
 _Avoid_: Capacity limit, account cap, ceiling, threshold
+
+**Subscription Lifecycle**:
+The deterministic finite state machine (trialing, active, past_due, unpaid, canceled) governing tenant workspace access, recurring billing cycles, and automated recovery actions.
+_Avoid_: Billing status, account state, membership cycle
+
+**Grace Period**:
+A 7-day operational window immediately following a recurring renewal payment failure where workspace functionality remains intact while automated retries and customer card update notices run.
+_Avoid_: Courtesy window, retry period, leniency time
+
+**Soft Suspension**:
+A restricted operational state entered upon grace period expiration where live customer chats and conversation history remain readable, but outbound marketing broadcasts, campaign creation, and bulk contact imports are halted.
+_Avoid_: Account lockout, hard block, suspension, deactivation
+
+**Direct Meta Billing**:
+The decoupling model wherein Meta WhatsApp conversation and template fees are charged directly to the tenant's credit card attached in Meta Business Manager, distinct from the software platform subscription.
+_Avoid_: Telecom pass-through, carrier billing, raw messaging fees
+
+**Recurring Mandate**:
+An authorized standing instruction established via UPI Autopay or card tokenization conforming to RBI e-mandate regulations to execute automated periodic subscription renewals.
+_Avoid_: Auto-debit setup, standing order, card authorization
+
+**Free Trial Window**:
+A 7-day evaluation period available for any subscription plan granting full tier entitlements initiated via upfront recurring mandate registration with automated billing conversion on Day 7.
+_Avoid_: Trial time, test phase, promo period
+
+**Upfront Mandate Authorization**:
+The registration of an automated recurring payment instruction (via a refundable token charge) at the start of a free trial, enabling uninterrupted billing rollover upon trial expiry unless canceled.
+_Avoid_: Pre-auth charge, card hold, upfront deposit
+
+**Scheduled Downgrade**:
+A subscription tier modification staged to take effect automatically at the conclusion of the current billing cycle, preventing immediate loss of pre-paid capacities.
+_Avoid_: Delayed downgrade, future plan change, end-of-term swap
+
+**Over-Quota Freeze**:
+A protective constraint applied when actual workspace resource volume exceeds a plan's quota (such as after a downgrade), preserving existing data in read-only status while blocking new creations or bulk imports.
+_Avoid_: Account freeze, data lock, overage block
+
+**Asynchronous Webhook Ingestion**:
+A two-stage event pipeline that cryptographically validates and idempotently acknowledges payment gateway webhooks within milliseconds while delegating database state transitions to a background queue worker.
+_Avoid_: Delayed webhook, background ping, queued event
 
 ### Customer Support
 

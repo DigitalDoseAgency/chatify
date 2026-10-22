@@ -308,12 +308,41 @@ export default function CatalogClient({
     }
   }
 
-  function handleProductSaved(_savedProduct: ProductInput, isEdit: boolean) {
+  function handleProductSaved(savedProduct: ProductInput, isEdit: boolean) {
+    if (isEdit) {
+      setProducts((prev) =>
+        prev.map((p) => {
+          if (p.id === productToEdit?.id || p.retailer_id === savedProduct.retailer_id) {
+            return {
+              ...p,
+              name: savedProduct.title,
+              description: savedProduct.description,
+              price: savedProduct.price.includes(savedProduct.currency)
+                ? savedProduct.price
+                : `${savedProduct.price} ${savedProduct.currency}`,
+              sale_price: savedProduct.sale_price
+                ? savedProduct.sale_price.includes(savedProduct.currency)
+                  ? savedProduct.sale_price
+                  : `${savedProduct.sale_price} ${savedProduct.currency}`
+                : undefined,
+              currency: savedProduct.currency,
+              availability: savedProduct.availability,
+              condition: savedProduct.condition,
+              image_url: savedProduct.image_link,
+              url: savedProduct.link,
+              brand: savedProduct.brand,
+              category: savedProduct.category,
+            };
+          }
+          return p;
+        })
+      );
+    }
     setStatusMessage({
       type: "success",
       text: isEdit
-        ? "Product item updated successfully."
-        : "Product item created successfully.",
+        ? `Product "${savedProduct.title}" updated successfully.`
+        : `Product "${savedProduct.title}" created successfully.`,
     });
     setTimeout(() => setStatusMessage(null), 4000);
     if (selectedCatalog?.id) {

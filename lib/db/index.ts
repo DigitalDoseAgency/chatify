@@ -29,6 +29,13 @@ export const client =
     connect_timeout: 10,
     idle_timeout: 20,
     max_lifetime: 60 * 30,
+    onnotice: (notice) => {
+      // Suppress harmless PostgreSQL informational notices (e.g. 42P07 table already exists, 42701 column already exists)
+      if (notice.severity === "NOTICE" || notice.severity === "INFO") {
+        return;
+      }
+      console.warn("[Postgres]", notice.message || notice);
+    },
   });
 
 export const db = globalForDb.db ?? drizzle({ client });

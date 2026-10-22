@@ -46,6 +46,7 @@ export function ProductModal({
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
   const [price, setPrice] = useState("");
+  const [salePrice, setSalePrice] = useState("");
   const [currency, setCurrency] = useState(lockedCurrency || "USD");
   const [availability, setAvailability] = useState<
     "in stock" | "out of stock" | "preorder" | "available for order"
@@ -71,10 +72,15 @@ export function ProductModal({
       setRetailerId(productToEdit.retailer_id || productToEdit.id);
       setTitle(productToEdit.name || "");
       setDescription(productToEdit.description || "");
-      // Extract numeric price if formatted as "100.00 USD"
+      // Extract numeric price (handles "$149.99", "149.99 USD", "USD 149.99", "1,499.00", "149.99")
       const rawPrice = productToEdit.price || "";
-      const numericMatch = rawPrice.match(/^([0-9.,]+)/);
-      setPrice(numericMatch ? numericMatch[1] : rawPrice);
+      const numericMatch = rawPrice.match(/[0-9]+(?:[.,][0-9]{1,2})?/);
+      setPrice(numericMatch ? numericMatch[0].replace(/,/g, "") : rawPrice);
+
+      const rawSalePrice = productToEdit.sale_price || "";
+      const saleMatch = rawSalePrice.match(/[0-9]+(?:[.,][0-9]{1,2})?/);
+      setSalePrice(saleMatch ? saleMatch[0].replace(/,/g, "") : rawSalePrice);
+
       setCurrency(productToEdit.currency || lockedCurrency || "USD");
       setAvailability(
         (productToEdit.availability as any) || "in stock"
@@ -92,6 +98,7 @@ export function ProductModal({
       setTitle("");
       setDescription("");
       setPrice("");
+      setSalePrice("");
       setCurrency(lockedCurrency || "USD");
       setAvailability("in stock");
       setCondition("new");
@@ -152,9 +159,21 @@ export function ProductModal({
       setFormError("Product Description is required.");
       return;
     }
-    if (!price.trim() || isNaN(Number(price))) {
+    const numPrice = Number(price);
+    if (!price.trim() || isNaN(numPrice) || numPrice < 0) {
       setFormError("Valid numeric price is required.");
       return;
+    }
+    if (salePrice.trim()) {
+      const numSale = Number(salePrice);
+      if (isNaN(numSale) || numSale < 0) {
+        setFormError("Sale price must be a valid positive number.");
+        return;
+      }
+      if (numSale >= numPrice) {
+        setFormError("Sale price must be lower than the regular price.");
+        return;
+      }
     }
     if (!imageLink.trim()) {
       setFormError("Product Image is required (upload or provide URL).");
@@ -170,6 +189,7 @@ export function ProductModal({
       title: title.trim(),
       description: description.trim(),
       price: price.trim(),
+      sale_price: salePrice.trim() || undefined,
       currency: currency.trim().toUpperCase(),
       availability,
       condition,
@@ -222,11 +242,16 @@ export function ProductModal({
         {/* Header */}
         <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between shrink-0 bg-slate-50/70">
           <div>
-            <h2 className="text-base font-bold text-slate-800 flex items-center gap-2">
-              <svg className="w-5 h-5 text-emerald-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <h2 className="text-base font-bold text-slate-800 flex items-center gap-2 flex-wrap">
+              <svg className="w-5 h-5 text-emerald-600 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M16 11V7a4 4 0 00-8 0v4M5 9h14l1 12H4L5 9z" />
               </svg>
-              {isEdit ? "Edit Product Item" : "Add Product to Catalog"}
+              <span>{isEdit ? "Edit Product Item" : "Add Product to Catalog"}</span>
+              {isEdit && productToEdit?.retailer_id && (
+                <span className="font-mono text-[10px] px-2 py-0.5 rounded-md bg-slate-100 text-slate-600 border border-slate-200 font-normal">
+                  SKU: {productToEdit.retailer_id}
+                </span>
+              )}
             </h2>
             <p className="text-xs text-slate-500 mt-0.5">
               {catalogName ? `Catalog: ${catalogName} • ` : ""}Manage product details, pricing, and inventory
@@ -250,6 +275,21 @@ export function ProductModal({
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
               </svg>
               <span>{formError}</span>
+            </div>
+          )}
+
+          {/* Rejected Policy Advisory */}
+          {isEdit && productToEdit?.review_status === "rejected" && (
+            <div className="p-3 rounded-lg bg-rose-50 border border-rose-200 text-rose-800 text-xs flex items-start gap-2">
+              <svg className="w-4 h-4 shrink-0 text-rose-600 mt-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+              </svg>
+              <div>
+                <strong className="block font-semibold">Product Re-Review Notice</strong>
+                <span>
+                  This item was previously rejected by WhatsApp Commerce Policy. Updating product details and saving will submit it to Meta for re-approval.
+                </span>
+              </div>
             </div>
           )}
 
@@ -320,7 +360,7 @@ export function ProductModal({
           </div>
 
           {/* Pricing Grid */}
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             <div>
               <label className="block text-xs font-semibold text-slate-700 mb-1">
                 Price Amount <span className="text-red-500">*</span>
@@ -331,6 +371,24 @@ export function ProductModal({
                   value={price}
                   onChange={(e) => setPrice(e.target.value)}
                   placeholder="e.g. 149.99"
+                  className="w-full pl-3.5 pr-14 py-2 rounded-lg border border-slate-200 bg-white text-slate-800 text-xs focus:outline-hidden focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500"
+                />
+                <span className="absolute right-3.5 top-2 text-xs font-bold text-slate-400">
+                  {currency}
+                </span>
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1">
+                Sale Price (Optional)
+              </label>
+              <div className="relative">
+                <input
+                  type="text"
+                  value={salePrice}
+                  onChange={(e) => setSalePrice(e.target.value)}
+                  placeholder="e.g. 119.99"
                   className="w-full pl-3.5 pr-14 py-2 rounded-lg border border-slate-200 bg-white text-slate-800 text-xs focus:outline-hidden focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500"
                 />
                 <span className="absolute right-3.5 top-2 text-xs font-bold text-slate-400">
@@ -398,8 +456,8 @@ export function ProductModal({
             </div>
           </div>
 
-          {/* Website Link & Brand */}
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          {/* Website Link, Brand & Category */}
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             <div>
               <label className="block text-xs font-semibold text-slate-700 mb-1">
                 Website URL <span className="text-red-500">*</span>
@@ -422,6 +480,19 @@ export function ProductModal({
                 value={brand}
                 onChange={(e) => setBrand(e.target.value)}
                 placeholder="e.g. Herman Miller"
+                className="w-full px-3.5 py-2 rounded-lg border border-slate-200 bg-white text-slate-800 text-xs focus:outline-hidden focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1">
+                Category (Optional)
+              </label>
+              <input
+                type="text"
+                value={category}
+                onChange={(e) => setCategory(e.target.value)}
+                placeholder="e.g. Office Chairs"
                 className="w-full px-3.5 py-2 rounded-lg border border-slate-200 bg-white text-slate-800 text-xs focus:outline-hidden focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500"
               />
             </div>

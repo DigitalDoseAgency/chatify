@@ -17,6 +17,18 @@ export default function PlatformTelemetryPage() {
 
   return (
     <div className="space-y-6 animate-in fade-in-50 duration-200">
+      {/* Executive Header */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-1">
+        <div>
+          <h1 className="text-xl font-bold tracking-tight text-slate-900">
+            Platform Telemetry & Metrics
+          </h1>
+          <p className="text-xs text-slate-500 mt-0.5">
+            Real-time aggregate tenant audience reach, broadcast throughput, and feature adoption breakdown.
+          </p>
+        </div>
+      </div>
+
       {/* 3 Core Metric Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
         <div className="p-5 rounded-xl bg-white border border-slate-200/80 shadow-xs space-y-2">

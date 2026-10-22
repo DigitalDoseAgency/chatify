@@ -90,17 +90,11 @@ export default function PlatformSettingsPage() {
   return (
     <div className="space-y-6 animate-in fade-in-50 duration-200">
       {/* Executive Header */}
-      <div className="p-6 rounded-xl bg-white border border-slate-200/80 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-1">
         <div>
-          <div className="flex items-center gap-2">
-            <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md text-[10px] font-semibold uppercase tracking-wider bg-purple-50 text-purple-700 border border-purple-200/70">
-              <IconShield className="w-3 h-3" />
-              Governance Console
-            </span>
-          </div>
-          <h2 className="text-xl font-semibold tracking-tight text-slate-900 mt-2">
+          <h1 className="text-xl font-bold tracking-tight text-slate-900">
             Platform Settings & Global Governance
-          </h2>
+          </h1>
           <p className="text-xs text-slate-500 mt-0.5">
             Configure system-wide announcements, inspect Meta Cloud API credentials, and export audit datasets.
           </p>
@@ -109,7 +103,7 @@ export default function PlatformSettingsPage() {
         <button
           type="button"
           onClick={handleSaveSettings}
-          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold transition cursor-pointer shadow-2xs shrink-0"
+          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#008069] hover:bg-[#006a57] text-white text-xs font-semibold transition cursor-pointer shadow-2xs shrink-0"
         >
           <IconCheck className="w-3.5 h-3.5" />
           <span>Save Changes</span>

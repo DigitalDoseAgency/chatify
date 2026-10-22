@@ -7,6 +7,7 @@ import {
   deletePlan,
 } from "@/lib/db/queries/plans";
 import { type BillingCycle } from "@/lib/db/schema/plans";
+import { createRazorpayPlan } from "@/lib/billing/razorpay";
 
 export const dynamic = "force-dynamic";
 
@@ -182,6 +183,31 @@ export async function PATCH(
 
     if (body.sortOrder !== undefined) {
       updateData.sortOrder = parseInteger(body.sortOrder, existing.sortOrder);
+    }
+
+    if (body.isTrialEnabled !== undefined) {
+      updateData.isTrialEnabled = Boolean(body.isTrialEnabled);
+    }
+
+    if (body.razorpayPlanId !== undefined) {
+      updateData.razorpayPlanId = body.razorpayPlanId ? body.razorpayPlanId.toString().trim() : null;
+    } else if (
+      (body.price !== undefined || body.billingCycle !== undefined || body.name !== undefined) &&
+      !existing.razorpayPlanId
+    ) {
+      const targetPrice = parseFloat(String(updateData.price ?? existing.price));
+      if (targetPrice > 0) {
+        const rzpPlan = await createRazorpayPlan({
+          name: String(updateData.name ?? existing.name),
+          description: String(updateData.description ?? existing.description),
+          price: targetPrice,
+          currency: String(updateData.currency ?? existing.currency),
+          billingCycle: (updateData.billingCycle ?? existing.billingCycle) as any,
+        });
+        if (rzpPlan?.id) {
+          updateData.razorpayPlanId = rzpPlan.id;
+        }
+      }
     }
 
     if (Object.keys(updateData).length === 0) {

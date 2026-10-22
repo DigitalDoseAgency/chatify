@@ -18,6 +18,16 @@ import {
 export async function connectWhatsAppWithFacebookAction() {
   const user = await requireAuth();
 
+  // Subscription Plan Gate: WhatsApp access requires an active plan
+  if (!user.hasActivePlan) {
+    redirect(
+      "/plans?error=" +
+        encodeURIComponent(
+          "A subscription plan is required to connect WhatsApp. Please subscribe to a plan to continue."
+        )
+    );
+  }
+
   const { authUrl, stateToken } = generateFacebookAuthUrl({
     userId: user.id,
   });
@@ -56,6 +66,13 @@ export async function disconnectWhatsAppAction() {
  */
 export async function getFacebookAuthUrlAction() {
   const user = await requireAuth();
+
+  // Subscription Plan Gate: WhatsApp access requires an active plan
+  if (!user.hasActivePlan) {
+    throw new Error(
+      "A subscription plan is required to connect WhatsApp. Please subscribe to a plan first."
+    );
+  }
 
   const { authUrl, stateToken } = generateFacebookAuthUrl({
     userId: user.id,

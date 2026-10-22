@@ -12,6 +12,7 @@ const nextConfig: NextConfig = {
     "ffmpeg-static",
     "ioredis",
     "bullmq",
+    "postgres",
   ],
 };
 

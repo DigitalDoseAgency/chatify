@@ -299,3 +299,113 @@ export async function pruneMetaAdsNotInList(
 
   return deleted.length;
 }
+
+/**
+ * Deletes a single Meta Ad record for a user by its UUID or Meta Ad ID
+ */
+export async function deleteMetaAdById(
+  id: string,
+  userId: string
+): Promise<boolean> {
+  if (!id || !userId) return false;
+
+  if (UUID_REGEX.test(id)) {
+    const deleted = await db
+      .delete(metaAds)
+      .where(and(eq(metaAds.id, id), eq(metaAds.userId, userId)))
+      .returning({ id: metaAds.id });
+    if (deleted.length > 0) return true;
+  }
+
+  const deletedByMetaId = await db
+    .delete(metaAds)
+    .where(and(eq(metaAds.metaAdId, id), eq(metaAds.userId, userId)))
+    .returning({ id: metaAds.id });
+
+  return deletedByMetaId.length > 0;
+}
+
+/**
+ * Deletes all Meta Ad records belonging to a campaign ID for a user
+ */
+export async function deleteMetaCampaignAds(
+  campaignId: string,
+  userId: string
+): Promise<number> {
+  if (!campaignId || !userId) return 0;
+
+  const deleted = await db
+    .delete(metaAds)
+    .where(
+      and(
+        eq(metaAds.metaCampaignId, campaignId),
+        eq(metaAds.userId, userId)
+      )
+    )
+    .returning({ id: metaAds.id });
+
+  return deleted.length;
+}
+
+/**
+ * Updates editable fields on a Meta Ad record (name, headline, copy, budget, creative, greetings)
+ */
+export async function updateMetaAdDetails(
+  id: string,
+  userId: string,
+  data: {
+    name?: string;
+    headline?: string;
+    primaryText?: string;
+    dailyBudget?: number;
+    currency?: string;
+    mediaUrl?: string;
+    mediaType?: string;
+    imageHash?: string;
+    metaCreativeId?: string;
+    welcomeMessageType?: string;
+    welcomeMessageData?: Record<string, unknown>;
+  }
+): Promise<MetaAd | undefined> {
+  if (!id || !userId) return undefined;
+
+  const updatePayload: Record<string, any> = {
+    updatedAt: new Date(),
+  };
+
+  if (data.name !== undefined) updatePayload.name = data.name;
+  if (data.headline !== undefined) updatePayload.headline = data.headline;
+  if (data.primaryText !== undefined) updatePayload.primaryText = data.primaryText;
+  if (data.dailyBudget !== undefined) updatePayload.dailyBudget = data.dailyBudget;
+  if (data.currency !== undefined) updatePayload.currency = data.currency;
+  if (data.mediaUrl !== undefined) updatePayload.mediaUrl = data.mediaUrl;
+  if (data.mediaType !== undefined) updatePayload.mediaType = data.mediaType;
+  if (data.imageHash !== undefined) updatePayload.imageHash = data.imageHash;
+  if (data.metaCreativeId !== undefined) updatePayload.metaCreativeId = data.metaCreativeId;
+  if (data.welcomeMessageType !== undefined) updatePayload.welcomeMessageType = data.welcomeMessageType;
+  if (data.welcomeMessageData !== undefined) updatePayload.welcomeMessageData = data.welcomeMessageData;
+
+  // 1. Try by primary UUID
+  if (UUID_REGEX.test(id)) {
+    const [updated] = await db
+      .update(metaAds)
+      .set(updatePayload)
+      .where(and(eq(metaAds.id, id), eq(metaAds.userId, userId)))
+      .returning();
+    if (updated) return updated;
+  }
+
+  // 2. Fallback: match by metaAdId or metaCampaignId
+  const existing = await getMetaAdById(id, userId);
+  if (existing) {
+    const [updated] = await db
+      .update(metaAds)
+      .set(updatePayload)
+      .where(and(eq(metaAds.id, existing.id), eq(metaAds.userId, userId)))
+      .returning();
+    return updated;
+  }
+
+  return undefined;
+}
+

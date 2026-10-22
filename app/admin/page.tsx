@@ -12,6 +12,7 @@ import {
   IconMegaphone,
   IconArrowRight,
   IconSettings,
+  IconCreditCard,
   getInitials,
 } from "@/components/admin/AdminShell";
 import AdminOverviewCharts from "@/components/admin/AdminOverviewCharts";
@@ -36,44 +37,38 @@ export default function AdminOverviewPage() {
 
   return (
     <div className="space-y-6 animate-in fade-in-50 duration-200">
-      {/* Executive Summary Card (Light, Premium Theme) */}
-      <div className="p-6 sm:p-7 rounded-xl bg-white border border-slate-200/80 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-6">
-        <div className="space-y-2">
-          <div className="flex items-center gap-2">
-            <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md text-[10px] font-semibold uppercase tracking-wider bg-emerald-50 text-emerald-700 border border-emerald-200/70">
-              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
-              Operations Console
-            </span>
-          </div>
-          <h2 className="text-xl sm:text-2xl font-semibold tracking-tight text-slate-900">
-            Welcome back, {user.username || "Admin"}
-          </h2>
-          <p className="text-xs text-slate-500 max-w-xl leading-relaxed">
-            Monitor tenant registrations, inspect WhatsApp Cloud API connections, review Click to WhatsApp ad credentials, and verify platform telemetry in real time.
+      {/* Page Header (Clean Enterprise Setup) */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-2 border-b border-slate-200/80">
+        <div>
+          <h1 className="text-xl font-bold tracking-tight text-slate-900">
+            Platform Overview
+          </h1>
+          <p className="text-xs text-slate-500 mt-0.5">
+            Monitor tenant registrations, inspect WhatsApp Cloud API connections, review Click to WhatsApp ad credentials, and verify platform telemetry.
           </p>
         </div>
 
-        <div className="flex items-center gap-2.5 shrink-0 flex-wrap">
+        <div className="flex items-center gap-2 shrink-0 flex-wrap">
           <Link
             href="/admin/users"
-            className="px-3.5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold transition cursor-pointer shadow-2xs inline-flex items-center gap-1.5"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#008069] hover:bg-[#00725c] text-white text-xs font-semibold transition shadow-2xs"
           >
             <IconUsers className="w-3.5 h-3.5" />
-            <span>View All Users</span>
+            <span>Manage Users</span>
+          </Link>
+          <Link
+            href="/admin/subscriptions"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-medium transition shadow-2xs"
+          >
+            <IconCreditCard className="w-3.5 h-3.5 text-slate-500" />
+            <span>Subscriptions</span>
           </Link>
           <Link
             href="/admin/connections"
-            className="px-3.5 py-2 rounded-lg bg-white hover:bg-slate-50 text-slate-700 text-xs font-medium transition cursor-pointer border border-slate-200 shadow-2xs inline-flex items-center gap-1.5"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-medium transition shadow-2xs"
           >
-            <IconMessageSquare className="w-3.5 h-3.5" />
+            <IconMessageSquare className="w-3.5 h-3.5 text-slate-500" />
             <span>WABA Integrations</span>
-          </Link>
-          <Link
-            href="/admin/settings"
-            className="px-3.5 py-2 rounded-lg bg-white hover:bg-slate-50 text-slate-700 text-xs font-medium transition cursor-pointer border border-slate-200 shadow-2xs inline-flex items-center gap-1.5"
-          >
-            <IconSettings className="w-3.5 h-3.5 text-slate-500" />
-            <span>Settings</span>
           </Link>
         </div>
       </div>

@@ -14,8 +14,12 @@ import {
   Search,
   Filter,
   Info,
+  Pencil,
+  Trash2,
 } from "./icons";
 import { MetaFullDetailsModal } from "./MetaFullDetailsModal";
+import { EditAdModal } from "./EditAdModal";
+import { DeleteAdModal } from "./DeleteAdModal";
 import { type MetaAd } from "@/lib/db/schema/meta-ads";
 import {
   isClickToWhatsAppAd,
@@ -33,6 +37,7 @@ interface AdsTableProps {
   ads: MetaAd[];
   adAccountId?: string | null;
   onAdUpdated: (updatedAd: MetaAd) => void;
+  onAdDeleted?: (deletedId: string, campaignId?: string) => void;
   onCreateNew: () => void;
   onSyncAll?: () => Promise<void> | void;
   isSyncingAll?: boolean;
@@ -42,10 +47,12 @@ export function AdsTable({
   ads,
   adAccountId,
   onAdUpdated,
+  onAdDeleted,
   onCreateNew,
   onSyncAll,
   isSyncingAll = false,
 }: AdsTableProps) {
+
   const [togglingId, setTogglingId] = useState<string | null>(null);
   const [syncingId, setSyncingId] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
@@ -63,6 +70,9 @@ export function AdsTable({
   const [inspectingTab, setInspectingTab] = useState<
     "overview" | "campaign" | "adset" | "creative" | "insights" | "raw"
   >("campaign");
+  const [editingAd, setEditingAd] = useState<MetaAd | null>(null);
+  const [deletingAd, setDeletingAd] = useState<MetaAd | null>(null);
+
 
   const handleToggleStatus = async (
     ad: MetaAd,
@@ -853,6 +863,26 @@ export function AdsTable({
                             <RefreshCw className="w-3.5 h-3.5" />
                           </button>
 
+                          {/* Edit Ad / Campaign */}
+                          <button
+                            type="button"
+                            title="Edit campaign name, daily budget, and ad creative"
+                            onClick={() => setEditingAd(camp.primaryAd)}
+                            className="p-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 hover:text-emerald-700 transition-all inline-flex items-center shadow-2xs cursor-pointer"
+                          >
+                            <Pencil className="w-3.5 h-3.5" />
+                          </button>
+
+                          {/* Delete Campaign */}
+                          <button
+                            type="button"
+                            title="Delete campaign and ads permanently from Meta"
+                            onClick={() => setDeletingAd(camp.primaryAd)}
+                            className="p-2 rounded-xl border border-slate-200 bg-white hover:bg-rose-50 text-slate-600 hover:text-rose-600 transition-all inline-flex items-center shadow-2xs cursor-pointer"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+
                           {/* View Ad Details */}
                           <button
                             type="button"
@@ -865,7 +895,6 @@ export function AdsTable({
                           >
                             <Info className="w-3.5 h-3.5" />
                           </button>
-
                         </div>
                       </td>
                     </tr>
@@ -883,7 +912,41 @@ export function AdsTable({
         onClose={() => setInspectingAd(null)}
         ad={inspectingAd}
         initialTab={inspectingTab}
+        onEditAd={(adToEdit) => {
+          setInspectingAd(null);
+          setEditingAd(adToEdit);
+        }}
+        onDeleteAd={(adToDelete) => {
+          setInspectingAd(null);
+          setDeletingAd(adToDelete);
+        }}
+      />
+
+      {/* Edit Ad Modal */}
+      <EditAdModal
+        isOpen={Boolean(editingAd)}
+        onClose={() => setEditingAd(null)}
+        ad={editingAd}
+        onAdUpdated={(updated) => {
+          onAdUpdated(updated);
+          setActionSuccess(`Campaign "${updated.name}" updated successfully.`);
+          setTimeout(() => setActionSuccess(null), 5000);
+        }}
+      />
+
+      {/* Delete Ad Modal */}
+      <DeleteAdModal
+        isOpen={Boolean(deletingAd)}
+        onClose={() => setDeletingAd(null)}
+        ad={deletingAd}
+        onDeleted={(deletedId, campaignId) => {
+          onAdDeleted?.(deletedId, campaignId);
+          setActionSuccess("Campaign deleted successfully from Meta Ads Manager.");
+          setTimeout(() => setActionSuccess(null), 5000);
+        }}
+        isCampaignLevel={true}
       />
     </div>
   );
 }
+

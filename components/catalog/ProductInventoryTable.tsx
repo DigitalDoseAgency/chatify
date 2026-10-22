@@ -260,24 +260,40 @@ export function ProductInventoryTable({
                 return (
                   <tr
                     key={product.id || product.retailer_id}
-                    className="hover:bg-slate-50/70 transition-colors group"
+                    onClick={(e) => {
+                      if ((e.target as HTMLElement).closest("button, a, input")) return;
+                      onEditProduct(product);
+                    }}
+                    className="hover:bg-slate-50/80 transition-colors group cursor-pointer"
                   >
                     {/* Thumbnail & Title */}
                     <td className="py-3 px-4">
                       <div className="flex items-center gap-3">
-                        <img
-                          src={product.image_url || "/placeholder-image.png"}
-                          alt={product.name}
-                          className="w-11 h-11 rounded-lg object-cover bg-slate-100 border border-slate-200 shrink-0"
-                          onError={(e) => {
-                            (e.target as HTMLImageElement).src =
-                              "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='44' height='44' viewBox='0 0 24 24' fill='none' stroke='%23888' stroke-width='2'%3E%3Crect x='3' y='3' width='18' height='18' rx='2' ry='2'/%3E%3Ccircle cx='8.5' cy='8.5' r='1.5'/%3E%3Cpolyline points='21 15 16 10 5 21'/%3E%3C/svg%3E";
-                          }}
-                        />
+                        <button
+                          type="button"
+                          onClick={() => onEditProduct(product)}
+                          className="shrink-0 relative group/thumb cursor-pointer focus:outline-hidden"
+                          title="Click to edit product"
+                        >
+                          <img
+                            src={product.image_url || "/placeholder-image.png"}
+                            alt={product.name}
+                            className="w-11 h-11 rounded-lg object-cover bg-slate-100 border border-slate-200 group-hover/thumb:border-emerald-500 transition-colors"
+                            onError={(e) => {
+                              (e.target as HTMLImageElement).src =
+                                "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='44' height='44' viewBox='0 0 24 24' fill='none' stroke='%23888' stroke-width='2'%3E%3Crect x='3' y='3' width='18' height='18' rx='2' ry='2'/%3E%3Ccircle cx='8.5' cy='8.5' r='1.5'/%3E%3Cpolyline points='21 15 16 10 5 21'/%3E%3C/svg%3E";
+                            }}
+                          />
+                        </button>
                         <div className="min-w-0 max-w-xs">
-                          <p className="font-bold text-slate-800 truncate" title={product.name}>
+                          <button
+                            type="button"
+                            onClick={() => onEditProduct(product)}
+                            className="font-bold text-slate-800 hover:text-emerald-700 transition-colors truncate text-left block w-full cursor-pointer focus:outline-hidden"
+                            title={`Click to edit ${product.name}`}
+                          >
                             {product.name}
-                          </p>
+                          </button>
                           <div className="flex items-center gap-2 text-[11px] text-slate-500 mt-0.5">
                             {product.brand && (
                               <span className="truncate">{product.brand}</span>
@@ -418,12 +434,13 @@ export function ProductInventoryTable({
                         <button
                           type="button"
                           onClick={() => onEditProduct(product)}
-                          className="p-1.5 text-slate-400 hover:text-slate-700 rounded-lg hover:bg-slate-100 transition-colors cursor-pointer"
-                          title="Edit product item"
+                          className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-semibold text-slate-700 bg-white hover:bg-slate-50 border border-slate-200 rounded-lg shadow-2xs hover:border-slate-300 transition-colors cursor-pointer"
+                          title="Edit product details"
                         >
-                          <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                          <svg className="w-3.5 h-3.5 text-slate-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
                           </svg>
+                          <span>Edit</span>
                         </button>
 
                         <button

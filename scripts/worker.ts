@@ -8,6 +8,7 @@ config({ path: resolve(process.cwd(), ".env") });
 import { testRedisConnection } from "../bullmq/redis";
 import { createCampaignWorker } from "../bullmq/worker";
 import { createCampaignQueueEvents } from "../bullmq/events";
+import { createBillingWorker } from "../bullmq/billing-worker";
 
 /**
  * Polls Redis connection with exponential backoff during container/daemon startup.
@@ -45,10 +46,11 @@ async function startWorker() {
   }
 
   // 2. Initialize Worker and Events Listener
-  const worker = createCampaignWorker();
+  const campaignWorker = createCampaignWorker();
+  const billingWorker = createBillingWorker();
   const events = createCampaignQueueEvents();
 
-  console.log("📡 Worker is active and waiting for campaign broadcast jobs...");
+  console.log("📡 Workers are active and waiting for campaign broadcast and billing jobs...");
 
   // 3. Graceful Shutdown Handler
   let isShuttingDown = false;
@@ -63,10 +65,11 @@ async function startWorker() {
     }, 15000);
 
     try {
-      await worker.close();
+      await campaignWorker.close();
+      await billingWorker.close();
       await events.close();
       clearTimeout(forceExitTimeout);
-      console.log("✅ Worker and queue event listeners closed cleanly.");
+      console.log("✅ Workers and queue event listeners closed cleanly.");
       process.exit(0);
     } catch (err) {
       clearTimeout(forceExitTimeout);

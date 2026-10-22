@@ -3,6 +3,7 @@
 import { requireBusiness } from "@/lib/auth";
 import { createAgent, deleteAgent, updateAgent, getAgentByEmail } from "@/lib/db/queries/agents";
 import { revalidatePath } from "next/cache";
+import { assertCanInviteAgent } from "@/lib/billing/entitlements";
 import bcrypt from "bcryptjs";
 
 export interface AgentActionResult {
@@ -50,6 +51,9 @@ export async function createAgentAction(formData: FormData): Promise<AgentAction
   );
 
   try {
+    // Assert billing seat quota before creating team member
+    await assertCanInviteAgent(user.id);
+
     const hashedPassword = await bcrypt.hash(password, 10);
 
     await createAgent({

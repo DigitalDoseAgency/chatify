@@ -49,8 +49,13 @@ import {
   Filter,
   Search,
   Info,
+  Pencil,
+  Trash2,
 } from "./icons";
 import { MetaFullDetailsModal } from "./MetaFullDetailsModal";
+import { EditAdModal } from "./EditAdModal";
+import { DeleteAdModal } from "./DeleteAdModal";
+
 import { type AdsTabId } from "./AdsNavTabs";
 import {
   getCurrencySymbol,
@@ -931,10 +936,20 @@ export function AdSetsView({
 export interface IndividualAdsViewProps {
   ads: MetaAd[];
   onCreateAd: () => void;
+  onAdUpdated?: (updatedAd: MetaAd) => void;
+  onAdDeleted?: (deletedId: string, campaignId?: string) => void;
 }
 
-export function IndividualAdsView({ ads, onCreateAd }: IndividualAdsViewProps) {
+export function IndividualAdsView({
+  ads,
+  onCreateAd,
+  onAdUpdated,
+  onAdDeleted,
+}: IndividualAdsViewProps) {
   const [inspectingAd, setInspectingAd] = useState<MetaAd | null>(null);
+  const [editingAd, setEditingAd] = useState<MetaAd | null>(null);
+  const [deletingAd, setDeletingAd] = useState<MetaAd | null>(null);
+
 
   return (
     <div className="space-y-6">
@@ -1111,6 +1126,26 @@ export function IndividualAdsView({ ads, onCreateAd }: IndividualAdsViewProps) {
                               <ExternalLink className="w-3 h-3" />
                             </a>
                           )}
+                          {/* Edit Ad */}
+                          <button
+                            type="button"
+                            onClick={() => setEditingAd(ad)}
+                            title="Edit ad copy, creative, and budget"
+                            className="p-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 hover:text-emerald-700 transition-all inline-flex items-center shadow-2xs cursor-pointer"
+                          >
+                            <Pencil className="w-3.5 h-3.5" />
+                          </button>
+
+                          {/* Delete Ad */}
+                          <button
+                            type="button"
+                            onClick={() => setDeletingAd(ad)}
+                            title="Delete ad permanently from Meta"
+                            className="p-1.5 rounded-lg border border-slate-200 bg-white hover:bg-rose-50 text-slate-600 hover:text-rose-600 transition-all inline-flex items-center shadow-2xs cursor-pointer"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+
                           <button
                             type="button"
                             onClick={() => setInspectingAd(ad)}
@@ -1120,6 +1155,7 @@ export function IndividualAdsView({ ads, onCreateAd }: IndividualAdsViewProps) {
                             <Info className="w-3.5 h-3.5" />
                           </button>
                         </div>
+
                       </td>
                     </tr>
                   );
@@ -1136,8 +1172,38 @@ export function IndividualAdsView({ ads, onCreateAd }: IndividualAdsViewProps) {
         onClose={() => setInspectingAd(null)}
         ad={inspectingAd}
         initialTab="creative"
+        onEditAd={(adToEdit) => {
+          setInspectingAd(null);
+          setEditingAd(adToEdit);
+        }}
+        onDeleteAd={(adToDelete) => {
+          setInspectingAd(null);
+          setDeletingAd(adToDelete);
+        }}
+      />
+
+      {/* Edit Ad Modal */}
+      <EditAdModal
+        isOpen={Boolean(editingAd)}
+        onClose={() => setEditingAd(null)}
+        ad={editingAd}
+        onAdUpdated={(updated) => {
+          onAdUpdated?.(updated);
+        }}
+      />
+
+      {/* Delete Ad Modal */}
+      <DeleteAdModal
+        isOpen={Boolean(deletingAd)}
+        onClose={() => setDeletingAd(null)}
+        ad={deletingAd}
+        onDeleted={(deletedId, campaignId) => {
+          onAdDeleted?.(deletedId, campaignId);
+        }}
+        isCampaignLevel={false}
       />
     </div>
+
   );
 }
 

@@ -8,104 +8,9 @@ import {
   ensurePlansTableExists,
 } from "@/lib/db/queries/plans";
 import { type NewPlan, type BillingCycle } from "@/lib/db/schema/plans";
+import { createRazorpayPlan } from "@/lib/billing/razorpay";
 
 export const dynamic = "force-dynamic";
-
-const INITIAL_DEFAULT_PLANS: NewPlan[] = [
-  {
-    name: "Free Trial",
-    slug: "free-trial",
-    description: "Introductory tier for businesses evaluating WhatsApp Cloud API integration.",
-    price: "0.00",
-    currency: "INR",
-    billingCycle: "monthly",
-    trialDays: 14,
-    maxWhatsappNumbers: 1,
-    maxTeamMembers: 1,
-    maxContacts: 500,
-    maxCampaigns: 5,
-    maxMessages: 250,
-    features: {
-      broadcasts: "250 Daily Messages",
-      flow_builder: true,
-      community_support: true,
-    },
-    isActive: true,
-    isPublic: true,
-    sortOrder: 1,
-  },
-  {
-    name: "Starter Growth",
-    slug: "starter-growth",
-    description: "Designed for small businesses launching transactional and marketing alerts.",
-    price: "999.00",
-    currency: "INR",
-    billingCycle: "monthly",
-    trialDays: 0,
-    maxWhatsappNumbers: 1,
-    maxTeamMembers: 3,
-    maxContacts: 2500,
-    maxCampaigns: 25,
-    maxMessages: 25000,
-    features: {
-      broadcasts: "1,000 Daily Messages",
-      flow_builder: true,
-      click_to_whatsapp_ads: true,
-      email_support: true,
-    },
-    isActive: true,
-    isPublic: true,
-    sortOrder: 2,
-  },
-  {
-    name: "Professional Pro",
-    slug: "professional-pro",
-    description: "High-throughput messaging with advanced Meta Catalog commerce and AI assistant.",
-    price: "2499.00",
-    currency: "INR",
-    billingCycle: "monthly",
-    trialDays: 0,
-    maxWhatsappNumbers: 2,
-    maxTeamMembers: 10,
-    maxContacts: 25000,
-    maxCampaigns: 100,
-    maxMessages: 100000,
-    features: {
-      broadcasts: "10,000 Daily Messages",
-      catalog_sync: true,
-      ai_copilot: true,
-      adaptive_throttling: true,
-      priority_support: true,
-    },
-    isActive: true,
-    isPublic: true,
-    sortOrder: 3,
-  },
-  {
-    name: "Enterprise Custom",
-    slug: "enterprise-custom",
-    description: "Mission-critical scale for nationwide retailers, franchises, and enterprise brands.",
-    price: "7999.00",
-    currency: "INR",
-    billingCycle: "monthly",
-    trialDays: 0,
-    maxWhatsappNumbers: 10,
-    maxTeamMembers: 50,
-    maxContacts: 100000,
-    maxCampaigns: 500,
-    maxMessages: null, // Unlimited
-    features: {
-      broadcasts: "100,000+ Daily Messages",
-      dedicated_webhook: true,
-      meta_dataset_sync: true,
-      custom_sla: true,
-      dedicated_csm: true,
-    },
-    isActive: true,
-    isPublic: true,
-    sortOrder: 4,
-  },
-];
 
 function parseInteger(val: unknown, fallback: number, min?: number): number {
   if (val === undefined || val === null || val === "") return fallback;
@@ -132,8 +37,7 @@ function parseMaxMessages(val: unknown): number | null {
 
 /**
  * GET /api/admin/plans
- * Fetches all plans from database.
- * If no plans exist yet, seeds initial default plans matching the schema.
+ * Fetches all plans directly from the database.
  */
 export async function GET() {
   const user = await getCurrentUser();
@@ -146,24 +50,8 @@ export async function GET() {
   }
 
   try {
-    let plansList = await getAllPlans();
-
-    // Auto-seed defaults if table is empty
-    if (plansList.length === 0) {
-      try {
-        await ensurePlansTableExists();
-        for (const defaultPlan of INITIAL_DEFAULT_PLANS) {
-          const existing = await getPlanBySlug(defaultPlan.slug);
-          if (!existing) {
-            await createPlan(defaultPlan);
-          }
-        }
-        plansList = await getAllPlans();
-      } catch (seedErr) {
-        console.warn("[GET /api/admin/plans] Auto-seed failed:", seedErr);
-      }
-    }
-
+    await ensurePlansTableExists();
+    const plansList = await getAllPlans();
     return NextResponse.json({ success: true, data: plansList });
   } catch (error: any) {
     console.error("Failed to fetch admin plans:", error);
@@ -211,8 +99,8 @@ export async function POST(request: Request) {
     const price = parseDecimal(body.price, "0.00");
     const currency = body.currency ? body.currency.toString().trim().toUpperCase() : "INR";
     const billingCycle = (body.billingCycle || "monthly") as BillingCycle;
-    const trialDays = parseInteger(body.trialDays, 0, 0);
-
+    const isTrialEnabled = body.isTrialEnabled !== undefined ? Boolean(body.isTrialEnabled) : true;
+    const trialDays = parseInteger(body.trialDays, 7, 0);
     const maxWhatsappNumbers = parseInteger(body.maxWhatsappNumbers, 1, 1);
     const maxTeamMembers = parseInteger(body.maxTeamMembers, 1, 1);
     const maxContacts = parseInteger(body.maxContacts, 1000, 1);
@@ -245,6 +133,21 @@ export async function POST(request: Request) {
       slug = await generateUniqueSlug(slug);
     }
 
+    // Sync or manual override for Razorpay Plan ID
+    let razorpayPlanId = body.razorpayPlanId ? body.razorpayPlanId.toString().trim() : null;
+    if (!razorpayPlanId && parseFloat(price) > 0) {
+      const rzpPlan = await createRazorpayPlan({
+        name,
+        description,
+        price: parseFloat(price),
+        currency,
+        billingCycle,
+      });
+      if (rzpPlan?.id) {
+        razorpayPlanId = rzpPlan.id;
+      }
+    }
+
     const newPlanData: NewPlan = {
       name,
       slug,
@@ -252,7 +155,9 @@ export async function POST(request: Request) {
       price,
       currency,
       billingCycle,
+      isTrialEnabled,
       trialDays,
+      razorpayPlanId,
       maxWhatsappNumbers,
       maxTeamMembers,
       maxContacts,

@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useTransition, useEffect } from "react";
+import Link from "next/link";
 import WhatsAppProfilePictureModal from "./WhatsAppProfilePictureModal";
 import WhatsAppDisplayNameModal from "./WhatsAppDisplayNameModal";
 import ConnectWhatsAppButton from "./ConnectWhatsAppButton";
@@ -64,6 +65,10 @@ export default function WhatsAppProfileClient({
   userPlan,
   credential,
 }: WhatsAppProfileClientProps) {
+  const hasActivePlan = Boolean(
+    user?.hasActivePlan !== undefined ? user.hasActivePlan : userPlan?.activePlan
+  );
+
   // Sub-tab selection state: "whatsapp" (WABA profile) vs "account" (User credentials & security)
   const [activeSubTab, setActiveSubTab] = useState<"whatsapp" | "account">("whatsapp");
 
@@ -1019,7 +1024,18 @@ export default function WhatsAppProfileClient({
 
           {!isConnected && (
             <div className="shrink-0">
-              <ConnectWhatsAppButton />
+              {hasActivePlan ? (
+                <ConnectWhatsAppButton hasActivePlan={true} />
+              ) : (
+                <Link
+                  href="/plans"
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#008069] hover:bg-[#00705c] text-white text-xs font-semibold shadow-xs transition-colors"
+                  title="A subscription plan is required to connect WhatsApp"
+                >
+                  <span>Plan Required</span>
+                  <span className="font-bold">&rarr;</span>
+                </Link>
+              )}
             </div>
           )}
         </div>
@@ -1073,24 +1089,55 @@ export default function WhatsAppProfileClient({
           {!isConnected ? (
             <div className="max-w-2xl mx-auto py-8 text-center">
               <div className="rounded-3xl bg-white border border-slate-200/90 shadow-sm p-8 sm:p-12 space-y-6">
-                <div className="mx-auto w-16 h-16 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center shadow-xs">
+                <div className={`mx-auto w-16 h-16 rounded-2xl flex items-center justify-center shadow-xs ${!hasActivePlan ? "bg-rose-50 text-rose-600" : "bg-emerald-50 text-emerald-600"}`}>
                   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" className="w-9 h-9">
                     <path d="M.057 24l1.687-6.163c-1.041-1.804-1.588-3.849-1.587-5.946.003-6.556 5.338-11.891 11.893-11.891 3.181.001 6.167 1.24 8.413 3.488 2.245 2.248 3.481 5.236 3.48 8.414-.003 6.557-5.338 11.892-11.893 11.892-1.99-.001-3.951-.5-5.688-1.448l-6.305 1.654zm6.597-3.807c1.676.995 3.276 1.591 5.392 1.592 5.448 0 9.886-4.434 9.889-9.885.002-5.462-4.415-9.89-9.881-9.892-5.452 0-9.887 4.434-9.889 9.884-.001 2.225.651 3.891 1.746 5.634l-.999 3.648 3.742-.981z" />
                   </svg>
                 </div>
 
                 <div className="space-y-2">
-                  <h2 className="text-2xl font-bold text-slate-900 tracking-tight">
-                    Connect Your WhatsApp Business Account
-                  </h2>
-                  <p className="text-sm text-slate-500 max-w-md mx-auto">
-                    Link your WhatsApp Business profile to view live credentials, update
-                    business details, and synchronize changes directly with Meta Cloud API.
-                  </p>
+                  {!hasActivePlan ? (
+                    <>
+                      <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-rose-50 text-rose-700 border border-rose-200">
+                        <span className="w-2 h-2 rounded-full bg-rose-500" />
+                        <span>Not Connected &bull; Subscription Plan Required</span>
+                      </div>
+                      <h2 className="text-2xl font-bold text-slate-900 tracking-tight">
+                        Subscription Plan Required
+                      </h2>
+                      <p className="text-sm text-slate-500 max-w-md mx-auto">
+                        Can&apos;t access WhatsApp without any subscription plan. Please subscribe to any of our plans to unlock WhatsApp Cloud API connection, verified business profile details, and omnichannel messaging.
+                      </p>
+                    </>
+                  ) : (
+                    <>
+                      <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-amber-50 text-amber-700 border border-amber-200">
+                        <span className="w-2 h-2 rounded-full bg-amber-500" />
+                        <span>WhatsApp Not Connected</span>
+                      </div>
+                      <h2 className="text-2xl font-bold text-slate-900 tracking-tight">
+                        Connect Your WhatsApp Business Account
+                      </h2>
+                      <p className="text-sm text-slate-500 max-w-md mx-auto">
+                        Link your WhatsApp Business profile to view live credentials, update
+                        business details, and synchronize changes directly with Meta Cloud API.
+                      </p>
+                    </>
+                  )}
                 </div>
 
-                <div className="pt-2">
-                  <ConnectWhatsAppButton />
+                <div className="pt-2 flex justify-center">
+                  {!hasActivePlan ? (
+                    <Link
+                      href="/plans"
+                      className="px-6 py-3 rounded-2xl bg-[#008069] hover:bg-[#00705c] text-white text-sm font-bold shadow-md shadow-[#008069]/20 transition-all flex items-center gap-2 cursor-pointer"
+                    >
+                      <span>Choose a Subscription Plan</span>
+                      <span className="font-bold">&rarr;</span>
+                    </Link>
+                  ) : (
+                    <ConnectWhatsAppButton hasActivePlan={true} />
+                  )}
                 </div>
               </div>
             </div>

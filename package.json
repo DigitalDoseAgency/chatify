@@ -10,6 +10,7 @@
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
     "db:migrate-plans": "tsx scripts/migrate-plans.ts",
+    "db:migrate-billing": "tsx scripts/migrate-billing-schema.ts",
     "db:migrate-live-chat": "tsx scripts/migrate-live-chat.ts",
     "db:migrate-catalog": "tsx scripts/migrate-catalog-column.ts",
     "db:push": "drizzle-kit push",
@@ -17,7 +18,6 @@
     "worker": "tsx scripts/worker.ts"
   },
   "dependencies": {
-    "@openrouter/sdk": "^1.4.25",
     "@supabase/ssr": "^0.12.5",
     "@supabase/supabase-js": "^2.112.4",
     "@xyflow/react": "^12.12.0",
@@ -57,7 +57,6 @@
     "ffmpeg-static"
   ],
   "allowScripts": {
-    "@openrouter/sdk": true,
     "esbuild": true,
     "ffmpeg-static": true,
     "msgpackr-extract": true,

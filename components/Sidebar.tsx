@@ -28,6 +28,7 @@ export interface SidebarProps {
   onToggleCollapse?: () => void;
   onDisconnect?: () => void;
   isDisconnecting?: boolean;
+  hasActivePlan?: boolean;
 }
 
 const DEFAULT_NAV_ITEMS: NavItem[] = [
@@ -286,6 +287,7 @@ export default function Sidebar({
   onToggleCollapse: propOnToggleCollapse,
   onDisconnect,
   isDisconnecting = false,
+  hasActivePlan = true,
 }: SidebarProps) {
   const pathname = usePathname();
   const rawItems = propItems || DEFAULT_NAV_ITEMS;
@@ -469,27 +471,32 @@ export default function Sidebar({
           className={`shrink-0 transition-all duration-300 ${isCollapsed ? "pt-2.5 pb-1 flex justify-center" : "px-2.5 pt-2.5 pb-1"}`}
         >
           {isCollapsed ? (
-            <div
-              className={`h-8 w-8 rounded-lg border flex items-center justify-center transition-colors ${
-                isConnected
-                  ? "bg-emerald-50/80 border-emerald-200/70 text-emerald-800"
-                  : "bg-amber-50 border-amber-200/70 text-amber-800"
-              }`}
-              title={
-                isConnected
-                  ? `WhatsApp: Connected (${phoneSnippet})`
-                  : "WhatsApp: Not Connected"
-              }
-            >
-              {isConnected ? (
+            isConnected ? (
+              <div
+                className="h-8 w-8 rounded-lg border flex items-center justify-center transition-colors bg-emerald-50/80 border-emerald-200/70 text-emerald-800"
+                title={`WhatsApp: Connected (${phoneSnippet})`}
+              >
                 <span className="relative flex h-2 w-2">
                   <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
                   <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
                 </span>
-              ) : (
+              </div>
+            ) : !hasActivePlan ? (
+              <Link
+                href="/plans"
+                className="h-8 w-8 rounded-lg border flex items-center justify-center transition-colors bg-rose-50 border-rose-200/70 text-rose-800 hover:bg-rose-100"
+                title="WhatsApp: Not Connected - Subscription Plan Required (Click to view plans)"
+              >
+                <span className="h-2 w-2 rounded-full bg-rose-500"></span>
+              </Link>
+            ) : (
+              <div
+                className="h-8 w-8 rounded-lg border flex items-center justify-center transition-colors bg-amber-50 border-amber-200/70 text-amber-800"
+                title="WhatsApp: Not Connected"
+              >
                 <span className="h-2 w-2 rounded-full bg-amber-400"></span>
-              )}
-            </div>
+              </div>
+            )
           ) : isConnected ? (
             <div className="flex items-center gap-2 px-2.5 py-1.5 rounded-lg bg-emerald-50/80 border border-emerald-200/70 text-emerald-800 text-xs font-semibold">
               <span className="relative flex h-2 w-2 shrink-0">
@@ -498,10 +505,49 @@ export default function Sidebar({
               </span>
               <span className="truncate">Connected ({phoneSnippet})</span>
             </div>
+          ) : !hasActivePlan ? (
+            <Link
+              href="/plans?expired=true"
+              className="flex items-center justify-between gap-1.5 px-2.5 py-1.5 rounded-lg bg-rose-50 border border-rose-200/70 text-rose-800 text-xs font-semibold hover:bg-rose-100 transition-colors group cursor-pointer"
+              title={
+                user?.isTrialExpired
+                  ? "Free trial expired. Subscribe to restore WhatsApp features."
+                  : "Can't access WhatsApp without an active subscription plan. Click to view plans."
+              }
+            >
+              <div className="flex items-center gap-2 min-w-0">
+                <span className="h-2 w-2 rounded-full bg-rose-500 shrink-0"></span>
+                <span className="truncate">
+                  {user?.isTrialExpired ? "Trial Expired" : "Not Connected"}
+                </span>
+              </div>
+              <span className="text-[9px] uppercase tracking-wider font-bold px-1.5 py-0.5 bg-rose-200/70 text-rose-800 rounded shrink-0">
+                {user?.isTrialExpired ? "Upgrade" : "Plan Req."}
+              </span>
+            </Link>
           ) : (
             <div className="flex items-center gap-2 px-2.5 py-1.5 rounded-lg bg-amber-50 border border-amber-200/70 text-amber-800 text-xs font-semibold">
               <span className="h-2 w-2 rounded-full bg-amber-400 shrink-0"></span>
               <span className="truncate">Not Connected</span>
+            </div>
+          )}
+
+          {/* Active Free Trial Status in Sidebar */}
+          {hasActivePlan && user?.isTrial && !isCollapsed && (
+            <div className="mt-1.5">
+              <Link
+                href="/plans"
+                className="flex items-center justify-between gap-1 px-2 py-1 rounded-md bg-emerald-50/70 border border-emerald-200/60 text-emerald-800 text-[10px] font-semibold hover:bg-emerald-100 transition-colors"
+                title="Account on Free Trial. Click to manage."
+              >
+                <div className="flex items-center gap-1.5 min-w-0">
+                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse shrink-0" />
+                  <span className="truncate">Free Trial</span>
+                </div>
+                <span className="font-bold text-[10px] text-emerald-700 font-mono shrink-0">
+                  {user.trialDaysRemaining ?? 0}d left
+                </span>
+              </Link>
             </div>
           )}
         </div>
@@ -523,6 +569,9 @@ export default function Sidebar({
               item.id === "live-chats" && unreadLiveChats > 0;
             const hasCustomBadge = item.badge !== undefined;
 
+            const isLocked = !hasActivePlan && item.id !== "plans" && item.id !== "tickets";
+            const targetHref = isLocked ? "/plans?expired=true" : item.href;
+
             const buttonContent = (
               <>
                 <div
@@ -531,6 +580,8 @@ export default function Sidebar({
                   } min-w-0 ${
                     isActive
                       ? "text-white"
+                      : isLocked
+                      ? "text-slate-400 group-hover:text-slate-600"
                       : "text-slate-500 group-hover:text-emerald-700"
                   }`}
                 >
@@ -546,7 +597,27 @@ export default function Sidebar({
                 </div>
 
                 {!isCollapsed &&
-                  (hasLiveChatBadge ? (
+                  (isLocked ? (
+                    <span title="Locked - Subscription plan required" className="shrink-0 ml-auto flex items-center">
+                      <svg
+                        className="w-3.5 h-3.5 text-slate-400"
+                        fill="none"
+                        stroke="currentColor"
+                        viewBox="0 0 24 24"
+                      >
+                        <path
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                          strokeWidth="2"
+                          d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"
+                        />
+                      </svg>
+                    </span>
+                  ) : item.id === "plans" && !hasActivePlan ? (
+                    <span className="text-[9px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded-full bg-rose-100 text-rose-700 shrink-0 ml-auto animate-pulse">
+                      Required
+                    </span>
+                  ) : hasLiveChatBadge ? (
                     <span
                       className={`text-[10px] font-bold px-1.5 py-0.5 rounded-full transition-colors ${
                         isActive
@@ -579,19 +650,21 @@ export default function Sidebar({
             } rounded-lg text-sm transition-all duration-150 cursor-pointer ${
               isActive
                 ? "bg-[#075e54] text-white shadow-xs font-semibold hover:bg-[#064e46]"
+                : isLocked
+                ? "text-slate-400 hover:bg-slate-100/80 hover:text-slate-700 font-medium"
                 : "text-slate-600 hover:bg-emerald-50/70 hover:text-emerald-950 font-medium"
             }`;
 
-            if (item.href) {
+            if (targetHref) {
               return (
                 <Link
                   key={item.id}
-                  href={item.href}
+                  href={targetHref}
                   onClick={() => {
                     if (onTabChange) onTabChange(item.id);
                     onClose();
                   }}
-                  title={isCollapsed ? item.label : undefined}
+                  title={isCollapsed ? (isLocked ? `${item.label} (Subscription required)` : item.label) : undefined}
                   className={classNameStr}
                 >
                   {buttonContent}

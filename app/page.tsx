@@ -1,5 +1,6 @@
 import { Metadata } from "next";
 import { getCurrentUser } from "@/lib/auth";
+import { getActivePublicPlans } from "@/lib/db/queries/plans";
 import LandingHeader from "@/components/landing/LandingHeader";
 import LandingHero from "@/components/landing/LandingHero";
 import LandingFeatures from "@/components/landing/LandingFeatures";
@@ -19,7 +20,10 @@ export const metadata: Metadata = {
 };
 
 export default async function HomePage() {
-  const user = await getCurrentUser();
+  const [user, publicPlans] = await Promise.all([
+    getCurrentUser(),
+    getActivePublicPlans().catch(() => []),
+  ]);
 
   const dashboardHref =
     user?.role === "agent"
@@ -37,7 +41,7 @@ export default async function HomePage() {
         <LandingFeatures />
         <LandingComparison />
         <LandingHowItWorks />
-        <LandingPricing user={user} dashboardHref={dashboardHref} />
+        <LandingPricing user={user} dashboardHref={dashboardHref} initialPlans={publicPlans} />
         <LandingFaq />
         <LandingCta user={user} dashboardHref={dashboardHref} />
       </main>

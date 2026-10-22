@@ -37,7 +37,19 @@ export default function WabaMetaAdsPage() {
   }, [usersList, searchQuery, filterType]);
 
   return (
-    <div className="space-y-4 animate-in fade-in-50 duration-200">
+    <div className="space-y-6 animate-in fade-in-50 duration-200">
+      {/* Page Header (Clean Enterprise Setup) */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-2 border-b border-slate-200/80">
+        <div>
+          <h1 className="text-xl font-bold tracking-tight text-slate-900">
+            WABA & Meta Ads Integrations
+          </h1>
+          <p className="text-xs text-slate-500 mt-0.5">
+            Monitor WhatsApp Business API numbers, catalog sync statuses, and Meta Marketing API tokens across tenants.
+          </p>
+        </div>
+      </div>
+
       {/* 3 Metric Tiles */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         <div className="p-5 rounded-xl bg-white border border-slate-200/80 shadow-xs">
@@ -114,7 +126,7 @@ export default function WabaMetaAdsPage() {
               onClick={() => setFilterType(tab.id as any)}
               className={`px-3 py-1.5 rounded-lg text-xs font-medium transition cursor-pointer shrink-0 ${
                 filterType === tab.id
-                  ? "bg-slate-900 text-white font-semibold shadow-2xs"
+                  ? "bg-[#008069] text-white font-semibold shadow-2xs"
                   : "bg-slate-50 text-slate-600 hover:bg-slate-100 hover:text-slate-900 border border-slate-200/70"
               }`}
             >

@@ -34,7 +34,7 @@ export default function PlanManagementPage() {
   const [plans, setPlans] = useState<Plan[]>([]);
   const [isLoadingPlans, setIsLoadingPlans] = useState<boolean>(true);
 
-  // Tab & Filter States
+  // Tab & Filter States: "cards" | "allocations"
   const [selectedViewTab, setSelectedViewTab] = useState<"cards" | "allocations">("cards");
   const [cycleFilter, setCycleFilter] = useState<string>("all");
   const [statusFilter, setStatusFilter] = useState<string>("all");
@@ -67,6 +67,8 @@ export default function PlanManagementPage() {
   const [formIsPublic, setFormIsPublic] = useState<boolean>(true);
   const [formSortOrder, setFormSortOrder] = useState<number>(1);
   const [formFeatures, setFormFeatures] = useState<Record<string, unknown>>({});
+  const [formRazorpayPlanId, setFormRazorpayPlanId] = useState<string>("");
+  const [formIsTrialEnabled, setFormIsTrialEnabled] = useState<boolean>(true);
   const [customFeatureKey, setCustomFeatureKey] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -92,6 +94,17 @@ export default function PlanManagementPage() {
   useEffect(() => {
     fetchPlans();
   }, [fetchPlans]);
+
+  // Synchronize initial tab from URL query (?tab=cards|allocations)
+  useEffect(() => {
+    if (typeof window !== "undefined") {
+      const params = new URLSearchParams(window.location.search);
+      const tab = params.get("tab");
+      if (tab === "cards" || tab === "allocations") {
+        setSelectedViewTab(tab);
+      }
+    }
+  }, []);
 
   // Initialize tenant plan allocations once plans and usersList are available
   useEffect(() => {
@@ -169,7 +182,9 @@ export default function PlanManagementPage() {
     setFormPrice("1499.00");
     setFormCurrency("INR");
     setFormBillingCycle("monthly");
-    setFormTrialDays(0);
+    setFormTrialDays(7);
+    setFormRazorpayPlanId("");
+    setFormIsTrialEnabled(true);
     setFormMaxWhatsappNumbers(1);
     setFormMaxTeamMembers(5);
     setFormMaxContacts(10000);
@@ -197,7 +212,9 @@ export default function PlanManagementPage() {
     setFormPrice(plan.price);
     setFormCurrency(plan.currency);
     setFormBillingCycle(plan.billingCycle);
-    setFormTrialDays(plan.trialDays);
+    setFormTrialDays(plan.trialDays !== undefined ? plan.trialDays : 7);
+    setFormRazorpayPlanId((plan as any).razorpayPlanId || "");
+    setFormIsTrialEnabled((plan as any).isTrialEnabled !== undefined ? (plan as any).isTrialEnabled : true);
     setFormMaxWhatsappNumbers(plan.maxWhatsappNumbers);
     setFormMaxTeamMembers(plan.maxTeamMembers);
     setFormMaxContacts(plan.maxContacts);
@@ -265,6 +282,8 @@ export default function PlanManagementPage() {
         currency: (formCurrency.trim() || "INR").toUpperCase(),
         billingCycle: formBillingCycle,
         trialDays: Math.max(0, Number(formTrialDays) || 0),
+        isTrialEnabled: formIsTrialEnabled,
+        razorpayPlanId: formRazorpayPlanId.trim() || undefined,
         maxWhatsappNumbers: Math.max(1, Number(formMaxWhatsappNumbers) || 1),
         maxTeamMembers: Math.max(1, Number(formMaxTeamMembers) || 1),
         maxContacts: Math.max(1, Number(formMaxContacts) || 1000),
@@ -442,28 +461,22 @@ export default function PlanManagementPage() {
 
   return (
     <div className="space-y-6 animate-in fade-in-50 duration-200">
-      {/* Top Banner */}
-      <div className="p-6 sm:p-7 rounded-xl bg-white border border-slate-200/80 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-6">
-        <div className="space-y-2">
-          <div className="flex items-center gap-2">
-            <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md text-[10px] font-semibold uppercase tracking-wider bg-emerald-50 text-emerald-700 border border-emerald-200/70">
-              <span className="w-1.5 h-1.5 rounded-full bg-[#008069]" />
-              Subscription & Quota Management
-            </span>
-          </div>
-          <h2 className="text-xl sm:text-2xl font-semibold tracking-tight text-slate-800">
-            Plan Management
-          </h2>
-          <p className="text-xs text-slate-500 max-w-xl leading-relaxed">
-            Configure subscription plans, messaging quotas, contact limits, WhatsApp numbers, agent seats, and feature entitlements.
+      {/* Page Header (Clean Enterprise Setup) */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-2 border-b border-slate-200/80">
+        <div>
+          <h1 className="text-xl font-bold tracking-tight text-slate-800">
+            Plan Catalog
+          </h1>
+          <p className="text-xs text-slate-500 mt-0.5">
+            Configure subscription tiers, messaging quotas, contact limits, WhatsApp numbers, agent seats, and feature entitlements.
           </p>
         </div>
 
-        <div className="flex items-center gap-2.5 shrink-0 flex-wrap">
+        <div className="flex items-center gap-2 shrink-0 flex-wrap">
           <button
             type="button"
             onClick={handleOpenCreateModal}
-            className="px-3.5 py-2 rounded-lg bg-[#008069] hover:bg-[#00725c] text-white text-xs font-semibold transition cursor-pointer shadow-2xs inline-flex items-center gap-1.5"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#008069] hover:bg-[#00725c] text-white text-xs font-semibold transition shadow-2xs cursor-pointer"
           >
             <IconCreditCard className="w-3.5 h-3.5" />
             <span>Create New Plan</span>
@@ -471,22 +484,22 @@ export default function PlanManagementPage() {
           <button
             type="button"
             onClick={handleExportCsv}
-            className="px-3.5 py-2 rounded-lg bg-white hover:bg-slate-50 text-slate-700 text-xs font-medium transition cursor-pointer border border-slate-200 shadow-2xs inline-flex items-center gap-1.5"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-medium transition shadow-2xs cursor-pointer"
           >
             <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" className="w-3.5 h-3.5 text-slate-500">
               <path d="M10.75 2.75a.75.75 0 0 0-1.5 0v8.614L6.295 8.235a.75.75 0 1 0-1.09 1.03l4.25 4.5a.75.75 0 0 0 1.09 0l4.25-4.5a.75.75 0 0 0-1.09-1.03l-2.955 3.129V2.75Z" />
               <path d="M3.5 12.75a.75.75 0 0 0-1.5 0v2.5A2.75 2.75 0 0 0 4.75 18h10.5A2.75 2.75 0 0 0 18 15.25v-2.5a.75.75 0 0 0-1.5 0v2.5c0 .69-.56 1.25-1.25 1.25H4.75c-.69 0-1.25-.56-1.25-1.25v-2.5Z" />
             </svg>
-            <span>Export Plans CSV</span>
+            <span>Export CSV</span>
           </button>
           <button
             type="button"
             onClick={fetchPlans}
             disabled={isLoadingPlans}
-            className="p-2 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 transition"
+            className="p-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 transition shadow-2xs cursor-pointer"
             title="Refresh Plans"
           >
-            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={`w-3.5 h-3.5 ${isLoadingPlans ? "animate-spin text-emerald-600" : ""}`}>
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={`w-3.5 h-3.5 ${isLoadingPlans ? "animate-spin text-[#008069]" : ""}`}>
               <path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
               <path d="M3 3v5h5" />
               <path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16" />
@@ -695,6 +708,19 @@ export default function PlanManagementPage() {
                           )}
                         </div>
                         <p className="text-[11px] font-mono text-slate-400 mt-0.5">slug: {plan.slug}</p>
+                        {(plan as any).razorpayPlanId ? (
+                          <div className="mt-1">
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md font-mono text-[10px] font-medium bg-emerald-50 text-emerald-700 border border-emerald-200">
+                              Razorpay: {(plan as any).razorpayPlanId}
+                            </span>
+                          </div>
+                        ) : parseFloat(plan.price) > 0 ? (
+                          <div className="mt-1">
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md font-mono text-[10px] font-medium bg-amber-50 text-amber-700 border border-amber-200">
+                              Razorpay: Auto-sync on create
+                            </span>
+                          </div>
+                        ) : null}
                         {plan.description && (
                           <p className="text-xs text-slate-500 mt-1 line-clamp-2 leading-relaxed">
                             {plan.description}
@@ -921,9 +947,18 @@ export default function PlanManagementPage() {
                           </td>
 
                           <td className="px-4 py-3">
-                            <span className="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200/80">
-                              {currentPlan?.name || "Standard Plan"}
-                            </span>
+                            <div className="flex items-center gap-1.5 flex-wrap">
+                              <span className="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200/80">
+                                {currentPlan?.name || "Standard Plan"}
+                              </span>
+                              <Link
+                                href={`/admin/subscriptions?search=${encodeURIComponent(u.email)}`}
+                                className="text-[10px] text-[#008069] hover:underline font-medium"
+                                title="Inspect subscription and payment details"
+                              >
+                                View Sub
+                              </Link>
+                            </div>
                             <span className="block text-[10px] text-slate-400 font-mono mt-0.5">
                               {currentPlan?.price ? `₹${currentPlan.price}` : "Free"} / {currentPlan?.billingCycle || "monthly"}
                             </span>
@@ -1101,6 +1136,35 @@ export default function PlanManagementPage() {
                       onChange={(e) => setFormTrialDays(parseInt(e.target.value, 10) || 0)}
                       className="w-full px-3 py-1.5 border border-slate-200 rounded-lg text-xs font-mono outline-none focus:ring-1 focus:ring-slate-400"
                     />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2">
+                  <div className="space-y-1">
+                    <label className="text-[11px] font-semibold text-slate-700 flex items-center justify-between">
+                      <span>Razorpay Plan ID</span>
+                      <span className="text-[10px] text-slate-400 font-normal">Optional Override</span>
+                    </label>
+                    <input
+                      type="text"
+                      value={formRazorpayPlanId}
+                      onChange={(e) => setFormRazorpayPlanId(e.target.value)}
+                      placeholder="e.g. plan_Nxyz123 (auto-created if empty)"
+                      className="w-full px-3 py-1.5 border border-slate-200 rounded-lg text-xs font-mono outline-none focus:ring-1 focus:ring-slate-400"
+                    />
+                  </div>
+
+                  <div className="flex items-center gap-2 pt-6">
+                    <input
+                      type="checkbox"
+                      id="isTrialEnabledCheckbox"
+                      checked={formIsTrialEnabled}
+                      onChange={(e) => setFormIsTrialEnabled(e.target.checked)}
+                      className="h-4 w-4 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500 cursor-pointer"
+                    />
+                    <label htmlFor="isTrialEnabledCheckbox" className="text-xs font-medium text-slate-700 cursor-pointer select-none">
+                      Enable 7-Day Free Trial for this Plan
+                    </label>
                   </div>
                 </div>
               </div>

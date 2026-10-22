@@ -41,8 +41,12 @@ export const plans = pgTable(
       .default("monthly")
       .notNull(),
 
-    // Trial duration in days
-    trialDays: integer("trial_days").default(0).notNull(),
+    // Trial duration in days & toggle
+    isTrialEnabled: boolean("is_trial_enabled").default(true).notNull(),
+    trialDays: integer("trial_days").default(7).notNull(),
+
+    // Razorpay Integration
+    razorpayPlanId: varchar("razorpay_plan_id", { length: 255 }).unique(),
 
     // Quotas & Resource Capacities
     maxWhatsappNumbers: integer("max_whatsapp_numbers").default(1).notNull(),

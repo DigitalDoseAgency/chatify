@@ -13,6 +13,7 @@ interface ConnectWhatsAppButtonProps {
   className?: string;
   variant?: "primary" | "secondary" | "link";
   children?: React.ReactNode;
+  hasActivePlan?: boolean;
   onSuccess?: () => void;
   onError?: (error: string) => void;
 }
@@ -21,6 +22,7 @@ export default function ConnectWhatsAppButton({
   className = "",
   variant = "primary",
   children,
+  hasActivePlan = true,
   onSuccess,
   onError,
 }: ConnectWhatsAppButtonProps) {
@@ -32,6 +34,17 @@ export default function ConnectWhatsAppButton({
 
   const handleConnect = async () => {
     setErrorMessage(null);
+
+    // If tenant does not have a subscription plan, direct them to select a plan
+    if (hasActivePlan === false) {
+      router.push(
+        "/plans?error=" +
+          encodeURIComponent(
+            "A subscription plan is required to connect WhatsApp. Please select a plan first."
+          )
+      );
+      return;
+    }
 
     // Check if Facebook JS SDK is ready, or wait a short moment for it to load
     let sdkReady = isFacebookSdkReady();

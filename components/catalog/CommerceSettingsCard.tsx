@@ -8,7 +8,7 @@ interface CommerceSettingsCardProps {
   activeCatalogId: string | null;
   activeCatalogName?: string;
   onUpdateSetting: (
-    updates: Partial<MetaCommerceSettings> & { sync_all_phone_numbers?: boolean }
+    updates: Partial<MetaCommerceSettings> & { sync_all_phone_numbers?: boolean; force_local?: boolean }
   ) => Promise<void>;
   onOpenManageModal?: () => void;
 }
@@ -24,6 +24,10 @@ export function CommerceSettingsCard({
   const [showGuardModal, setShowGuardModal] = useState(false);
   const [simulatorView, setSimulatorView] = useState<"chat" | "profile">("chat");
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [pendingToggle, setPendingToggle] = useState<{
+    type: "catalog_visible" | "cart_enabled";
+    value: boolean;
+  } | null>(null);
 
   async function handleToggleCatalogVisible() {
     const nextValue = !commerceSettings.is_catalog_visible;
@@ -40,8 +44,13 @@ export function CommerceSettingsCard({
       await onUpdateSetting({
         is_catalog_visible: nextValue,
       });
+      setPendingToggle(null);
     } catch (err: any) {
       setErrorMessage(err.message || "Failed to update catalog visibility");
+      setPendingToggle({
+        type: "catalog_visible",
+        value: nextValue,
+      });
     } finally {
       setIsUpdating(null);
     }
@@ -56,8 +65,37 @@ export function CommerceSettingsCard({
       await onUpdateSetting({
         is_cart_enabled: nextValue,
       });
+      setPendingToggle(null);
     } catch (err: any) {
       setErrorMessage(err.message || "Failed to update cart settings");
+      setPendingToggle({
+        type: "cart_enabled",
+        value: nextValue,
+      });
+    } finally {
+      setIsUpdating(null);
+    }
+  }
+
+  async function handleSaveLocally() {
+    if (!pendingToggle) return;
+    setIsUpdating(pendingToggle.type);
+    try {
+      if (pendingToggle.type === "catalog_visible") {
+        await onUpdateSetting({
+          is_catalog_visible: pendingToggle.value,
+          force_local: true,
+        });
+      } else {
+        await onUpdateSetting({
+          is_cart_enabled: pendingToggle.value,
+          force_local: true,
+        });
+      }
+      setErrorMessage(null);
+      setPendingToggle(null);
+    } catch (err: any) {
+      setErrorMessage(err.message || "Failed to save setting locally");
     } finally {
       setIsUpdating(null);
     }
@@ -92,19 +130,76 @@ export function CommerceSettingsCard({
 
         {/* Error notification if any */}
         {errorMessage && (
-          <div className="mx-5 mt-4 p-3 rounded-lg bg-red-50 border border-red-200 text-red-800 text-xs flex items-center justify-between gap-2">
-            <div className="flex items-center gap-2">
-              <svg className="w-4 h-4 text-red-600 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-              </svg>
-              <span>{errorMessage}</span>
+          <div className="mx-4 sm:mx-5 mt-4 p-4 rounded-xl bg-amber-50 border border-amber-200 text-amber-950 text-xs space-y-2.5">
+            <div className="flex items-start justify-between gap-2">
+              <div className="flex items-start gap-2.5">
+                <svg className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+                </svg>
+                <div>
+                  <strong className="font-bold text-slate-800 block text-xs">
+                    {errorMessage.toLowerCase().includes("permission")
+                      ? "Meta Permission Required (#10)"
+                      : "Commerce Settings Notice"}
+                  </strong>
+                  <p className="text-slate-600 mt-0.5 leading-relaxed">
+                    {errorMessage}
+                  </p>
+                </div>
+              </div>
+              <button
+                onClick={() => setErrorMessage(null)}
+                className="text-slate-400 hover:text-slate-600 font-bold p-1 cursor-pointer"
+                title="Dismiss"
+              >
+                ✕
+              </button>
             </div>
-            <button
-              onClick={() => setErrorMessage(null)}
-              className="text-red-500 hover:text-red-700 font-bold"
-            >
-              ✕
-            </button>
+
+            {errorMessage.toLowerCase().includes("permission") && (
+              <div className="p-3.5 bg-white/90 rounded-lg border border-amber-200/70 text-[11px] text-slate-700 space-y-2.5">
+                <span className="font-semibold text-slate-800 block text-xs">
+                  How to resolve in Meta Business Suite:
+                </span>
+                <ol className="list-decimal pl-4 space-y-1.5 text-slate-600">
+                  <li>
+                    Open <strong>Meta Business Suite</strong> &rarr; <strong>Business Settings</strong> &rarr; <strong>Users</strong> &rarr; <strong>System Users</strong>.
+                  </li>
+                  <li>
+                    Select your token&apos;s System User, click <strong>Assign Assets</strong> &rarr; <strong>WhatsApp Accounts</strong>, and toggle <strong>Full Control (Manage WhatsApp Business Account)</strong> to <strong>ON</strong>.
+                  </li>
+                  <li>
+                    Ensure the generated access token includes the <code>whatsapp_business_management</code> permission scope.
+                  </li>
+                  <li>
+                    Under <strong>Commerce Manager</strong>, verify that your active catalog is connected to this WhatsApp Business Account.
+                  </li>
+                </ol>
+
+                {pendingToggle && (
+                  <div className="pt-2 border-t border-amber-200/60 flex items-center justify-between gap-3 flex-wrap">
+                    <span className="text-[11px] text-slate-500">
+                      Need to test in the portal right away?
+                    </span>
+                    <button
+                      type="button"
+                      disabled={isUpdating !== null}
+                      onClick={handleSaveLocally}
+                      className="px-3 py-1.5 bg-[#008069] hover:bg-[#006a57] text-white font-medium rounded-lg text-[11px] transition-colors shadow-2xs cursor-pointer flex items-center gap-1.5"
+                    >
+                      {isUpdating ? (
+                        <span>Saving locally...</span>
+                      ) : (
+                        <>
+                          <span>Save in Portal Only (Skip Meta Sync)</span>
+                          <span className="text-emerald-100">&rarr;</span>
+                        </>
+                      )}
+                    </button>
+                  </div>
+                )}
+              </div>
+            )}
           </div>
         )}
 

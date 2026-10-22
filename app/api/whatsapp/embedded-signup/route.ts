@@ -28,6 +28,20 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    // Subscription Plan Gate: WhatsApp embedded signup requires an active plan
+    const { getUserById } = await import("@/lib/db/queries/users");
+    const dbUser = await getUserById(user.id);
+    if (!dbUser?.planId) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: "A subscription plan is required to connect WhatsApp. Please subscribe to a plan first.",
+          requirePlan: true,
+        },
+        { status: 403 }
+      );
+    }
+
     const body = await request.json().catch(() => null);
     if (!body || typeof body.code !== "string" || !body.code.trim()) {
       return NextResponse.json(

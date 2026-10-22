@@ -5,6 +5,7 @@ import {
   updateBusinessCredentials,
 } from "@/lib/db/queries/business-credentials";
 import { getUserDashboardData } from "@/lib/db/queries/dashboard";
+import { getUserPlanWithUsage } from "@/lib/db/queries/plans";
 import {
   getWhatsAppPhoneDetails,
   parseMetaError,
@@ -23,11 +24,14 @@ export default async function DashboardPage() {
     redirect("/admin");
   }
 
-  // Fetch business credentials and aggregated dashboard metrics in parallel
-  const [credential, dashboardData] = await Promise.all([
+  // Fetch business credentials, aggregated dashboard metrics, and user plan in parallel
+  const [credential, dashboardData, userPlan] = await Promise.all([
     getBusinessCredentialsByUserId(user.id),
     getUserDashboardData(user.id),
+    getUserPlanWithUsage(user.id).catch(() => null),
   ]);
+
+  const hasActivePlan = Boolean(userPlan?.activePlan);
 
   const isConnected = Boolean(
     credential &&
@@ -95,6 +99,8 @@ export default async function DashboardPage() {
       credential={credential}
       title="Dashboard"
       subtitle="Overview of campaigns, delivery analytics, and WhatsApp Business status"
+      allowDisconnected={true}
+      hasActivePlan={hasActivePlan}
     >
       <DashboardClient
         user={user}
@@ -102,6 +108,7 @@ export default async function DashboardPage() {
         phoneDetails={phoneDetails}
         isTokenExpired={isTokenExpired}
         dashboardData={dashboardData}
+        hasActivePlan={hasActivePlan}
       />
     </DashboardLayout>
   );

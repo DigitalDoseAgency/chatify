@@ -101,6 +101,14 @@ describe("API Routes: Catalog Products CRUD & Batch (Ticket 04)", () => {
         return new Response(JSON.stringify({ success: true }), { status: 200 });
       }
 
+      // Product node error triggering items_batch fallback
+      if (urlStr.includes("/prod_node_fallback") && method === "POST") {
+        return new Response(
+          JSON.stringify({ error: { message: "Cannot update batch item via direct node" } }),
+          { status: 400 }
+        );
+      }
+
       // Product node delete (DELETE /prod_node_1)
       if (urlStr.includes("/prod_node_1") && method === "DELETE") {
         return new Response(JSON.stringify({ success: true }), { status: 200 });
@@ -182,9 +190,18 @@ describe("API Routes: Catalog Products CRUD & Batch (Ticket 04)", () => {
       {
         method: "PATCH",
         body: JSON.stringify({
+          retailer_id: "SKU-001",
           title: "Updated Ergonomic Chair",
+          description: "Updated description with lumbar support",
           price: "179.99",
+          sale_price: "149.99",
           currency: "USD",
+          availability: "in stock",
+          condition: "new",
+          link: "https://example.com/products/chair-updated",
+          image_link: "https://example.com/chair-updated.jpg",
+          brand: "ErgoBrand",
+          category: "Office Chairs",
         }),
       }
     );
@@ -195,6 +212,55 @@ describe("API Routes: Catalog Products CRUD & Batch (Ticket 04)", () => {
     const body = await res.json();
     expect(body.success).toBe(true);
     expect(body.updated.title).toBe("Updated Ergonomic Chair");
+    expect(body.updated.description).toBe("Updated description with lumbar support");
+    expect(body.updated.price).toBe("179.99");
+    expect(body.updated.sale_price).toBe("149.99");
+    expect(body.updated.category).toBe("Office Chairs");
+    expect(body.updated.brand).toBe("ErgoBrand");
+  });
+
+  it("PATCH /api/catalogs/[catalogId]/products/[productId]: falls back to items_batch UPDATE when direct node fails", async () => {
+    const { PATCH } = await import(
+      "@/app/api/catalogs/[catalogId]/products/[productId]/route"
+    );
+    const req = new NextRequest(
+      "http://localhost:3000/api/catalogs/cat_101/products/prod_node_fallback",
+      {
+        method: "PATCH",
+        body: JSON.stringify({
+          retailer_id: "SKU-BATCH-001",
+          title: "Batch Fallback Product",
+          price: "89.99",
+          currency: "USD",
+        }),
+      }
+    );
+    const res = await PATCH(req, {
+      params: Promise.resolve({ catalogId: "cat_101", productId: "prod_node_fallback" }),
+    });
+    expect(res.status).toBe(200);
+    const body = await res.json();
+    expect(body.success).toBe(true);
+    expect(body.updated.title).toBe("Batch Fallback Product");
+  });
+
+  it("PATCH /api/catalogs/[catalogId]/products/[productId]: returns 401 when unauthorized", async () => {
+    mockCurrentUser = null;
+    const { PATCH } = await import(
+      "@/app/api/catalogs/[catalogId]/products/[productId]/route"
+    );
+    const req = new NextRequest(
+      "http://localhost:3000/api/catalogs/cat_101/products/prod_node_1",
+      {
+        method: "PATCH",
+        body: JSON.stringify({ title: "Unauthenticated Edit" }),
+      }
+    );
+    const res = await PATCH(req, {
+      params: Promise.resolve({ catalogId: "cat_101", productId: "prod_node_1" }),
+    });
+    expect(res.status).toBe(401);
+    mockCurrentUser = { id: "user_1", role: "business" };
   });
 
   it("DELETE /api/catalogs/[catalogId]/products/[productId]: deletes product item", async () => {

@@ -7,44 +7,58 @@ import { campaigns } from "../schema/campaigns";
 import { agents } from "../schema/agents";
 import { businessCredentials } from "../schema/business-credentials";
 
+let hasEnsuredPlansTable = false;
+let ensurePlansPromise: Promise<void> | null = null;
+
 /**
  * Ensures the `plans` table and indexes exist in the PostgreSQL database.
  * Provides self-healing so the app never crashes with "relation plans does not exist".
+ * Memoized so it only executes once per server process.
  */
 export async function ensurePlansTableExists(): Promise<void> {
-  try {
-    await client`
-      CREATE TABLE IF NOT EXISTS "plans" (
-        "id" uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-        "name" varchar(100) NOT NULL,
-        "slug" varchar(100) UNIQUE NOT NULL,
-        "description" text,
-        "price" numeric(10,2) NOT NULL DEFAULT 0,
-        "currency" varchar(10) NOT NULL DEFAULT 'INR',
-        "billing_cycle" varchar(20) NOT NULL DEFAULT 'monthly'
-          CHECK ("billing_cycle" in ('monthly', 'yearly', 'one_time')),
-        "trial_days" integer NOT NULL DEFAULT 0,
-        "max_whatsapp_numbers" integer NOT NULL DEFAULT 1,
-        "max_team_members" integer NOT NULL DEFAULT 1,
-        "max_contacts" integer NOT NULL DEFAULT 1000,
-        "max_campaigns" integer NOT NULL DEFAULT 10,
-        "max_messages" integer,
-        "features" jsonb NOT NULL DEFAULT '{}'::jsonb,
-        "is_active" boolean NOT NULL DEFAULT true,
-        "is_public" boolean NOT NULL DEFAULT true,
-        "sort_order" integer NOT NULL DEFAULT 0,
-        "created_at" timestamp with time zone NOT NULL DEFAULT now(),
-        "updated_at" timestamp with time zone NOT NULL DEFAULT now()
-      );
-    `;
+  if (hasEnsuredPlansTable) return;
+  if (ensurePlansPromise) return ensurePlansPromise;
 
-    await client`CREATE UNIQUE INDEX IF NOT EXISTS "plans_slug_idx" ON "plans" ("slug");`;
-    await client`CREATE INDEX IF NOT EXISTS "plans_is_active_idx" ON "plans" ("is_active");`;
-    await client`CREATE INDEX IF NOT EXISTS "plans_is_public_idx" ON "plans" ("is_public");`;
-    await client`CREATE INDEX IF NOT EXISTS "plans_sort_order_idx" ON "plans" ("sort_order");`;
-  } catch (err) {
-    console.warn("[ensurePlansTableExists] Warning checking/creating plans table:", err);
-  }
+  ensurePlansPromise = (async () => {
+    try {
+      await client`
+        CREATE TABLE IF NOT EXISTS "plans" (
+          "id" uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+          "name" varchar(100) NOT NULL,
+          "slug" varchar(100) UNIQUE NOT NULL,
+          "description" text,
+          "price" numeric(10,2) NOT NULL DEFAULT 0,
+          "currency" varchar(10) NOT NULL DEFAULT 'INR',
+          "billing_cycle" varchar(20) NOT NULL DEFAULT 'monthly'
+            CHECK ("billing_cycle" in ('monthly', 'yearly', 'one_time')),
+          "trial_days" integer NOT NULL DEFAULT 0,
+          "max_whatsapp_numbers" integer NOT NULL DEFAULT 1,
+          "max_team_members" integer NOT NULL DEFAULT 1,
+          "max_contacts" integer NOT NULL DEFAULT 1000,
+          "max_campaigns" integer NOT NULL DEFAULT 10,
+          "max_messages" integer,
+          "features" jsonb NOT NULL DEFAULT '{}'::jsonb,
+          "is_active" boolean NOT NULL DEFAULT true,
+          "is_public" boolean NOT NULL DEFAULT true,
+          "sort_order" integer NOT NULL DEFAULT 0,
+          "created_at" timestamp with time zone NOT NULL DEFAULT now(),
+          "updated_at" timestamp with time zone NOT NULL DEFAULT now()
+        );
+      `;
+
+      await client`CREATE UNIQUE INDEX IF NOT EXISTS "plans_slug_idx" ON "plans" ("slug");`;
+      await client`CREATE INDEX IF NOT EXISTS "plans_is_active_idx" ON "plans" ("is_active");`;
+      await client`CREATE INDEX IF NOT EXISTS "plans_is_public_idx" ON "plans" ("is_public");`;
+      await client`CREATE INDEX IF NOT EXISTS "plans_sort_order_idx" ON "plans" ("sort_order");`;
+      hasEnsuredPlansTable = true;
+    } catch (err) {
+      console.warn("[ensurePlansTableExists] Warning checking/creating plans table:", err);
+    } finally {
+      ensurePlansPromise = null;
+    }
+  })();
+
+  return ensurePlansPromise;
 }
 
 function isMissingTableError(err: unknown): boolean {
@@ -107,6 +121,29 @@ export async function getActivePublicPlans(): Promise<Plan[]> {
     console.error("[getActivePublicPlans] Failed to fetch active public plans:", err);
     return [];
   }
+}
+
+/**
+ * Error thrown when no subscription plans are found in the database
+ */
+export class NoPlansAvailableError extends Error {
+  constructor(
+    message: string = "No subscription plans are currently available in the database. Please configure plans in the admin panel."
+  ) {
+    super(message);
+    this.name = "NoPlansAvailableError";
+  }
+}
+
+/**
+ * Fetch all active public plans, throwing an explicit NoPlansAvailableError if none exist in the database.
+ */
+export async function requireActivePublicPlans(): Promise<Plan[]> {
+  const publicPlans = await getActivePublicPlans();
+  if (!publicPlans || publicPlans.length === 0) {
+    throw new NoPlansAvailableError();
+  }
+  return publicPlans;
 }
 
 /**
@@ -255,7 +292,7 @@ export interface UserPlanUsage {
 }
 
 export interface UserActivePlanData {
-  activePlan: Plan;
+  activePlan: Plan | null;
   isCustomAssigned: boolean;
   usage: UserPlanUsage;
 }
@@ -279,57 +316,16 @@ export async function getUserPlanWithUsage(userId: string): Promise<UserActivePl
     console.warn("[getUserPlanWithUsage] Error fetching user planId:", err);
   }
 
-  // 2. Resolve plan: first try assigned, then fallback to starter-growth / free-trial / first active public
-  let activePlan: Plan | undefined;
+  // 2. Resolve plan strictly: only use the user's explicitly assigned plan. Zero fallback!
+  let activePlan: Plan | null = null;
   let isCustomAssigned = false;
 
   if (assignedPlanId) {
-    activePlan = await getPlanById(assignedPlanId);
-    if (activePlan) {
+    const assigned = await getPlanById(assignedPlanId);
+    if (assigned) {
+      activePlan = assigned;
       isCustomAssigned = true;
     }
-  }
-
-  if (!activePlan) {
-    activePlan = await getPlanBySlug("starter-growth");
-  }
-
-  if (!activePlan) {
-    activePlan = await getPlanBySlug("free-trial");
-  }
-
-  if (!activePlan) {
-    const publicPlans = await getActivePublicPlans();
-    activePlan = publicPlans[0];
-  }
-
-  // Fallback default in memory if database has no plans at all
-  if (!activePlan) {
-    activePlan = {
-      id: "default-starter-plan",
-      name: "Starter Growth",
-      slug: "starter-growth",
-      description: "Default portal messaging tier",
-      price: "999.00",
-      currency: "INR",
-      billingCycle: "monthly",
-      trialDays: 14,
-      maxWhatsappNumbers: 1,
-      maxTeamMembers: 3,
-      maxContacts: 2500,
-      maxCampaigns: 25,
-      maxMessages: 25000,
-      features: {
-        flow_builder: true,
-        catalog_sync: true,
-        ai_copilot: true,
-      },
-      isActive: true,
-      isPublic: true,
-      sortOrder: 1,
-      createdAt: new Date(),
-      updatedAt: new Date(),
-    };
   }
 
   // 3. Compute live usage metrics in parallel

@@ -189,6 +189,7 @@ export async function POST(req: NextRequest) {
       description,
       imageUrl,
       imageHash,
+      carouselCards,
       welcomeMessage,
       conversionModality,
       conversionType,
@@ -196,6 +197,7 @@ export async function POST(req: NextRequest) {
       ctaType,
       status,
     } = body;
+
 
     const resolvedModality = conversionModality || conversionType || "CLICK_TO_WHATSAPP";
 
@@ -240,6 +242,20 @@ export async function POST(req: NextRequest) {
         );
       }
     }
+
+    // Validate Carousel cards if carousel format is selected
+    if (Array.isArray(carouselCards) && carouselCards.length > 0) {
+      if (carouselCards.length < 2 || carouselCards.length > 10) {
+        return NextResponse.json(
+          {
+            success: false,
+            error: "Carousel ads require between 2 and 10 image cards per Meta Marketing API specifications.",
+          },
+          { status: 400 }
+        );
+      }
+    }
+
 
     // Strictly reject ephemeral browser blob URLs
     let sanitizedImageUrl = typeof imageUrl === "string" ? imageUrl.trim() : undefined;
@@ -339,9 +355,11 @@ export async function POST(req: NextRequest) {
       description: description?.trim(),
       imageUrl: sanitizedImageUrl,
       imageHash: imageHash?.trim() || undefined,
+      carouselCards: Array.isArray(carouselCards) && carouselCards.length >= 2 ? carouselCards : undefined,
       welcomeMessage: welcomeMessage || undefined,
       status: status || "PAUSED",
     });
+
 
     console.log(`[POST /api/whatsapp/ads] Successfully created ad ID ${createdAd.id} (Meta Ad ID: ${createdAd.metaAdId}) for campaign "${createdAd.name}"`);
 

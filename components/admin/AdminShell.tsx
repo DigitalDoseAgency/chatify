@@ -284,8 +284,19 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
       icon: <IconUsers className="w-4 h-4 shrink-0" />,
     },
     {
+      href: "/admin/subscriptions",
+      label: "Subscriptions",
+      isActive: pathname.startsWith("/admin/subscriptions"),
+      icon: (
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="w-4 h-4 shrink-0">
+          <rect width="20" height="14" x="2" y="5" rx="2" />
+          <line x1="2" x2="22" y1="10" y2="10" />
+        </svg>
+      ),
+    },
+    {
       href: "/admin/plans",
-      label: "Plan Management",
+      label: "Plan Catalog",
       isActive: pathname.startsWith("/admin/plans"),
       icon: <IconCreditCard className="w-4 h-4 shrink-0" />,
     },
@@ -338,6 +349,7 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
   // Dynamic Header Title
   const getPageTitle = () => {
     if (pathname.startsWith("/admin/users")) return "User Management";
+    if (pathname.startsWith("/admin/subscriptions")) return "Subscriptions & Revenue";
     if (pathname.startsWith("/admin/plans")) return "Plan Management";
     if (pathname.startsWith("/admin/connections") || pathname.startsWith("/admin/waba")) return "WABA & Meta Ads";
     if (pathname.startsWith("/admin/telemetry")) return "Platform Telemetry";
@@ -392,7 +404,7 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
         <div>
           <div className="h-16 px-4 flex items-center justify-between border-b border-slate-100">
             <div className="flex items-center gap-3 overflow-hidden">
-              <div className="h-8 w-8 shrink-0 rounded-lg bg-emerald-600 text-white flex items-center justify-center font-bold shadow-xs">
+              <div className="h-8 w-8 shrink-0 rounded-lg bg-[#008069] text-white flex items-center justify-center font-bold shadow-xs">
                 <IconShield className="w-4 h-4 text-white" />
               </div>
               {!isSidebarCollapsed && (
@@ -445,12 +457,12 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
                   onClick={() => setIsMobileSidebarOpen(false)}
                   className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-medium transition cursor-pointer ${
                     item.isActive
-                      ? "bg-slate-100 text-slate-900 font-semibold shadow-2xs"
+                      ? "bg-emerald-50/80 text-[#008069] font-semibold border border-emerald-200/60 shadow-2xs"
                       : "text-slate-600 hover:text-slate-900 hover:bg-slate-50"
                   } ${isSidebarCollapsed ? "justify-center" : ""}`}
                   title={isSidebarCollapsed ? item.label : undefined}
                 >
-                  <span className={item.isActive ? "text-slate-900" : "text-slate-400"}>
+                  <span className={item.isActive ? "text-[#008069]" : "text-slate-400"}>
                     {item.icon}
                   </span>
                   {!isSidebarCollapsed && (
@@ -854,7 +866,7 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
                 <Link
                   href={`/admin/users/${selectedUser.id}`}
                   onClick={() => setSelectedUser(null)}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-medium text-xs transition cursor-pointer shadow-2xs"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#008069] hover:bg-[#006a57] text-white font-medium text-xs transition cursor-pointer shadow-2xs"
                 >
                   <span>Full Profile & Campaigns</span>
                   <IconArrowRight className="w-3.5 h-3.5" />
@@ -870,13 +882,6 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
                     className="px-2.5 py-1.5 rounded-lg border border-slate-200/80 bg-white hover:bg-slate-50 text-slate-700 font-medium text-xs transition cursor-pointer shadow-2xs"
                   >
                     Copy JSON
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setSelectedUser(null)}
-                    className="px-3 py-1.5 rounded-lg bg-white hover:bg-slate-50 border border-slate-200/90 text-slate-700 font-medium text-xs transition cursor-pointer shadow-2xs"
-                  >
-                    Close
                   </button>
                 </div>
               </div>

@@ -143,7 +143,7 @@ export default function TicketDetailDrawer({
   };
 
   return (
-    <div className="fixed inset-0 z-50 overflow-hidden bg-slate-900/40 backdrop-blur-xs flex justify-end animate-in fade-in-20 duration-200">
+    <div className="fixed inset-0 z-50 overflow-hidden bg-slate-900/25 backdrop-blur-xs flex justify-end animate-in fade-in-20 duration-200">
       <div className="w-full max-w-2xl bg-white h-full shadow-2xl flex flex-col overflow-hidden border-l border-slate-200 animate-in slide-in-from-right duration-250">
         {/* Top Header */}
         <div className="px-6 py-4 border-b border-slate-200/80 bg-slate-50/50 flex items-center justify-between shrink-0">
@@ -244,7 +244,7 @@ export default function TicketDetailDrawer({
             type="button"
             onClick={() => handleSaveProperties()}
             disabled={isUpdatingStatus}
-            className="px-3 py-1 bg-slate-900 text-white rounded-md text-xs font-medium hover:bg-slate-800 transition disabled:opacity-50 cursor-pointer shadow-xs"
+            className="px-3 py-1 bg-[#008069] text-white rounded-md text-xs font-semibold hover:bg-[#00725c] transition disabled:opacity-50 cursor-pointer shadow-xs"
           >
             {isUpdatingStatus ? "Saving..." : "Save Properties"}
           </button>

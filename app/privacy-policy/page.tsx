@@ -359,13 +359,21 @@ export default async function PrivacyPolicyPage() {
 
             {/* Document Signoff */}
             <div className="pt-8 border-t border-slate-200 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-slate-500">
-              <span>&copy; 2026 Chatify. All rights reserved.</span>
-              <Link
-                href="/"
-                className="font-semibold text-emerald-700 hover:text-emerald-800 transition-colors"
-              >
-                &larr; Return to Home
-              </Link>
+              <span>&copy; {new Date().getFullYear()} Chatify. All rights reserved.</span>
+              <div className="flex items-center gap-4">
+                <Link
+                  href="/refund-policy"
+                  className="font-semibold text-slate-600 hover:text-emerald-700 transition-colors"
+                >
+                  Refund Policy
+                </Link>
+                <Link
+                  href="/"
+                  className="font-semibold text-emerald-700 hover:text-emerald-800 transition-colors"
+                >
+                  &larr; Return to Home
+                </Link>
+              </div>
             </div>
           </article>
         </div>

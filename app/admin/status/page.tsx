@@ -79,21 +79,12 @@ export default function SystemStatusPage() {
 
   return (
     <div className="space-y-6 animate-in fade-in-50 duration-200">
-      {/* Top Banner with Live Diagnostic Action */}
-      <div className="p-6 rounded-xl bg-white border border-slate-200/80 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      {/* Page Header (Clean Enterprise Setup) */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-2 border-b border-slate-200/80">
         <div>
-          <div className="flex items-center gap-2">
-            <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md text-[10px] font-semibold uppercase tracking-wider bg-emerald-50 text-emerald-700 border border-emerald-200/70">
-              <span className="relative flex h-1.5 w-1.5">
-                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
-                <span className="relative inline-flex rounded-full h-1.5 w-1.5 bg-emerald-500" />
-              </span>
-              Live Telemetry
-            </span>
-          </div>
-          <h2 className="text-xl font-semibold tracking-tight text-slate-900 mt-2">
+          <h1 className="text-xl font-bold tracking-tight text-slate-900">
             System Subsystems & Infrastructure Health
-          </h2>
+          </h1>
           <p className="text-xs text-slate-500 mt-0.5">
             Real-time ping latency, memory allocation, and API connection status.
             {lastChecked && (
@@ -108,7 +99,7 @@ export default function SystemStatusPage() {
           type="button"
           onClick={fetchHealth}
           disabled={isLoading}
-          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold transition cursor-pointer shadow-2xs shrink-0 disabled:opacity-50"
+          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#008069] hover:bg-[#00725c] text-white text-xs font-semibold transition cursor-pointer shadow-2xs shrink-0 disabled:opacity-50"
         >
           <IconRefresh className={`w-3.5 h-3.5 ${isLoading ? "animate-spin" : ""}`} />
           <span>{isLoading ? "Running Probe..." : "Run Diagnostic Ping"}</span>

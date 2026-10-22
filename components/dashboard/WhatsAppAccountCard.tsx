@@ -1,22 +1,34 @@
 "use client";
 
 import React, { useTransition } from "react";
+import Link from "next/link";
 import { type BusinessCredential } from "@/lib/db/schema";
 import { type WhatsAppPhoneDetailsData } from "@/lib/meta/profile";
 import { disconnectWhatsAppAction } from "@/lib/meta/actions";
 import { formatMessagingTier } from "@/lib/meta/constants";
+import ConnectWhatsAppButton from "@/components/whatsapp/ConnectWhatsAppButton";
 
 export interface WhatsAppAccountCardProps {
   credential?: BusinessCredential | null;
   phoneDetails?: WhatsAppPhoneDetailsData | null;
   isTokenExpired?: boolean;
+  hasActivePlan?: boolean;
 }
 
 export default function WhatsAppAccountCard({
   credential,
   phoneDetails,
+  isTokenExpired = false,
+  hasActivePlan = true,
 }: WhatsAppAccountCardProps) {
   const [isDisconnecting, startDisconnectTransition] = useTransition();
+
+  const isConnected = Boolean(
+    credential?.wabaId &&
+      credential?.phoneNumberId &&
+      credential?.accessToken &&
+      !isTokenExpired
+  );
 
   const handleDisconnect = () => {
     if (
@@ -30,6 +42,127 @@ export default function WhatsAppAccountCard({
     }
   };
 
+  // 1. Disconnected State: No WhatsApp connection established
+  if (!isConnected) {
+    return (
+      <div className="p-6 rounded-2xl bg-white border border-slate-200/80 shadow-[0_1px_3px_0_rgba(0,0,0,0.02)] space-y-5 animate-in fade-in duration-200">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5">
+            <div className="h-8 w-8 rounded-xl bg-slate-100 flex items-center justify-center shrink-0">
+              <svg
+                xmlns="http://www.w3.org/2000/svg"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                className="w-4 h-4 text-slate-600"
+              >
+                <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
+              </svg>
+            </div>
+            <div>
+              <h3 className="text-sm font-bold text-slate-900 leading-none">
+                WhatsApp Business Account
+              </h3>
+              <p className="text-xs text-slate-400 mt-1">
+                Meta Cloud API connection and verified business phone status
+              </p>
+            </div>
+          </div>
+
+          {!hasActivePlan ? (
+            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-rose-50 text-rose-700 border border-rose-200 self-start sm:self-auto">
+              <span className="w-2 h-2 rounded-full bg-rose-500 shrink-0" />
+              <span>Not Connected &bull; Subscription Plan Required</span>
+            </span>
+          ) : (
+            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-amber-50 text-amber-700 border border-amber-200 self-start sm:self-auto">
+              <span className="w-2 h-2 rounded-full bg-amber-500 shrink-0" />
+              <span>Not Connected</span>
+            </span>
+          )}
+        </div>
+
+        {!hasActivePlan ? (
+          <div className="rounded-xl border border-rose-200/80 bg-rose-50/50 p-4 sm:p-5 flex flex-col md:flex-row md:items-center justify-between gap-4">
+            <div className="space-y-1 max-w-xl">
+              <div className="flex items-center gap-2">
+                <svg
+                  xmlns="http://www.w3.org/2000/svg"
+                  viewBox="0 0 20 20"
+                  fill="currentColor"
+                  className="w-4 h-4 text-rose-600 shrink-0"
+                >
+                  <path
+                    fillRule="evenodd"
+                    d="M10 1a4.5 4.5 0 00-4.5 4.5V9H5a2 2 0 00-2 2v6a2 2 0 002 2h10a2 2 0 002-2v-6a2 2 0 00-2-2h-.5V5.5A4.5 4.5 0 0010 1zm3 8V5.5a3 3 0 10-6 0V9h6z"
+                    clipRule="evenodd"
+                  />
+                </svg>
+                <h4 className="text-xs font-bold text-rose-900 uppercase tracking-wider">
+                  Subscription Plan Required
+                </h4>
+              </div>
+              <p className="text-xs text-rose-700 leading-relaxed">
+                Can&apos;t access WhatsApp without any subscription plan. Subscribe to any of our plans to unlock WhatsApp Cloud API connection, broadcast campaigns, live chat automation, and verified business messaging.
+              </p>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+              <Link
+                href="/plans"
+                className="px-4 py-2 rounded-xl bg-[#008069] hover:bg-[#00705c] text-white text-xs font-semibold shadow-xs transition-colors flex items-center gap-1.5 cursor-pointer"
+              >
+                <span>View Subscription Plans</span>
+                <span className="font-bold leading-none">&rarr;</span>
+              </Link>
+              <button
+                type="button"
+                disabled
+                className="px-3.5 py-2 rounded-xl bg-slate-100 text-slate-400 border border-slate-200 text-xs font-medium flex items-center gap-1.5 cursor-not-allowed"
+                title="A subscription plan is required before connecting WhatsApp"
+              >
+                <svg
+                  xmlns="http://www.w3.org/2000/svg"
+                  viewBox="0 0 20 20"
+                  fill="currentColor"
+                  className="w-3.5 h-3.5 text-slate-400"
+                >
+                  <path
+                    fillRule="evenodd"
+                    d="M10 1a4.5 4.5 0 00-4.5 4.5V9H5a2 2 0 00-2 2v6a2 2 0 002 2h10a2 2 0 002-2v-6a2 2 0 00-2-2h-.5V5.5A4.5 4.5 0 0010 1zm3 8V5.5a3 3 0 10-6 0V9h6z"
+                    clipRule="evenodd"
+                  />
+                </svg>
+                <span>Connect WhatsApp</span>
+              </button>
+            </div>
+          </div>
+        ) : (
+          <div className="rounded-xl border border-amber-200/80 bg-amber-50/40 p-4 sm:p-5 flex flex-col md:flex-row md:items-center justify-between gap-4">
+            <div className="space-y-1 max-w-xl">
+              <h4 className="text-xs font-bold text-amber-900 uppercase tracking-wider">
+                Ready to Connect
+              </h4>
+              <p className="text-xs text-amber-700 leading-relaxed">
+                Your subscription is active! Link your Meta WhatsApp Business Account to start sending broadcast campaigns and receiving live customer chats.
+              </p>
+            </div>
+
+            <div className="shrink-0">
+              <ConnectWhatsAppButton variant="primary" hasActivePlan={true}>
+                Connect with WhatsApp
+              </ConnectWhatsAppButton>
+            </div>
+          </div>
+        )}
+      </div>
+    );
+  }
+
+  // 2. Connected State: Active Meta WhatsApp Account
   const wabaId = credential?.wabaId || "—";
   const phoneNumberId = credential?.phoneNumberId || "—";
   const rawTier =

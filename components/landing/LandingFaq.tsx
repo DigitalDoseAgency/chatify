@@ -36,6 +36,16 @@ export default function LandingFaq() {
       answer:
         "Our Flow Builder lets you create automated conversational state machines with interactive buttons, list menus, and media cards. When users click your Facebook or Instagram Click-to-WhatsApp ads, Chatify automatically triggers the matching flow node to qualify leads 24/7.",
     },
+    {
+      question: "How does the 7-day free trial and UPI mandate work?",
+      answer:
+        "When activating a 7-day free trial on Starter Growth or Professional Pro, you authorize a recurring payment mandate via UPI Autopay (Google Pay, PhonePe, Paytm, BHIM) or domestic credit/debit card with a nominal ₹2 refundable authorization fee. You won't be charged the subscription amount until Day 7, and you can cancel anytime before Day 7 from your billing dashboard with zero penalty.",
+    },
+    {
+      question: "How are Meta WhatsApp conversation fees billed?",
+      answer:
+        "Chatify bills exclusively for portal software capabilities and team access. WhatsApp conversation charges (marketing, utility, authentication, service) are debited directly by Meta to your corporate card configured inside your Meta Business Manager account. Chatify adds zero per-message markup.",
+    },
   ];
 
   return (

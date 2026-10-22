@@ -79,7 +79,7 @@ export function DeleteUserModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs animate-in fade-in duration-200">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/30 backdrop-blur-xs animate-in fade-in duration-200">
       <div
         className="w-full max-w-lg bg-white rounded-2xl shadow-2xl border border-red-100 overflow-hidden transform transition-all animate-in zoom-in-95 duration-150"
         role="dialog"
@@ -135,7 +135,7 @@ export function DeleteUserModal({
           {/* Target User Info Summary */}
           <div className="p-3.5 rounded-xl border border-slate-200/80 bg-slate-50/70 flex items-center justify-between gap-3">
             <div className="flex items-center gap-3 min-w-0">
-              <div className="w-10 h-10 rounded-full bg-slate-900 text-white flex items-center justify-center font-bold text-xs shrink-0 tracking-wider">
+              <div className="w-10 h-10 rounded-full bg-slate-100 text-slate-800 border border-slate-200 flex items-center justify-center font-bold text-xs shrink-0 tracking-wider">
                 {getInitials(user.username || user.email)}
               </div>
               <div className="min-w-0">

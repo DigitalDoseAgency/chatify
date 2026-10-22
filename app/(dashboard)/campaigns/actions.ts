@@ -22,6 +22,7 @@ import {
 } from "@/lib/db/queries/campaign-messages";
 import { checkUserWhatsAppConnected } from "@/lib/db/queries/business-credentials";
 import { type Campaign, type CampaignMessage } from "@/lib/db/schema";
+import { assertCanDispatchCampaign } from "@/lib/billing/entitlements";
 import {
   pauseCampaignDispatch,
   resumeCampaignDispatch,
@@ -289,6 +290,9 @@ export async function launchCampaignAction(
           "WhatsApp Business account is not connected. Please connect your WhatsApp API credentials before launching broadcasts.",
       };
     }
+
+    // Verify billing entitlements & monthly campaign quota
+    await assertCanDispatchCampaign(effectiveUserId);
 
     const result = await enqueueCampaignMessages(campaignId, effectiveUserId);
     revalidatePath("/campaigns");

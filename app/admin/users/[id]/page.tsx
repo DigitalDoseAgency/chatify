@@ -81,6 +81,31 @@ export default function UserDetailPage() {
   const [inspectingCampaign, setInspectingCampaign] = useState<AdminUserCampaign | null>(null);
   const [inspectRawJson, setInspectRawJson] = useState<boolean>(false);
 
+  // User Details (includes Plan & Subscription from /api/admin/users/[id])
+  const [userDetails, setUserDetails] = useState<any>(null);
+  const [isLoadingUserDetails, setIsLoadingUserDetails] = useState(true);
+
+  const fetchUserDetails = useCallback(async () => {
+    if (!userId) return;
+    setIsLoadingUserDetails(true);
+    try {
+      const res = await fetch(`/api/admin/users/${userId}`);
+      if (!res.ok) throw new Error("Failed to load user details");
+      const json = await res.json();
+      if (json.success && json.data) {
+        setUserDetails(json.data);
+      }
+    } catch (err) {
+      console.error("Failed to load user details:", err);
+    } finally {
+      setIsLoadingUserDetails(false);
+    }
+  }, [userId]);
+
+  useEffect(() => {
+    fetchUserDetails();
+  }, [fetchUserDetails]);
+
   // Fetch campaigns for this user
   const fetchUserCampaigns = useCallback(async () => {
     if (!userId) return;
@@ -195,6 +220,8 @@ export default function UserDetailPage() {
     );
   }
 
+  const subDetails = userDetails?.subscriptionDetails;
+
   return (
     <div className="space-y-6 animate-in fade-in-50 duration-200">
       {/* Top Breadcrumbs & Back Navigation */}
@@ -306,6 +333,17 @@ export default function UserDetailPage() {
             <IconMegaphone className="w-3.5 h-3.5" />
             {targetUser.hasMetaAdsToken || targetUser.adAccountId ? "Meta Ads Configured" : "No Meta Ads"}
           </span>
+          <Link
+            href={`/admin/subscriptions?search=${encodeURIComponent(targetUser.email)}`}
+            className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg text-xs font-semibold border border-emerald-300/80 bg-emerald-50 text-emerald-800 hover:bg-emerald-100 transition shadow-2xs"
+            title="Inspect Razorpay subscription, trial, billing profile, and actions"
+          >
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="w-3.5 h-3.5 text-emerald-600">
+              <rect width="20" height="14" x="2" y="5" rx="2" />
+              <line x1="2" x2="22" y1="10" y2="10" />
+            </svg>
+            <span>View Subscription & Mandate</span>
+          </Link>
         </div>
       </div>
 
@@ -391,6 +429,436 @@ export default function UserDetailPage() {
             {targetUser.hasMetaAdsToken ? "Dedicated token active" : "Default gateway"}
           </span>
         </div>
+      </div>
+
+      {/* SECTION: Plan & Subscription Details */}
+      <div className="rounded-xl bg-white border border-slate-200/80 shadow-xs overflow-hidden">
+        <div className="p-5 sm:p-6 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <div className="flex items-center gap-2">
+              <div className="w-7 h-7 rounded-lg bg-emerald-50 text-emerald-700 flex items-center justify-center shrink-0">
+                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <rect width="18" height="18" x="3" y="3" rx="2" />
+                  <path d="M3 9h18" />
+                  <path d="M9 21V9" />
+                </svg>
+              </div>
+              <h3 className="text-sm font-bold uppercase tracking-wider text-slate-900">
+                Active Plan & Subscription Lifecycle
+              </h3>
+              {subDetails?.subscription?.status && (
+                <span
+                  className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider ${
+                    subDetails.subscription.status === "active"
+                      ? "bg-emerald-100 text-emerald-800"
+                      : subDetails.subscription.status === "trialing"
+                      ? "bg-blue-100 text-blue-800"
+                      : subDetails.subscription.status === "past_due"
+                      ? "bg-amber-100 text-amber-800"
+                      : "bg-slate-100 text-slate-700"
+                  }`}
+                >
+                  {subDetails.subscription.status}
+                </span>
+              )}
+            </div>
+            <p className="text-xs text-slate-500 mt-1">
+              Live subscription entitlement, subscribed date, mandate verification status, and full transaction history.
+            </p>
+          </div>
+
+          <div className="flex items-center gap-2 shrink-0">
+            <Link
+              href={`/admin/subscriptions?search=${encodeURIComponent(targetUser.email)}`}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold transition shadow-2xs"
+            >
+              <svg className="w-3.5 h-3.5 text-slate-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14" />
+              </svg>
+              <span>Manage in Subscriptions</span>
+            </Link>
+          </div>
+        </div>
+
+        {isLoadingUserDetails ? (
+          <div className="p-12 text-center text-slate-400 space-y-2">
+            <span className="w-6 h-6 rounded-full border-2 border-slate-200 border-t-[#008069] animate-spin inline-block" />
+            <p className="text-xs">Loading plan and billing details...</p>
+          </div>
+        ) : !subDetails ? (
+          <div className="p-8 text-center text-slate-500 space-y-2">
+            <p className="font-semibold text-xs text-slate-700">No Active Subscription Found</p>
+            <p className="text-[11px] text-slate-400 max-w-sm mx-auto">
+              This tenant has not yet subscribed to a platform plan or initialized an auto-debit session.
+            </p>
+            <div className="pt-2">
+              <Link
+                href="/admin/plans?tab=allocations"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#008069] text-white text-xs font-bold shadow-xs hover:bg-[#00725c] transition"
+              >
+                <span>Assign Plan</span>
+              </Link>
+            </div>
+          </div>
+        ) : (
+          <div className="p-5 sm:p-6 space-y-5">
+            {/* 4 Overview Metric Cards */}
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+              {/* Card 1: Plan Tier */}
+              <div className="p-4 rounded-xl bg-slate-50 border border-slate-200">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">
+                  Assigned Plan
+                </span>
+                <p className="font-bold text-slate-900 text-sm mt-1 truncate">
+                  {subDetails.plan?.name || "Standard Plan"}
+                </p>
+                <span className="text-[11px] text-slate-500 font-mono block mt-0.5">
+                  {subDetails.plan ? (parseFloat(subDetails.plan.price) === 0 ? "Free" : `₹${subDetails.plan.price} / ${subDetails.plan.billingCycle}`) : "—"}
+                </span>
+              </div>
+
+              {/* Card 2: Subscribed Date */}
+              <div className="p-4 rounded-xl bg-slate-50 border border-slate-200">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">
+                  Subscribed Date
+                </span>
+                <p className="font-bold text-slate-900 text-sm mt-1">
+                  {new Date(subDetails.subscribedAt).toLocaleDateString(undefined, {
+                    day: "numeric",
+                    month: "short",
+                    year: "numeric",
+                  })}
+                </p>
+                <span className="text-[11px] text-slate-500 font-mono block mt-0.5">
+                  {new Date(subDetails.subscribedAt).toLocaleTimeString(undefined, {
+                    hour: "2-digit",
+                    minute: "2-digit",
+                  })}
+                </span>
+              </div>
+
+              {/* Card 3: Total Paid */}
+              <div className="p-4 rounded-xl bg-slate-50 border border-slate-200">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">
+                  Total Amount Paid
+                </span>
+                <p className="font-bold text-emerald-700 text-base mt-1 tabular-nums">
+                  ₹{subDetails.totalPaid.toFixed(2)}
+                </p>
+                <span className="text-[10px] text-slate-500 block mt-0.5">
+                  {subDetails.invoicesCount} {subDetails.invoicesCount === 1 ? "payment" : "payments"} recorded
+                </span>
+              </div>
+
+              {/* Card 4: Next Renewal / End */}
+              <div className="p-4 rounded-xl bg-slate-50 border border-slate-200">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">
+                  {subDetails.subscription?.status === "trialing" ? "Trial Expiry" : "Next Cycle Debit"}
+                </span>
+                <p className="font-bold text-slate-900 text-sm mt-1">
+                  {new Date(
+                    subDetails.subscription?.trialEndsAt || subDetails.subscription?.currentPeriodEnd || new Date()
+                  ).toLocaleDateString(undefined, {
+                    day: "numeric",
+                    month: "short",
+                    year: "numeric",
+                  })}
+                </p>
+                <span className="text-[10px] text-slate-500 block mt-0.5 truncate">
+                  {subDetails.subscription?.cancelAtPeriodEnd
+                    ? "Cancels at period end"
+                    : subDetails.plan
+                    ? `₹${subDetails.plan.price} auto-debit`
+                    : "Active"}
+                </span>
+              </div>
+            </div>
+
+            {/* FULL PLAN SUBSCRIPTION PAYMENT SETTLED CARD */}
+            {subDetails.fullPayment && (
+              <div className="rounded-xl border border-emerald-300 bg-emerald-50/70 p-4 space-y-3">
+                <div className="flex items-center justify-between flex-wrap gap-2">
+                  <div className="flex items-center gap-2.5">
+                    <div className="w-8 h-8 rounded-lg bg-emerald-600 text-white flex items-center justify-center shrink-0">
+                      <IconCheckCircle className="w-4 h-4" />
+                    </div>
+                    <div>
+                      <h4 className="text-xs font-bold text-emerald-950 uppercase tracking-wider">
+                        Full Plan Subscription Payment (₹{subDetails.fullPayment.amount.toFixed(2)} Paid)
+                      </h4>
+                      <p className="text-[11px] text-emerald-800">
+                        Direct subscription payment settled via Razorpay for {subDetails.plan?.name || "assigned plan"}. Access entitlements active.
+                      </p>
+                    </div>
+                  </div>
+                  <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-600 text-white shadow-2xs">
+                    <IconCheck className="w-3 h-3 text-white" />
+                    <span>Full Payment Settled</span>
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-2 border-t border-emerald-200 text-xs">
+                  <div>
+                    <span className="text-[10px] uppercase font-semibold text-emerald-800 block">Total Amount Settled</span>
+                    <span className="font-bold text-emerald-950 text-sm">₹{subDetails.fullPayment.amount.toFixed(2)} {subDetails.fullPayment.currency}</span>
+                  </div>
+                  <div>
+                    <span className="text-[10px] uppercase font-semibold text-emerald-800 block">Payment Reference ID</span>
+                    <div className="flex items-center gap-1 font-mono text-[11px] text-emerald-950 font-semibold">
+                      <span className="truncate max-w-[130px] select-all">
+                        {subDetails.fullPayment.paymentId || "Auto-debit Settled"}
+                      </span>
+                      {subDetails.fullPayment.paymentId && (
+                        <CopyIconButton
+                          text={subDetails.fullPayment.paymentId}
+                          label="Payment ID"
+                          copiedField={copiedField}
+                          onCopy={handleCopy}
+                        />
+                      )}
+                    </div>
+                  </div>
+                  <div>
+                    <span className="text-[10px] uppercase font-semibold text-emerald-800 block">Settled At</span>
+                    <span className="text-[11px] text-emerald-950 font-medium">
+                      {new Date(subDetails.fullPayment.paidAt || subDetails.subscribedAt).toLocaleString(undefined, {
+                        day: "numeric",
+                        month: "short",
+                        year: "numeric",
+                        hour: "2-digit",
+                        minute: "2-digit",
+                      })}
+                    </span>
+                  </div>
+                  <div>
+                    <span className="text-[10px] uppercase font-semibold text-emerald-800 block">Payment Mode</span>
+                    <span className="text-[11px] text-emerald-950 font-medium">
+                      UPI AutoPay / e-Mandate
+                    </span>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* DEDICATED ₹2.00 MANDATE VERIFICATION & AUTHORIZATION HIGHLIGHT */}
+            {subDetails.mandatePayment && (
+              <div className="rounded-xl border border-blue-200 bg-blue-50/50 p-4 space-y-3">
+                <div className="flex items-center justify-between flex-wrap gap-2">
+                  <div className="flex items-center gap-2.5">
+                    <div className="w-8 h-8 rounded-lg bg-blue-100 text-blue-700 flex items-center justify-center shrink-0">
+                      <IconShieldCheck className="w-4 h-4" />
+                    </div>
+                    <div>
+                      <h4 className="text-xs font-bold text-blue-950 uppercase tracking-wider">
+                        Mandate Authorization Charge (₹2.00 Paid)
+                      </h4>
+                      <p className="text-[11px] text-blue-800">
+                        Refundable authorization charge debited through Razorpay Checkout to register recurring auto-debit consent with bank.
+                      </p>
+                    </div>
+                  </div>
+                  <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-blue-100 text-blue-800 border border-blue-300">
+                    <IconCheck className="w-3 h-3 text-blue-600" />
+                    <span>Verified & Authorized</span>
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-2 border-t border-blue-200/70 text-xs">
+                  <div>
+                    <span className="text-[10px] uppercase font-semibold text-blue-700 block">Amount Paid</span>
+                    <span className="font-bold text-blue-950 text-sm">₹2.00 INR</span>
+                  </div>
+                  <div>
+                    <span className="text-[10px] uppercase font-semibold text-blue-700 block">Payment Reference ID</span>
+                    <div className="flex items-center gap-1 font-mono text-[11px] text-blue-950 font-semibold">
+                      <span className="truncate max-w-[130px] select-all">
+                        {subDetails.mandatePayment.paymentId || "Auto-mandate verified"}
+                      </span>
+                      {subDetails.mandatePayment.paymentId && (
+                        <CopyIconButton
+                          text={subDetails.mandatePayment.paymentId}
+                          label="Payment ID"
+                          copiedField={copiedField}
+                          onCopy={handleCopy}
+                        />
+                      )}
+                    </div>
+                  </div>
+                  <div>
+                    <span className="text-[10px] uppercase font-semibold text-blue-700 block">Authorized At</span>
+                    <span className="text-[11px] text-blue-950 font-medium">
+                      {new Date(subDetails.mandatePayment.authorizedAt || subDetails.subscribedAt).toLocaleString(undefined, {
+                        day: "numeric",
+                        month: "short",
+                        year: "numeric",
+                        hour: "2-digit",
+                        minute: "2-digit",
+                      })}
+                    </span>
+                  </div>
+                  <div>
+                    <span className="text-[10px] uppercase font-semibold text-blue-700 block">Mandate Method</span>
+                    <span className="text-[11px] text-blue-950 font-medium">
+                      UPI Autopay / e-Mandate
+                    </span>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* Invoices & Payment Ledger Table */}
+            <div className="space-y-2">
+              <div className="flex items-center justify-between">
+                <h4 className="text-xs font-bold uppercase tracking-wider text-slate-500">
+                  Payment History & Invoices Ledger ({subDetails.invoices?.length || 0})
+                </h4>
+                <span className="text-[11px] font-semibold text-slate-600">
+                  Total Collected: ₹{subDetails.totalPaid.toFixed(2)}
+                </span>
+              </div>
+
+              <div className="border border-slate-200 rounded-xl overflow-hidden bg-white text-xs">
+                {(!subDetails.invoices || subDetails.invoices.length === 0) ? (
+                  <div className="p-6 text-center text-slate-500 space-y-1">
+                    <p className="font-medium text-xs text-slate-700">No Invoices Generated Yet</p>
+                    <p className="text-[11px] text-slate-400">
+                      Payment invoices will appear here upon settlement via Razorpay.
+                    </p>
+                  </div>
+                ) : (
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-left text-xs">
+                      <thead className="bg-slate-50 border-b border-slate-200 text-slate-500 font-bold text-[10px] uppercase tracking-wider">
+                        <tr>
+                          <th className="py-2.5 px-3">Date</th>
+                          <th className="py-2.5 px-3">Reference / ID</th>
+                          <th className="py-2.5 px-3">Description</th>
+                          <th className="py-2.5 px-3">Amount</th>
+                          <th className="py-2.5 px-3">Status</th>
+                          <th className="py-2.5 px-3 text-right">Receipt / Link</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-100">
+                        {subDetails.invoices.map((inv: any) => {
+                          const invAmt = parseFloat(inv.amountPaid || inv.amountDue || "0");
+                          const isFullPlanInv = invAmt > 5.0;
+                          const isMandateInv = invAmt <= 5.0;
+                          const paidDate = inv.paidAt || inv.createdAt;
+
+                          return (
+                            <tr key={inv.id} className="hover:bg-slate-50/60">
+                              <td className="py-2.5 px-3 text-slate-600 font-mono text-[11px] whitespace-nowrap">
+                                {paidDate ? new Date(paidDate).toLocaleDateString() : "—"}
+                              </td>
+                              <td className="py-2.5 px-3 font-mono text-[11px] text-slate-800">
+                                <div className="flex items-center gap-1">
+                                  <span className="truncate max-w-[140px] select-all">{inv.providerInvoiceId}</span>
+                                  <CopyIconButton
+                                    text={inv.providerInvoiceId}
+                                    label="Reference ID"
+                                    copiedField={copiedField}
+                                    onCopy={handleCopy}
+                                  />
+                                </div>
+                              </td>
+                              <td className="py-2.5 px-3 text-slate-700">
+                                {isFullPlanInv ? (
+                                  <div className="flex items-center gap-1.5 flex-wrap">
+                                    <span className="font-semibold text-slate-900">
+                                      {subDetails.plan?.name || "Plan"} Full Subscription Payment
+                                    </span>
+                                    <span className="px-1.5 py-0.2 rounded text-[9px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-200">
+                                      Full Payment
+                                    </span>
+                                  </div>
+                                ) : isMandateInv ? (
+                                  <div className="flex items-center gap-1.5 flex-wrap">
+                                    <span className="font-semibold text-blue-900">
+                                      ₹2.00 Mandate Authorization Charge
+                                    </span>
+                                    <span className="px-1.5 py-0.2 rounded text-[9px] font-medium bg-blue-50 text-blue-700 border border-blue-200">
+                                      Refundable Token
+                                    </span>
+                                  </div>
+                                ) : (
+                                  <span>{subDetails.plan?.name || "Subscription"} Invoice</span>
+                                )}
+                              </td>
+                              <td className="py-2.5 px-3 font-bold text-slate-900 tabular-nums">
+                                ₹{invAmt.toFixed(2)}
+                              </td>
+                              <td className="py-2.5 px-3">
+                                <span
+                                  className={`inline-flex items-center px-1.5 py-0.5 rounded text-[9px] font-bold uppercase tracking-wider ${
+                                    inv.status === "paid"
+                                      ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
+                                      : "bg-amber-50 text-amber-700 border border-amber-200"
+                                  }`}
+                                >
+                                  {inv.status}
+                                </span>
+                              </td>
+                              <td className="py-2.5 px-3 text-right">
+                                {inv.hostedInvoiceUrl ? (
+                                  <a
+                                    href={inv.hostedInvoiceUrl}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="text-xs text-indigo-600 hover:text-indigo-800 hover:underline inline-flex items-center gap-1 font-semibold"
+                                  >
+                                    <span>View Receipt</span>
+                                    <IconExternalLink className="w-3 h-3" />
+                                  </a>
+                                ) : (
+                                  <span className="text-[10px] text-slate-400 font-mono">Gateway Receipt</span>
+                                )}
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </div>
+            </div>
+
+            {/* Quotas & Capacity Limits Box */}
+            {subDetails.plan && (
+              <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500 block">
+                  Plan Quotas & Entitlements
+                </span>
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
+                  <div>
+                    <span className="text-slate-400 block text-[10px]">Max Messages</span>
+                    <span className="font-bold text-slate-800 font-mono">
+                      {subDetails.plan.maxMessages !== null ? Number(subDetails.plan.maxMessages).toLocaleString() : "Unlimited"}
+                    </span>
+                  </div>
+                  <div>
+                    <span className="text-slate-400 block text-[10px]">Max Contacts</span>
+                    <span className="font-bold text-slate-800 font-mono">
+                      {Number(subDetails.plan.maxContacts).toLocaleString()}
+                    </span>
+                  </div>
+                  <div>
+                    <span className="text-slate-400 block text-[10px]">WhatsApp Numbers</span>
+                    <span className="font-bold text-slate-800 font-mono">
+                      {subDetails.plan.maxWhatsappNumbers}
+                    </span>
+                  </div>
+                  <div>
+                    <span className="text-slate-400 block text-[10px]">Team Members</span>
+                    <span className="font-bold text-slate-800 font-mono">
+                      {subDetails.plan.maxTeamMembers} seats
+                    </span>
+                  </div>
+                </div>
+              </div>
+            )}
+          </div>
+        )}
       </div>
 
       {/* Main Details Grid: 2 Columns */}
@@ -801,7 +1269,7 @@ export default function UserDetailPage() {
                 onClick={() => setCampaignStatusFilter(tab.id)}
                 className={`px-2.5 py-1 rounded-lg text-xs font-medium transition cursor-pointer whitespace-nowrap flex items-center gap-1.5 ${
                   campaignStatusFilter === tab.id
-                    ? "bg-slate-900 text-white shadow-2xs"
+                    ? "bg-[#008069] text-white shadow-2xs font-semibold"
                     : "bg-slate-100 text-slate-600 hover:bg-slate-200/70"
                 }`}
               >
@@ -809,7 +1277,7 @@ export default function UserDetailPage() {
                 <span
                   className={`text-[10px] px-1 rounded ${
                     campaignStatusFilter === tab.id
-                      ? "bg-slate-700 text-slate-200"
+                      ? "bg-white/20 text-white"
                       : "bg-white text-slate-500 border border-slate-200/60"
                   }`}
                 >
@@ -1083,7 +1551,7 @@ export default function UserDetailPage() {
 
         {showRawJson && (
           <div className="relative">
-            <pre className="p-4 rounded-lg bg-slate-900 text-slate-200 font-mono text-[11px] overflow-x-auto max-h-96">
+            <pre className="p-4 rounded-lg bg-slate-50 border border-slate-200 text-slate-800 font-mono text-[11px] overflow-x-auto max-h-96">
               {JSON.stringify(targetUser, null, 2)}
             </pre>
             <button
@@ -1092,7 +1560,7 @@ export default function UserDetailPage() {
                 navigator.clipboard.writeText(JSON.stringify(targetUser, null, 2));
                 showToast("Copied JSON record!");
               }}
-              className="absolute top-2 right-2 px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-200 text-[10px] font-medium transition cursor-pointer border border-slate-700"
+              className="absolute top-2 right-2 px-2.5 py-1 rounded bg-white hover:bg-slate-50 text-slate-700 text-[10px] font-medium transition cursor-pointer border border-slate-200 shadow-2xs"
             >
               Copy
             </button>
@@ -1441,7 +1909,7 @@ export default function UserDetailPage() {
                   </button>
                   {inspectRawJson && (
                     <div className="relative mt-2">
-                      <pre className="p-3.5 rounded-lg bg-slate-900 text-slate-200 font-mono text-[10px] overflow-x-auto max-h-60">
+                      <pre className="p-3.5 rounded-lg bg-slate-50 border border-slate-200 text-slate-800 font-mono text-[10px] overflow-x-auto max-h-60">
                         {JSON.stringify(inspectingCampaign, null, 2)}
                       </pre>
                       <button
@@ -1450,7 +1918,7 @@ export default function UserDetailPage() {
                           navigator.clipboard.writeText(JSON.stringify(inspectingCampaign, null, 2));
                           showToast("Campaign JSON copied!");
                         }}
-                        className="absolute top-2 right-2 px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-200 text-[10px] font-medium transition cursor-pointer border border-slate-700"
+                        className="absolute top-2 right-2 px-2 py-0.5 rounded bg-white hover:bg-slate-50 text-slate-700 text-[10px] font-medium transition cursor-pointer border border-slate-200 shadow-2xs"
                       >
                         Copy
                       </button>
@@ -1471,13 +1939,6 @@ export default function UserDetailPage() {
                   className="px-3 py-1.5 rounded-lg border border-slate-200/80 bg-white hover:bg-slate-50 text-slate-700 font-medium text-xs transition cursor-pointer shadow-2xs"
                 >
                   Copy JSON Record
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setInspectingCampaign(null)}
-                  className="px-4 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white font-medium text-xs transition cursor-pointer shadow-2xs"
-                >
-                  Close Inspector
                 </button>
               </div>
             </div>

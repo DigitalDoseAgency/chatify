@@ -152,7 +152,7 @@ export default function AdminProfilePage() {
       <div className="p-6 sm:p-7 rounded-xl bg-white border border-slate-200/80 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-6">
         <div className="flex items-start sm:items-center gap-4">
           <div className="relative">
-            <div className="h-16 w-16 rounded-2xl bg-gradient-to-br from-slate-900 to-slate-800 text-white flex items-center justify-center font-bold text-xl shadow-md border border-slate-700/50">
+            <div className="h-16 w-16 rounded-2xl bg-[#008069] text-white flex items-center justify-center font-bold text-xl shadow-xs">
               {getInitials(username, email)}
             </div>
             <span
@@ -263,7 +263,7 @@ export default function AdminProfilePage() {
           onClick={() => setActiveTab("general")}
           className={`px-3 py-1.5 rounded-lg text-xs font-medium transition cursor-pointer ${
             activeTab === "general"
-              ? "bg-slate-900 text-white shadow-2xs font-semibold"
+              ? "bg-[#008069] text-white shadow-2xs font-semibold"
               : "text-slate-600 hover:text-slate-900 hover:bg-slate-100"
           }`}
         >
@@ -274,7 +274,7 @@ export default function AdminProfilePage() {
           onClick={() => setActiveTab("security")}
           className={`px-3 py-1.5 rounded-lg text-xs font-medium transition cursor-pointer ${
             activeTab === "security"
-              ? "bg-slate-900 text-white shadow-2xs font-semibold"
+              ? "bg-[#008069] text-white shadow-2xs font-semibold"
               : "text-slate-600 hover:text-slate-900 hover:bg-slate-100"
           }`}
         >
@@ -285,7 +285,7 @@ export default function AdminProfilePage() {
           onClick={() => setActiveTab("privileges")}
           className={`px-3 py-1.5 rounded-lg text-xs font-medium transition cursor-pointer ${
             activeTab === "privileges"
-              ? "bg-slate-900 text-white shadow-2xs font-semibold"
+              ? "bg-[#008069] text-white shadow-2xs font-semibold"
               : "text-slate-600 hover:text-slate-900 hover:bg-slate-100"
           }`}
         >
@@ -365,7 +365,7 @@ export default function AdminProfilePage() {
               <button
                 type="submit"
                 disabled={isSavingGeneral}
-                className="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold transition cursor-pointer shadow-2xs disabled:opacity-50 inline-flex items-center gap-1.5"
+                className="px-4 py-2 rounded-lg bg-[#008069] hover:bg-[#006a57] text-white text-xs font-semibold transition cursor-pointer shadow-2xs disabled:opacity-50 inline-flex items-center gap-1.5"
               >
                 {isSavingGeneral ? (
                   <>
@@ -451,7 +451,7 @@ export default function AdminProfilePage() {
               <button
                 type="submit"
                 disabled={isSavingPassword}
-                className="px-4 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold transition cursor-pointer shadow-2xs disabled:opacity-50 inline-flex items-center gap-1.5"
+                className="px-4 py-2 rounded-lg bg-[#008069] hover:bg-[#00725c] text-white text-xs font-semibold transition cursor-pointer shadow-2xs disabled:opacity-50 inline-flex items-center gap-1.5"
               >
                 {isSavingPassword ? (
                   <>

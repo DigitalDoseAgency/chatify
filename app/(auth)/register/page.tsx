@@ -1,12 +1,14 @@
 "use client";
 
-import { useState, useTransition, useMemo } from "react";
-import { useRouter } from "next/navigation";
+import { useState, useTransition, useMemo, Suspense } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { registerUser } from "./actions";
 
-export default function RegisterPage() {
+function RegisterForm() {
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const targetPlan = searchParams?.get("plan") || searchParams?.get("select");
   const [isPending, startTransition] = useTransition();
 
   // Form State
@@ -61,8 +63,9 @@ export default function RegisterPage() {
       if (!result.success) {
         setErrorMessage(result.error || "Registration failed. Please try again.");
       } else {
-        setSuccessMessage("Account created successfully! Taking you to the portal...");
-        router.replace("/dashboard");
+        setSuccessMessage("Account created successfully! Taking you to plans & pricing...");
+        const redirectUrl = targetPlan ? `/plans?select=${encodeURIComponent(targetPlan)}` : "/plans";
+        router.replace(redirectUrl);
       }
     });
   };
@@ -206,6 +209,7 @@ export default function RegisterPage() {
                 </button>
               </div>
             </div>
+
 
             {/* Username Field */}
             <div>
@@ -556,5 +560,19 @@ export default function RegisterPage() {
         </div>
       </div>
     </div>
+  );
+}
+
+export default function RegisterPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="min-h-screen w-full flex items-center justify-center bg-slate-50">
+          <div className="h-8 w-8 animate-spin rounded-full border-2 border-emerald-600 border-t-transparent" />
+        </div>
+      }
+    >
+      <RegisterForm />
+    </Suspense>
   );
 }

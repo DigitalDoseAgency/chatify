@@ -857,13 +857,6 @@ export default function TemplatePreviewModal({
                 Delete Template
               </button>
             )}
-            <button
-              type="button"
-              onClick={onClose}
-              className="px-4 py-1.5 text-xs font-semibold rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-200 transition-colors cursor-pointer"
-            >
-              Close
-            </button>
           </div>
         </div>
       </div>

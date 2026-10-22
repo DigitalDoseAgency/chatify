@@ -47,15 +47,27 @@ export async function PATCH(
     const body = await req.json();
     const updateData: Partial<ProductInput> = {};
 
+    if (body.retailer_id) updateData.retailer_id = body.retailer_id.trim();
     if (body.title) updateData.title = body.title.trim();
+    else if (body.name) updateData.title = body.name.trim();
+
     if (body.description) updateData.description = body.description.trim();
     if (body.price) updateData.price = body.price.toString().trim();
+    if (body.sale_price !== undefined) {
+      updateData.sale_price = body.sale_price ? body.sale_price.toString().trim() : undefined;
+    }
     if (body.currency) updateData.currency = body.currency.trim().toUpperCase();
     if (body.availability) updateData.availability = body.availability;
     if (body.condition) updateData.condition = body.condition;
+
     if (body.link) updateData.link = body.link.trim();
+    else if (body.url) updateData.link = body.url.trim();
+
     if (body.image_link) updateData.image_link = body.image_link.trim();
-    if (body.brand) updateData.brand = body.brand.trim();
+    else if (body.image_url) updateData.image_link = body.image_url.trim();
+
+    if (body.brand !== undefined) updateData.brand = body.brand ? body.brand.trim() : undefined;
+    if (body.category !== undefined) updateData.category = body.category ? body.category.trim() : undefined;
 
     await updateProductItem(
       productId,

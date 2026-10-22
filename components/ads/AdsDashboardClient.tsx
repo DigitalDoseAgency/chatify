@@ -284,12 +284,30 @@ export function AdsDashboardClient({
           updatedAd.metaCampaignId &&
           ad.metaCampaignId === updatedAd.metaCampaignId
         ) {
-          return { ...ad, status: updatedAd.status };
+          return {
+            ...ad,
+            status: updatedAd.status,
+            name: updatedAd.name,
+            dailyBudget: updatedAd.dailyBudget,
+          };
         }
         return ad;
       })
     );
   };
+
+  const handleAdDeleted = (deletedId: string, campaignId?: string) => {
+    setAds((prev) =>
+      prev.filter((ad) => {
+        if (ad.id === deletedId) return false;
+        if (campaignId && ad.metaCampaignId === campaignId) return false;
+        return true;
+      })
+    );
+    setSuccessToast("Ad deleted successfully from Meta Ads Manager.");
+    setTimeout(() => setSuccessToast(null), 5000);
+  };
+
 
   const handleAccountSaved = (
     newAccountId: string,
@@ -415,6 +433,7 @@ export function AdsDashboardClient({
                 ads={ads}
                 adAccountId={currentAdAccountId}
                 onAdUpdated={handleAdUpdated}
+                onAdDeleted={handleAdDeleted}
                 onCreateNew={() => setIsCreating(true)}
                 onSyncAll={() => handleSyncFromMeta(false)}
                 isSyncingAll={isSyncing}
@@ -435,8 +454,11 @@ export function AdsDashboardClient({
             <IndividualAdsView
               ads={ads}
               onCreateAd={handleCreateAdTrigger}
+              onAdUpdated={handleAdUpdated}
+              onAdDeleted={handleAdDeleted}
             />
           )}
+
 
           {activeTab === "creatives" && (
             <CreativesView

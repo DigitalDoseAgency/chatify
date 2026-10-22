@@ -23,6 +23,9 @@ export async function registerUser(formData: FormData): Promise<RegisterResult> 
   const password = formData.get("password")?.toString();
   const confirmPassword = formData.get("confirmPassword")?.toString();
   const roleInput = formData.get("role")?.toString().trim().toLowerCase();
+  const planInput =
+    formData.get("plan")?.toString().trim() ||
+    formData.get("planSlug")?.toString().trim();
 
   // 1. Basic field presence validation
   if (!username) {
@@ -113,14 +116,28 @@ export async function registerUser(formData: FormData): Promise<RegisterResult> 
       status: "active",
     });
 
+    // 5. Start free trial only if a plan was explicitly specified; otherwise leave unassigned so user selects plan on /plans
+    let activePlanId: string | null = null;
+    if (planInput) {
+      try {
+        const { startUserFreeTrial } = await import("@/lib/billing/subscription-service");
+        const trialResult = await startUserFreeTrial(newUser.id, planInput);
+        activePlanId = trialResult.plan?.id || null;
+      } catch (trialErr) {
+        console.warn("[registerUser] Warning starting free trial on registration:", trialErr);
+      }
+    }
+
     const sessionUserData = {
       id: newUser.id,
       username: newUser.username,
       email: newUser.email,
       role: newUser.role,
+      planId: activePlanId,
+      hasActivePlan: Boolean(activePlanId),
     };
 
-    // 5. Establish cryptographically signed session cookie
+    // 6. Establish cryptographically signed session cookie
     try {
       await setSessionCookie(sessionUserData);
     } catch (cookieErr) {
