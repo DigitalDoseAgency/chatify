@@ -26,7 +26,6 @@ export async function GET(request: NextRequest) {
     const format = searchParams.get("format");
     const redirectUri = searchParams.get("redirect_uri") || undefined;
     const configId = searchParams.get("config_id") || undefined;
-    const isEmbedded = searchParams.get("embedded") === "true";
 
     const isJsonRequested =
       format === "json" ||
@@ -65,7 +64,6 @@ export async function GET(request: NextRequest) {
       userId: user.id,
       redirectUri,
       configId,
-      includeEmbeddedSignup: isEmbedded,
     });
 
     const isSecure =

@@ -9,6 +9,10 @@ import { testRedisConnection } from "../bullmq/redis";
 import { createCampaignWorker } from "../bullmq/worker";
 import { createCampaignQueueEvents } from "../bullmq/events";
 import { createBillingWorker } from "../bullmq/billing-worker";
+import {
+  createPlanExpiryWorker,
+  setupPlanExpiryCron,
+} from "../bullmq/plan-expiry-worker";
 
 /**
  * Polls Redis connection with exponential backoff during container/daemon startup.
@@ -45,12 +49,16 @@ async function startWorker() {
     process.exit(1);
   }
 
-  // 2. Initialize Worker and Events Listener
+  // 2. Initialize Workers and Events Listener
   const campaignWorker = createCampaignWorker();
   const billingWorker = createBillingWorker();
+  const planExpiryWorker = createPlanExpiryWorker();
   const events = createCampaignQueueEvents();
 
-  console.log("📡 Workers are active and waiting for campaign broadcast and billing jobs...");
+  // Register Daily Plan Expiry Cron (09:00 AM)
+  await setupPlanExpiryCron();
+
+  console.log("📡 Workers are active and waiting for campaign broadcast, billing jobs, and daily plan expiry cron...");
 
   // 3. Graceful Shutdown Handler
   let isShuttingDown = false;
@@ -67,6 +75,7 @@ async function startWorker() {
     try {
       await campaignWorker.close();
       await billingWorker.close();
+      await planExpiryWorker.close();
       await events.close();
       clearTimeout(forceExitTimeout);
       console.log("✅ Workers and queue event listeners closed cleanly.");

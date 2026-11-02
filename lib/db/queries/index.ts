@@ -16,3 +16,4 @@ export * from "./business-settings";
 export * from "./live-chat-settings";
 export * from "./orders";
 export * from "./subscriptions";
+export * from "./emails";

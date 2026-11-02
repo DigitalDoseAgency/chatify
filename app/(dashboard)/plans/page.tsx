@@ -49,6 +49,12 @@ export default async function UserPlansPage() {
           initialSubscription={subscription?.subscription || null}
           initialInvoices={invoices}
           initialActivities={activities}
+          currentUser={{
+            id: user.id,
+            username: user.username,
+            email: user.email,
+            businessName: user.username,
+          }}
         />
       </Suspense>
     </DashboardLayout>

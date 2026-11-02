@@ -15,9 +15,8 @@ export { SCOPES, WHATSAPP_SCOPES, ADS_SCOPES, getAppUrl };
 export interface FacebookOAuthOptions {
   userId: string;
   redirectUri?: string;
-  configId?: string;
+  configId?: string | null;
   scopes?: string[];
-  includeEmbeddedSignup?: boolean;
 }
 
 /**
@@ -88,7 +87,24 @@ export function generateFacebookAuthUrl(options: FacebookOAuthOptions): {
   const { stateToken } = generateOAuthState(options.userId);
 
   const scopes = options.scopes || SCOPES;
-  const configId = options.configId || process.env.META_CONFIG_ID;
+
+  // Determine whether this request is dedicated to Meta Ads
+  const isAdsRequest =
+    scopes === ADS_SCOPES ||
+    scopes.some((s) => s.includes("ads_") || s.includes("pages_manage_ads"));
+
+  // Resolve configId:
+  // 1. If options.configId is explicitly provided (including null or empty string), respect it.
+  // 2. If undefined and it's an Ads request, check META_ADS_CONFIG_ID.
+  // 3. For WhatsApp, standard OAuth uses scopes directly unless a configId is explicitly specified.
+  let configId: string | null = null;
+  if (options.configId !== undefined) {
+    configId = options.configId ? options.configId.trim() : null;
+  } else if (isAdsRequest) {
+    configId = process.env.META_ADS_CONFIG_ID
+      ? process.env.META_ADS_CONFIG_ID.trim()
+      : null;
+  }
 
   const url = new URL(
     `https://www.facebook.com/${META_API_VERSION}/dialog/oauth`,
@@ -99,25 +115,10 @@ export function generateFacebookAuthUrl(options: FacebookOAuthOptions): {
   url.searchParams.set("response_type", "code");
   url.searchParams.set("state", stateToken);
 
-  // If a Meta Login Configuration ID is provided (e.g. for WhatsApp Embedded Signup),
-  // Meta uses config_id instead of raw scope
   if (configId) {
     url.searchParams.set("config_id", configId);
   } else {
     url.searchParams.set("scope", scopes.join(","));
-  }
-
-  // Include WhatsApp Embedded Signup parameters if enabled and config_id is available
-  if (options.includeEmbeddedSignup && configId) {
-    url.searchParams.set(
-      "extras",
-      JSON.stringify({
-        feature: "whatsapp_embedded_signup",
-        setup: {
-          channel: "whatsapp",
-        },
-      }),
-    );
   }
 
   return {
@@ -128,7 +129,7 @@ export function generateFacebookAuthUrl(options: FacebookOAuthOptions): {
 
 /**
  * Build the Facebook OAuth Authorization Dialog URL specifically for Meta Ads
- * Requests exclusively advertising & pages scopes with no WhatsApp embedded signup.
+ * Requests exclusively advertising & pages scopes.
  */
 export function generateFacebookAdsAuthUrl(
   userId: string,
@@ -139,11 +140,14 @@ export function generateFacebookAdsAuthUrl(
 } {
   const appUrl = getAppUrl();
   const defaultRedirect = `${appUrl}/api/ads/auth/callback`;
+  const adsConfigId = process.env.META_ADS_CONFIG_ID
+    ? process.env.META_ADS_CONFIG_ID.trim()
+    : null;
 
   return generateFacebookAuthUrl({
     userId,
     redirectUri: redirectUri || defaultRedirect,
     scopes: ADS_SCOPES,
-    includeEmbeddedSignup: false,
+    configId: adsConfigId,
   });
 }

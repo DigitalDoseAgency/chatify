@@ -106,6 +106,7 @@ export default function SessionManager() {
 
       // 5. Automatically redirect to login after a brief alert display
       setTimeout(() => {
+        setIsExpiredAlertOpen(false);
         router.replace("/login?expired=true");
       }, 2500);
     },
@@ -179,15 +180,18 @@ export default function SessionManager() {
   }, [handleSessionExpired]);
 
   useEffect(() => {
-    // Skip on unauthenticated/public pages
+    // 1. Skip on unauthenticated/public pages and ensure alerts are closed
     if (isPublicRoute(pathname)) {
+      setIsWarningOpen(false);
+      setIsExpiredAlertOpen(false);
       return;
     }
 
-    // Check if session marker exists
+    // 2. Check if session marker exists: If not logged in, never track inactivity or trigger popups
     const hasActiveCookie = hasSessionActiveCookie();
-    // On landing page "/", only track if user is logged in
-    if (pathname === "/" && !hasActiveCookie) {
+    if (!hasActiveCookie) {
+      setIsWarningOpen(false);
+      setIsExpiredAlertOpen(false);
       return;
     }
 

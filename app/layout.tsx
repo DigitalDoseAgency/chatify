@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import "./globals.css";
-import FacebookSdk from "@/components/meta/FacebookSdk";
 import SessionManager from "@/components/session/SessionManager";
 
 export const metadata: Metadata = {
@@ -22,7 +21,6 @@ export default function RootLayout({
       className="h-full antialiased"
     >
       <body className="min-h-full flex flex-col font-sans bg-slate-50/50 text-slate-900 selection:bg-emerald-100 selection:text-emerald-900">
-        <FacebookSdk />
         <SessionManager />
         {children}
       </body>

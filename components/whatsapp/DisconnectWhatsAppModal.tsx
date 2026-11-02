@@ -83,10 +83,10 @@ export default function DisconnectWhatsAppModal({
 
           <div className="space-y-1">
             <h3 className="text-base font-bold text-slate-900 tracking-tight">
-              Disconnect WhatsApp & Meta?
+              Disconnect WhatsApp?
             </h3>
             <p className="text-xs text-slate-500 leading-relaxed">
-              This will remove all stored WhatsApp Cloud API credentials, unlink your Meta Ad Account, and disable automated incoming webhook flows.
+              This will pause live messaging and incoming webhook flows. Your WhatsApp Business Account and phone number mappings will be preserved so you can reconnect anytime with one click.
             </p>
           </div>
         </div>
@@ -98,11 +98,11 @@ export default function DisconnectWhatsAppModal({
           </div>
         )}
 
-        <div className="p-3.5 rounded-2xl bg-amber-50/70 border border-amber-200/80 text-[11px] text-amber-900 space-y-1 leading-relaxed">
-          <span className="font-bold block text-amber-950">
-            Note on Reconnecting:
+        <div className="p-3.5 rounded-2xl bg-emerald-50/70 border border-emerald-200/80 text-[11px] text-emerald-950 space-y-1 leading-relaxed">
+          <span className="font-bold block text-emerald-900">
+            Reconnection Guarantee:
           </span>
-          You can reconnect at any time using your Facebook or Meta Business credentials.
+          Your business assets and Meta configurations remain saved. You can restore your live connection seamlessly whenever you are ready.
         </div>
 
         <div className="flex items-center justify-end gap-2.5 pt-2">

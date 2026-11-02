@@ -1,5 +1,5 @@
-import { eq, desc, count, or, sql, inArray } from "drizzle-orm";
-import { db } from "../index";
+import { eq, desc, count, or, and, sql, inArray } from "drizzle-orm";
+import { db, client } from "../index";
 import {
   users,
   businessCredentials,
@@ -150,10 +150,52 @@ export async function getAllUsersWithDetails(
   }
 }
 
+let hasEnsuredUserColumns = false;
+let ensureUserColumnsPromise: Promise<void> | null = null;
+
+/**
+ * Ensures multi-admin columns and indexes exist on the users table in PostgreSQL.
+ * Provides self-healing so login and admin operations never fail with column missing errors.
+ */
+export async function ensureUserColumnsExist(): Promise<void> {
+  if (hasEnsuredUserColumns) return;
+  if (ensureUserColumnsPromise) return ensureUserColumnsPromise;
+
+  ensureUserColumnsPromise = (async () => {
+    try {
+      await client`
+        ALTER TABLE "users" 
+        ADD COLUMN IF NOT EXISTS "admin_role" varchar(50),
+        ADD COLUMN IF NOT EXISTS "admin_permissions" jsonb DEFAULT '[]'::jsonb,
+        ADD COLUMN IF NOT EXISTS "must_change_password" boolean DEFAULT false NOT NULL,
+        ADD COLUMN IF NOT EXISTS "created_by_admin_id" uuid;
+      `;
+      await client`
+        CREATE INDEX IF NOT EXISTS "users_admin_role_idx" ON "users" ("admin_role");
+      `;
+      await client`
+        UPDATE "users" 
+        SET 
+          "admin_role" = 'super_admin',
+          "admin_permissions" = '["manage_users","manage_subscriptions","manage_plans","manage_waba","manage_tickets","view_telemetry","view_audit_logs","manage_settings"]'::jsonb
+        WHERE "role" = 'admin' AND ("admin_role" IS NULL OR "admin_role" = '');
+      `;
+      hasEnsuredUserColumns = true;
+    } catch (err: any) {
+      console.warn("[ensureUserColumnsExist] Warning ensuring user columns:", err?.message || err);
+    } finally {
+      ensureUserColumnsPromise = null;
+    }
+  })();
+
+  return ensureUserColumnsPromise;
+}
+
 /**
  * Fetch a user by ID with automatic 1-shot retry for transient connection resilience
  */
 export async function getUserById(id: string): Promise<User | undefined> {
+  await ensureUserColumnsExist();
   try {
     const [user] = await db
       .select()
@@ -162,6 +204,10 @@ export async function getUserById(id: string): Promise<User | undefined> {
       .limit(1);
     return user;
   } catch (err: any) {
+    if (err?.message?.includes("does not exist") || err?.code === "42703") {
+      hasEnsuredUserColumns = false;
+      await ensureUserColumnsExist();
+    }
     console.warn(`[getUserById] Query attempt 1 failed (${err?.message || "connection error"}), retrying once...`);
     const [retryUser] = await db
       .select()
@@ -176,18 +222,34 @@ export async function getUserById(id: string): Promise<User | undefined> {
  * Fetch a user by Email
  */
 export async function getUserByEmail(email: string): Promise<User | undefined> {
-  const [user] = await db
-    .select()
-    .from(users)
-    .where(eq(users.email, email))
-    .limit(1);
-  return user;
+  await ensureUserColumnsExist();
+  try {
+    const [user] = await db
+      .select()
+      .from(users)
+      .where(eq(users.email, email))
+      .limit(1);
+    return user;
+  } catch (err: any) {
+    if (err?.message?.includes("does not exist") || err?.code === "42703") {
+      hasEnsuredUserColumns = false;
+      await ensureUserColumnsExist();
+      const [retry] = await db
+        .select()
+        .from(users)
+        .where(eq(users.email, email))
+        .limit(1);
+      return retry;
+    }
+    throw err;
+  }
 }
 
 /**
  * Fetch a user by Username
  */
 export async function getUserByUsername(username: string): Promise<User | undefined> {
+  await ensureUserColumnsExist();
   const [user] = await db
     .select()
     .from(users)
@@ -202,20 +264,41 @@ export async function getUserByUsername(username: string): Promise<User | undefi
 export async function getUserByUsernameOrEmail(
   identifier: string
 ): Promise<User | undefined> {
+  await ensureUserColumnsExist();
   const clean = identifier.trim();
   const lower = clean.toLowerCase();
-  const [user] = await db
-    .select()
-    .from(users)
-    .where(
-      or(
-        eq(users.username, clean),
-        eq(users.email, lower),
-        sql`lower(${users.username}) = ${lower}`
+  try {
+    const [user] = await db
+      .select()
+      .from(users)
+      .where(
+        or(
+          eq(users.username, clean),
+          eq(users.email, lower),
+          sql`lower(${users.username}) = ${lower}`
+        )
       )
-    )
-    .limit(1);
-  return user;
+      .limit(1);
+    return user;
+  } catch (err: any) {
+    if (err?.message?.includes("does not exist") || err?.code === "42703") {
+      hasEnsuredUserColumns = false;
+      await ensureUserColumnsExist();
+      const [retry] = await db
+        .select()
+        .from(users)
+        .where(
+          or(
+            eq(users.username, clean),
+            eq(users.email, lower),
+            sql`lower(${users.username}) = ${lower}`
+          )
+        )
+        .limit(1);
+      return retry;
+    }
+    throw err;
+  }
 }
 
 /**
@@ -382,3 +465,70 @@ export const getProfileByUsername = getUserByUsername;
 export const createProfile = createUser;
 export const updateProfile = updateUser;
 export const deleteProfile = deleteUser;
+
+export interface AdministratorRecord {
+  id: string;
+  username: string;
+  email: string;
+  phoneNumber: string | null;
+  role: string;
+  adminRole: "super_admin" | "admin";
+  adminPermissions: string[];
+  mustChangePassword: boolean;
+  createdByAdminId: string | null;
+  status: string;
+  createdAt: Date;
+  updatedAt: Date | null;
+}
+
+/**
+ * Fetch all platform administrators (users with role === 'admin')
+ */
+export async function getAdministrators(): Promise<AdministratorRecord[]> {
+  await ensureUserColumnsExist();
+  const rows = await db
+    .select({
+      id: users.id,
+      username: users.username,
+      email: users.email,
+      phoneNumber: users.phoneNumber,
+      role: users.role,
+      adminRole: users.adminRole,
+      adminPermissions: users.adminPermissions,
+      mustChangePassword: users.mustChangePassword,
+      createdByAdminId: users.createdByAdminId,
+      status: users.status,
+      createdAt: users.createdAt,
+      updatedAt: users.updatedAt,
+    })
+    .from(users)
+    .where(eq(users.role, "admin"))
+    .orderBy(desc(users.createdAt));
+
+  return rows.map((r) => ({
+    ...r,
+    adminRole: (r.adminRole as "super_admin" | "admin") || "super_admin",
+    adminPermissions: Array.isArray(r.adminPermissions)
+      ? (r.adminPermissions as string[])
+      : [],
+    mustChangePassword: Boolean(r.mustChangePassword),
+  }));
+}
+
+/**
+ * Count active Super Admins to protect against accidental orphan state / lockout
+ */
+export async function countActiveSuperAdmins(): Promise<number> {
+  await ensureUserColumnsExist();
+  const [result] = await db
+    .select({ count: count(users.id) })
+    .from(users)
+    .where(
+      and(
+        eq(users.role, "admin"),
+        eq(users.status, "active"),
+        or(eq(users.adminRole, "super_admin"), sql`${users.adminRole} IS NULL`)
+      )
+    );
+  return Number(result?.count || 0);
+}

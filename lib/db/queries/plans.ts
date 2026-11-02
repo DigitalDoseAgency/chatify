@@ -124,6 +124,34 @@ export async function getActivePublicPlans(): Promise<Plan[]> {
 }
 
 /**
+ * Fetch all active plans (isActive = true)
+ */
+export async function getActivePlans(): Promise<Plan[]> {
+  try {
+    return await db
+      .select()
+      .from(plans)
+      .where(eq(plans.isActive, true))
+      .orderBy(asc(plans.sortOrder), desc(plans.createdAt));
+  } catch (err) {
+    if (isMissingTableError(err)) {
+      await ensurePlansTableExists();
+      try {
+        return await db
+          .select()
+          .from(plans)
+          .where(eq(plans.isActive, true))
+          .orderBy(asc(plans.sortOrder), desc(plans.createdAt));
+      } catch {
+        return [];
+      }
+    }
+    console.error("[getActivePlans] Failed to fetch active plans:", err);
+    return [];
+  }
+}
+
+/**
  * Error thrown when no subscription plans are found in the database
  */
 export class NoPlansAvailableError extends Error {

@@ -430,15 +430,21 @@ export default function AdminClient({
         {/* Top Branding */}
         <div>
           <div className="h-16 px-4 flex items-center justify-between border-b border-slate-100">
-            <div className="flex items-center gap-3 overflow-hidden">
-              <div className="h-8 w-8 shrink-0 rounded-lg bg-emerald-600 text-white flex items-center justify-center font-bold shadow-xs">
-                <IconShield className="w-4 h-4 text-white" />
-              </div>
+            <Link
+              href="/admin"
+              className="flex items-center gap-2.5 overflow-hidden group min-w-0"
+              title="Chatify Admin"
+            >
+              <img
+                src="/logo.png"
+                alt="Chatify Logo"
+                className="h-8 w-8 object-contain shrink-0 group-hover:scale-105 transition-transform"
+              />
               {!isSidebarCollapsed && (
                 <div className="truncate">
                   <div className="flex items-center gap-1.5">
-                    <span className="font-semibold text-sm text-slate-900 tracking-tight truncate">
-                      DigitalDose
+                    <span className="font-bold text-sm text-slate-900 tracking-tight truncate">
+                      Chatify
                     </span>
                     <span className="text-[10px] font-semibold uppercase tracking-wider px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200/70">
                       Admin
@@ -449,7 +455,7 @@ export default function AdminClient({
                   </p>
                 </div>
               )}
-            </div>
+            </Link>
 
             {/* Desktop Collapse Toggle */}
             <button

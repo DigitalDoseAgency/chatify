@@ -34,6 +34,9 @@ export async function registerUser(formData: FormData): Promise<RegisterResult> 
   if (!email) {
     return { success: false, error: "Please enter an email address." };
   }
+  if (!phoneNumber) {
+    return { success: false, error: "Please enter your phone number." };
+  }
   if (!password) {
     return { success: false, error: "Please enter a password." };
   }
@@ -59,6 +62,15 @@ export async function registerUser(formData: FormData): Promise<RegisterResult> 
   const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
   if (!emailRegex.test(email)) {
     return { success: false, error: "Please enter a valid email address." };
+  }
+
+  // Phone number format validation
+  const cleanPhone = phoneNumber.replace(/[\s\-().]/g, "");
+  if (!/^\+?[0-9]{7,15}$/.test(cleanPhone)) {
+    return {
+      success: false,
+      error: "Please enter a valid phone number (7 to 15 digits).",
+    };
   }
 
   // Password hardening (production policy: min 8 characters, at least 1 letter and 1 number, max 72)

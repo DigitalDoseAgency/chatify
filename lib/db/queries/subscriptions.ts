@@ -409,6 +409,77 @@ export async function getUserInvoices(userId: string): Promise<Invoice[]> {
 }
 
 /**
+ * Fetch a single invoice by its internal UUID or provider invoice ID
+ */
+export async function getInvoiceById(invoiceId: string): Promise<Invoice | null> {
+  try {
+    const [inv] = await db
+      .select()
+      .from(invoices)
+      .where(or(eq(invoices.id, invoiceId), eq(invoices.providerInvoiceId, invoiceId)))
+      .limit(1);
+    return inv || null;
+  } catch (err) {
+    console.error("[getInvoiceById] Error:", err);
+    return null;
+  }
+}
+
+/**
+ * Fetch an invoice with full context (customer, plan, subscription)
+ */
+export async function getInvoiceWithDetails(invoiceId: string) {
+  try {
+    const inv = await getInvoiceById(invoiceId);
+    if (!inv) return null;
+
+    const [user] = await db
+      .select({
+        id: users.id,
+        username: users.username,
+        email: users.email,
+        phoneNumber: users.phoneNumber,
+        role: users.role,
+        planId: users.planId,
+      })
+      .from(users)
+      .where(eq(users.id, inv.userId))
+      .limit(1);
+
+    let sub: Subscription | null = null;
+    if (inv.subscriptionId) {
+      const [foundSub] = await db
+        .select()
+        .from(subscriptions)
+        .where(eq(subscriptions.id, inv.subscriptionId))
+        .limit(1);
+      sub = foundSub || null;
+    }
+
+    let plan: Plan | null = null;
+    const planIdToLookup = sub?.planId || user?.planId;
+    if (planIdToLookup) {
+      const [foundPlan] = await db
+        .select()
+        .from(plans)
+        .where(eq(plans.id, planIdToLookup))
+        .limit(1);
+      plan = foundPlan || null;
+    }
+
+    return {
+      invoice: inv,
+      user: user || null,
+      subscription: sub,
+      plan: plan || null,
+    };
+  } catch (err) {
+    console.error("[getInvoiceWithDetails] Error:", err);
+    return null;
+  }
+}
+
+/**
  * Insert or update an invoice record
  */
 export async function upsertInvoice(data: NewInvoice): Promise<Invoice> {

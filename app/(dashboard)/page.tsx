@@ -31,7 +31,7 @@ export default async function DashboardPage() {
     getUserPlanWithUsage(user.id).catch(() => null),
   ]);
 
-  const hasActivePlan = Boolean(userPlan?.activePlan);
+  const hasActivePlan = Boolean(userPlan?.activePlan || user.hasActivePlan);
 
   const isConnected = Boolean(
     credential &&

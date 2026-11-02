@@ -35,6 +35,18 @@ export const businessCredentials = pgTable(
     // WhatsApp Phone Number ID (optional if only Meta Ads connected)
     phoneNumberId: varchar("phone_number_id", { length: 255 }),
 
+    // Normalized Display Phone Number (e.g. '+1 555-0100' or '15550100')
+    displayPhoneNumber: varchar("display_phone_number", { length: 50 }),
+
+    // Verified Business Name according to Meta WhatsApp Manager
+    verifiedName: varchar("verified_name", { length: 255 }),
+
+    // Connection Lifecycle Status ('connected', 'disconnected', 'expired')
+    status: varchar("status", { length: 50 }).default("connected").notNull(),
+
+    // Timestamp when connection was temporarily disconnected
+    disconnectedAt: timestamp("disconnected_at", { withTimezone: true }),
+
     // Meta WhatsApp Cloud API Access Token (optional if only Meta Ads connected)
     accessToken: text("access_token"),
 

@@ -9,6 +9,9 @@ export interface SessionUser {
   email: string;
   role: string;
   tenantUserId?: string;
+  adminRole?: "super_admin" | "admin";
+  adminPermissions?: string[];
+  mustChangePassword?: boolean;
   planId?: string | null;
   hasActivePlan?: boolean;
   isTrial?: boolean;
@@ -143,13 +146,21 @@ export async function requireAuth(): Promise<SessionUser> {
     redirect("/login");
   }
 
-  // Super admins have full permanent access without subscription gating
+  // Admins have full permanent access without subscription gating
   if (dbUser.role === "admin") {
+    const effectiveAdminRole = dbUser.adminRole || "super_admin";
+    const effectivePermissions = Array.isArray(dbUser.adminPermissions)
+      ? (dbUser.adminPermissions as string[])
+      : [];
+
     return {
       id: dbUser.id,
       username: dbUser.username,
       email: dbUser.email,
       role: dbUser.role,
+      adminRole: effectiveAdminRole,
+      adminPermissions: effectivePermissions,
+      mustChangePassword: Boolean(dbUser.mustChangePassword),
       planId: dbUser.planId,
       hasActivePlan: true,
       isTrial: false,
@@ -183,10 +194,13 @@ export async function requireAuth(): Promise<SessionUser> {
 }
 
 /**
- * Guard for Super Admin routes (/admin and /api/admin/*)
+ * Guard for Admin routes (/admin and /api/admin/*)
  * Enforces admin role and active status against PostgreSQL.
+ * If administrator has mustChangePassword === true, redirects to /admin/change-password.
  */
-export async function requireAdmin(): Promise<SessionUser> {
+export async function requireAdmin(options?: {
+  allowPendingPasswordChange?: boolean;
+}): Promise<SessionUser> {
   const user = await requireAuth();
   if (user.role !== "admin") {
     if (user.role === "agent") {
@@ -195,6 +209,67 @@ export async function requireAdmin(): Promise<SessionUser> {
       redirect("/dashboard");
     }
   }
+
+  if (user.mustChangePassword && !options?.allowPendingPasswordChange) {
+    try {
+      const { headers } = await import("next/headers");
+      const reqHeaders = await headers();
+      const nextUrl = reqHeaders.get("next-url") || reqHeaders.get("x-pathname") || "";
+      if (!nextUrl.includes("change-password")) {
+        redirect("/admin/change-password");
+      }
+    } catch {
+      redirect("/admin/change-password");
+    }
+  }
+
+  return user;
+}
+
+/**
+ * Guard for Super Admin routes and actions (Administrator management, sensitive system config)
+ */
+export async function requireSuperAdmin(): Promise<SessionUser> {
+  const user = await requireAdmin();
+  if (user.adminRole !== "super_admin") {
+    redirect("/admin?unauthorized=super_admin_required");
+  }
+  return user;
+}
+
+export type AdminPermission =
+  | "manage_users"
+  | "manage_subscriptions"
+  | "manage_plans"
+  | "manage_waba"
+  | "manage_tickets"
+  | "view_telemetry"
+  | "view_audit_logs"
+  | "manage_settings";
+
+/**
+ * Guard for scoped Admin routes (/admin/users, /admin/subscriptions, etc.)
+ * Super Admins bypass all individual permission restrictions.
+ * Standard Admins must have the required permission key in adminPermissions.
+ */
+export async function requireAdminPermission(
+  permission: AdminPermission
+): Promise<SessionUser> {
+  const user = await requireAdmin();
+
+  // Super Admins hold all privileges
+  if (user.adminRole === "super_admin") {
+    return user;
+  }
+
+  const permissions = Array.isArray(user.adminPermissions)
+    ? user.adminPermissions
+    : [];
+
+  if (!permissions.includes(permission)) {
+    redirect(`/admin?unauthorized=${encodeURIComponent(permission)}`);
+  }
+
   return user;
 }
 

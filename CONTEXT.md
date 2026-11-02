@@ -665,11 +665,13 @@ Broadcast campaigns are dispatched via BullMQ in [bullmq/queue.ts](file:///g:/Co
 
 ## 7. Application Routing & Module Architecture
 
-### Public Landing Page (`app/page.tsx`)
+### Public Pages (`app/*`)
 - `/`: Public marketing Landing Page ("Chatify - Enterprise WhatsApp Business Cloud API Portal") featuring hero showcase, feature grid, comparison metrics, pricing calculator, FAQ accordion, and dynamic header session detection.
+- `/onboarding`: Official WhatsApp Cloud API Onboarding Guide detailing phone number activation, direct Meta payment method configuration, Facebook Business Manager verification, high-resolution brand profile setup, interactive video walkthrough, and onboarding troubleshooting FAQ.
+- `/privacy-policy`: Public Privacy Policy and Meta Data Protection compliance page detailing WhatsApp Cloud API data practices, platform roles, and Meta User Data Deletion Instructions.
 
 ### Main Business Dashboard (`app/(dashboard)/*`)
-- `/dashboard`: Platform overview, live message delivery metrics, active conversation tallies, and recent analytics.
+- `/dashboard`: Comprehensive business tenant overview featuring real-time WABA connection status, Meta daily tier limits, four primary KPI cards (Total Campaigns, Lifetime Messages Sent, Delivery Rate %, Read Rate %), a 7-day visual broadcast engagement trend (Recharts AreaChart with SSR hydration protection), lifetime performance analytics & quota utilization, recent broadcast campaign outcomes with direct analytics links, quick action shortcuts, and a multi-state WhatsApp Business Account connection card with resilient plan status evaluation.
 - `/live-chats`: Real-time live messaging inbox, 24-hour care window timer, 72-hour CTWA free window indicator, audio voice note recording, quick replies, templates, link previews, and emoji picker.
 - `/contacts`: Customer directory, CSV bulk import/export, demographic tags, search and segmentation.
 - `/campaigns`, `/campaigns/new`, `/campaigns/[id]/edit`: Broadcast marketing campaigns, audience targeting filters, template selection, scheduling, and attached automation flows.
@@ -705,7 +707,7 @@ Centralized oversight portal restricted strictly to the `admin` role:
 
 ### REST API Endpoints (`app/api/*`)
 - `/api/whatsapp/webhook`: Meta Webhook handshake (GET) and event ingestion (POST).
-- `/api/whatsapp/connect`: Initiates Meta OAuth / Embedded Signup.
+- `/api/whatsapp/connect`: Initiates Meta OAuth authorization flow.
 - `/api/whatsapp/callback`: OAuth callback exchange for permanent access tokens.
 - `/api/whatsapp/disconnect`: Disconnects WABA credentials.
 - `/api/whatsapp/status`: Returns current WABA connection and token health.
@@ -1211,5 +1213,39 @@ _Avoid_: Blacklist handler, unsubscribe routine, block action
 **Inbound Opt-Out Confirmation**:
 A professional, warm WhatsApp message automatically dispatched to a customer upon receiving an opt-out trigger confirming cessation of communications prior to contact removal.
 _Avoid_: Unsubscribe receipt, goodbye message, exit ping
+
+### Email & Notifications
+
+**System Mailer**:
+The centralized Nodemailer SMTP transport service configured with Gmail App Password authentication that formats and dispatches outbound transactional and administrative emails.
+_Avoid_: Email sender, mail bot, notification engine, message relay
+
+**Plan Expiry Monitor**:
+A recurring daily background job that scans tenant subscriptions for approaching expiration or trial milestones (e.g. T-3 days, T-1 day, T-0 expired) and triggers automated warning notices.
+_Avoid_: Renewal checker, subscription watcher, billing scanner
+
+**Admin Email Alert**:
+An on-demand administrative action initiated directly from admin management surfaces (User, Subscription, or Ticket details) to dispatch targeted notifications or custom advisories to a tenant.
+_Avoid_: Manual email blast, admin ping, one-off notification
+
+**Email Dispatch Audit**:
+An immutable log recording every outbound email attempt, including recipient, category, subject, send status (sent or failed), error diagnostics, and timestamps.
+_Avoid_: Outbox log, email history, delivery tracker
+
+**Email Logs Explorer**:
+A dedicated administrative dashboard route (`app/admin/email-logs`) providing operators with searchable, filterable visibility into all historical outbound email dispatches, delivery statuses, error traces, and recipient metadata.
+_Avoid_: Email admin screen, mail browser, sent items viewer
+
+### Onboarding & Verification
+
+**Onboarding Guide**:
+The official self-service documentation route (`/onboarding`) guiding business tenants sequentially through phone number connection, direct Meta billing setup, Facebook Business Manager verification, and brand profile configuration.
+_Avoid_: Setup wizard, tutorial page, help guide, walkthrough tab, onboarding tabs
+
+**Video Walkthrough**:
+An embedded walkthrough overview within the onboarding guide detailing Meta Embedded Signup, payment card attachment, GST submission, and initial campaign dispatch.
+_Avoid_: Promo video, demo clip, onboarding video, feature reel
+
+
 
 

@@ -14,14 +14,10 @@ export default function LandingCta({
   return (
     <section className="py-20 bg-slate-50 relative overflow-hidden">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="relative rounded-3xl overflow-hidden bg-gradient-to-r from-[#075e54] via-[#0b7064] to-[#128c7e] p-8 sm:p-14 lg:p-16 text-white shadow-2xl shadow-emerald-950/20">
-          {/* Subtle Ambient Decorative Rings */}
-          <div className="absolute -right-20 -bottom-20 w-96 h-96 rounded-full bg-white/5 pointer-events-none blur-xl" />
-          <div className="absolute -left-10 -top-10 w-80 h-80 rounded-full bg-[#25d366]/10 pointer-events-none blur-xl" />
-
+        <div className="relative rounded-3xl overflow-hidden bg-[#075e54] border border-[#064e46] p-8 sm:p-14 lg:p-16 text-white shadow-xl">
           <div className="relative z-10 max-w-3xl mx-auto text-center">
             <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-white/10 text-emerald-200 border border-white/20 mb-6">
-              ✨ Official Meta Tech Provider
+              Official Meta Tech Provider
             </span>
 
             <h2 className="text-3xl sm:text-4xl lg:text-5xl font-extrabold tracking-tight leading-tight mb-6">
@@ -36,7 +32,7 @@ export default function LandingCta({
               {user ? (
                 <Link
                   href={dashboardHref}
-                  className="w-full sm:w-auto inline-flex items-center justify-center gap-2.5 px-8 py-4 rounded-2xl text-base font-bold bg-[#25d366] text-white hover:bg-[#20bd5a] shadow-lg shadow-emerald-900/30 transition-all duration-200 hover:-translate-y-0.5 active:scale-[0.98] cursor-pointer"
+                  className="w-full sm:w-auto inline-flex items-center justify-center gap-2.5 px-8 py-4 rounded-2xl text-base font-bold bg-[#25d366] text-slate-950 hover:bg-[#20bd5a] shadow-xs transition-all duration-200 hover:-translate-y-0.5 active:scale-[0.98] cursor-pointer"
                 >
                   <svg
                     xmlns="http://www.w3.org/2000/svg"
@@ -46,7 +42,7 @@ export default function LandingCta({
                     strokeWidth="2.2"
                     strokeLinecap="round"
                     strokeLinejoin="round"
-                    className="w-5 h-5"
+                    className="w-5 h-5 text-slate-950"
                   >
                     <rect width="7" height="9" x="3" y="3" rx="1" />
                     <rect width="7" height="5" x="14" y="3" rx="1" />
@@ -58,7 +54,7 @@ export default function LandingCta({
                     xmlns="http://www.w3.org/2000/svg"
                     viewBox="0 0 20 20"
                     fill="currentColor"
-                    className="w-4 h-4 text-emerald-200"
+                    className="w-4 h-4 text-slate-950"
                   >
                     <path
                       fillRule="evenodd"
@@ -70,15 +66,15 @@ export default function LandingCta({
               ) : (
                 <>
                   <Link
-                    href="/register"
-                    className="w-full sm:w-auto inline-flex items-center justify-center gap-2.5 px-8 py-4 rounded-2xl text-base font-bold bg-[#25d366] text-white hover:bg-[#20bd5a] shadow-lg shadow-emerald-900/30 transition-all duration-200 hover:-translate-y-0.5 active:scale-[0.98] cursor-pointer"
+                    href="/login"
+                    className="w-full sm:w-auto inline-flex items-center justify-center gap-2.5 px-8 py-4 rounded-2xl text-base font-bold bg-[#25d366] text-slate-950 hover:bg-[#20bd5a] shadow-xs transition-all duration-200 hover:-translate-y-0.5 active:scale-[0.98] cursor-pointer"
                   >
-                    <span>Start 14-Day Free Trial</span>
+                    <span>Sign In to Portal</span>
                     <svg
                       xmlns="http://www.w3.org/2000/svg"
                       viewBox="0 0 20 20"
                       fill="currentColor"
-                      className="w-4 h-4 text-white"
+                      className="w-4 h-4 text-slate-950"
                     >
                       <path
                         fillRule="evenodd"
@@ -89,10 +85,10 @@ export default function LandingCta({
                   </Link>
 
                   <Link
-                    href="/login"
-                    className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-7 py-4 rounded-2xl text-sm font-bold text-white bg-white/10 hover:bg-white/15 border border-white/20 transition-all duration-150 cursor-pointer"
+                    href="/onboarding"
+                    className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-7 py-4 rounded-2xl text-sm font-semibold text-white bg-white/10 hover:bg-white/15 border border-white/20 transition-all duration-150 cursor-pointer"
                   >
-                    <span>Log In to Existing Account</span>
+                    <span>Explore 3-Step Onboarding</span>
                   </Link>
                 </>
               )}

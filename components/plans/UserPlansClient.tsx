@@ -7,6 +7,7 @@ import { type Plan } from "@/lib/db/schema/plans";
 import { type Subscription, type Invoice, type PlanActivity } from "@/lib/db/schema/subscriptions";
 import { type UserPlanUsage } from "@/lib/db/queries/plans";
 import { CustomCheckoutModal } from "@/components/billing/CustomCheckoutModal";
+import { InvoiceModal } from "@/components/billing/InvoiceModal";
 import { buildRazorpayCheckoutOptions } from "@/lib/billing/razorpay-client";
 
 interface UserPlansClientProps {
@@ -16,6 +17,12 @@ interface UserPlansClientProps {
   initialSubscription?: Subscription | null;
   initialInvoices?: Invoice[];
   initialActivities?: PlanActivity[];
+  currentUser?: {
+    id?: string;
+    username?: string;
+    email?: string;
+    businessName?: string;
+  };
 }
 
 export default function UserPlansClient({
@@ -25,6 +32,7 @@ export default function UserPlansClient({
   initialSubscription,
   initialInvoices,
   initialActivities = [],
+  currentUser,
 }: UserPlansClientProps) {
   const searchParams = useSearchParams();
   const isUrlExpired = searchParams?.get("expired") === "true";
@@ -34,6 +42,7 @@ export default function UserPlansClient({
   const [invoices, setInvoices] = useState<Invoice[]>(initialInvoices || []);
   const [activities, setActivities] = useState<PlanActivity[]>(initialActivities || []);
   const [activeTab, setActiveTab] = useState<"plans" | "invoices">("plans");
+  const [viewingInvoice, setViewingInvoice] = useState<Invoice | null>(null);
 
   const now = new Date();
 
@@ -998,21 +1007,33 @@ export default function UserPlansClient({
                           </span>
                         </td>
                         <td className="py-3.5 px-4 text-right">
-                          {inv.invoicePdfUrl || inv.hostedInvoiceUrl ? (
-                            <a
-                              href={inv.invoicePdfUrl || inv.hostedInvoiceUrl || "#"}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#008069] hover:underline cursor-pointer"
+                          <div className="inline-flex items-center gap-2.5 justify-end">
+                            <button
+                              type="button"
+                              onClick={() => setViewingInvoice(inv)}
+                              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-semibold bg-emerald-50 text-[#008069] hover:bg-emerald-100 transition cursor-pointer border border-emerald-200"
                             >
-                              <span>Download PDF</span>
                               <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
                               </svg>
-                            </a>
-                          ) : (
-                            <span className="text-[11px] text-slate-400">Paid Receipt</span>
-                          )}
+                              <span>View Invoice</span>
+                            </button>
+
+                            {inv.invoicePdfUrl || inv.hostedInvoiceUrl ? (
+                              <a
+                                href={inv.invoicePdfUrl || inv.hostedInvoiceUrl || "#"}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600 hover:text-slate-800 hover:underline cursor-pointer"
+                              >
+                                <span>Download PDF</span>
+                                <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+                                </svg>
+                              </a>
+                            ) : null}
+                          </div>
                         </td>
                       </tr>
                     ))}
@@ -1656,6 +1677,22 @@ export default function UserPlansClient({
             </div>
           </div>
         </div>
+      )}
+
+      {/* Invoice Detail Modal with Images & Print Styles */}
+      {viewingInvoice && (
+        <InvoiceModal
+          isOpen={Boolean(viewingInvoice)}
+          onClose={() => setViewingInvoice(null)}
+          invoice={viewingInvoice}
+          customer={{
+            name: currentUser?.username || "Valued Customer",
+            businessName: currentUser?.businessName || currentUser?.username || "WhatsApp Business Account",
+            email: currentUser?.email,
+          }}
+          plan={activePlan}
+          subscription={subscription}
+        />
       )}
     </div>
   );

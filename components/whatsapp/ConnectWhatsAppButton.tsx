@@ -1,19 +1,16 @@
 "use client";
 
-import React, { useState, useTransition } from "react";
+import React, { useState, useEffect, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { connectWhatsAppWithFacebookAction } from "@/lib/meta/actions";
-import {
-  launchWhatsAppEmbeddedSignup,
-  submitEmbeddedSignupCredentials,
-} from "@/lib/meta/embedded-signup";
-import { isFacebookSdkReady } from "@/lib/meta/facebook-sdk";
 
 interface ConnectWhatsAppButtonProps {
   className?: string;
   variant?: "primary" | "secondary" | "link";
   children?: React.ReactNode;
   hasActivePlan?: boolean;
+  previouslyConnected?: boolean;
+  isReconnecting?: boolean;
   onSuccess?: () => void;
   onError?: (error: string) => void;
 }
@@ -23,19 +20,45 @@ export default function ConnectWhatsAppButton({
   variant = "primary",
   children,
   hasActivePlan = true,
+  previouslyConnected,
+  isReconnecting,
   onSuccess,
   onError,
 }: ConnectWhatsAppButtonProps) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
-  const [isConnecting, setIsConnecting] = useState(false);
+  const [isCheckingReconnect, setIsCheckingReconnect] = useState(false);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [isPrevConnected, setIsPrevConnected] = useState<boolean>(
+    Boolean(previouslyConnected || isReconnecting)
+  );
+
+  useEffect(() => {
+    if (previouslyConnected !== undefined) {
+      setIsPrevConnected(previouslyConnected);
+      return;
+    }
+    // Auto-detect connection status from server status API
+    let isMounted = true;
+    fetch("/api/whatsapp/status")
+      .then((res) => res.json())
+      .then((data) => {
+        if (!isMounted) return;
+        if (data?.previouslyConnected && !data?.isConnected) {
+          setIsPrevConnected(true);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      isMounted = false;
+    };
+  }, [previouslyConnected]);
 
   const handleConnect = async () => {
     setErrorMessage(null);
 
-    // If tenant does not have a subscription plan, direct them to select a plan
+    // If tenant does not have an active subscription plan, direct them to select a plan
     if (hasActivePlan === false) {
       router.push(
         "/plans?error=" +
@@ -46,67 +69,54 @@ export default function ConnectWhatsAppButton({
       return;
     }
 
-    // Check if Facebook JS SDK is ready, or wait a short moment for it to load
-    let sdkReady = isFacebookSdkReady();
-    if (!sdkReady) {
-      setStatusMessage("Loading Meta SDK...");
-      try {
-        const { waitForFacebookSdk } = await import("@/lib/meta/facebook-sdk");
-        await waitForFacebookSdk(3000);
-        sdkReady = true;
-      } catch {
-        sdkReady = false;
-      }
-    }
+    // Step A: Fast-Path Reconnection Check
+    // If account was previously connected, attempt server-side verification first.
+    // If the existing token & WABA/phone assets remain valid, restore without redirecting.
+    if (isPrevConnected || isReconnecting) {
+      setIsCheckingReconnect(true);
+      setStatusMessage("Checking existing connection...");
 
-    // If Facebook JS SDK is ready, launch Embedded Signup popup dialog
-    if (sdkReady) {
-      setIsConnecting(true);
-      setStatusMessage("Connecting with WhatsApp...");
       try {
-        // 1. Launch in-page modal flow
-        const signupResult = await launchWhatsAppEmbeddedSignup({
-          onStepChange: (step) => {
-            setStatusMessage(`Setting up (${step})...`);
+        const reconnectRes = await fetch("/api/whatsapp/reconnect", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Accept: "application/json",
           },
         });
+        const reconnectData = await reconnectRes.json();
 
-        setStatusMessage("Verifying account & linking webhooks...");
-
-        // 2. Submit credentials to backend API
-        const submitRes = await submitEmbeddedSignupCredentials({
-          code: signupResult.code,
-          wabaId: signupResult.wabaId,
-          phoneNumberId: signupResult.phoneNumberId,
-        });
-
-        if (!submitRes.success) {
-          const err = submitRes.error || "Failed to finalize WhatsApp connection.";
-          setErrorMessage(err);
-          onError?.(err);
+        if (reconnectRes.ok && reconnectData.success && reconnectData.restored) {
+          setStatusMessage("Connection restored!");
+          onSuccess?.();
+          router.push("/dashboard?status=connected");
+          router.refresh();
           return;
         }
 
-        setStatusMessage(null);
-        onSuccess?.();
-        router.push("/dashboard?status=connected");
-        router.refresh();
-      } catch (err: unknown) {
-        const errText =
-          err instanceof Error ? err.message : "WhatsApp setup could not be completed.";
-        // Only show error if not simply user cancellation
-        if (!errText.toLowerCase().includes("cancelled") && !errText.toLowerCase().includes("closed")) {
-          setErrorMessage(errText);
-          onError?.(errText);
+        // If existing assets are inaccessible, inform user actionably
+        if (reconnectData.accountInaccessible) {
+          const inaccMsg =
+            reconnectData.error ||
+            "Previously connected WhatsApp account is no longer accessible on Meta. Please re-authorize.";
+          setErrorMessage(inaccMsg);
+          onError?.(inaccMsg);
+          setIsCheckingReconnect(false);
+          setStatusMessage(null);
+          return;
         }
+
+        if (reconnectData.requireReauth || reconnectData.previousAccount) {
+          setStatusMessage("Redirecting to Facebook for authorization...");
+        }
+      } catch (err) {
+        console.warn("[Reconnect Check]: Failed server check, falling back to Facebook redirect:", err);
       } finally {
-        setIsConnecting(false);
-        setStatusMessage(null);
+        setIsCheckingReconnect(false);
       }
-      return;
     }
 
-    // Fallback: If Facebook JS SDK could not load (e.g. adblocker), use server-side OAuth redirect
+    // Step B: Direct Meta OAuth Redirect Flow
     setStatusMessage("Redirecting to Facebook...");
     startTransition(async () => {
       try {
@@ -116,7 +126,6 @@ export default function ConnectWhatsAppButton({
           err instanceof Error ? err.message : "Redirect to Facebook failed.";
         setErrorMessage(errText);
         onError?.(errText);
-      } finally {
         setStatusMessage(null);
       }
     });
@@ -133,7 +142,7 @@ export default function ConnectWhatsAppButton({
     link: "text-[#25D366] hover:text-[#20bd5a] text-sm font-semibold underline-offset-4 hover:underline",
   };
 
-  const isLoading = isPending || isConnecting;
+  const isLoading = isPending || isCheckingReconnect;
 
   return (
     <div className="inline-flex flex-col items-start gap-1">
@@ -165,10 +174,34 @@ export default function ConnectWhatsAppButton({
                 d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
               />
             </svg>
-            <span>{statusMessage || "Processing..."}</span>
+            <span>{statusMessage || "Redirecting to Facebook..."}</span>
           </>
         ) : children ? (
           children
+        ) : isPrevConnected ? (
+          <>
+            <svg
+              xmlns="http://www.w3.org/2000/svg"
+              viewBox="0 0 24 24"
+              fill="currentColor"
+              className="w-5 h-5"
+            >
+              <path d="M.057 24l1.687-6.163c-1.041-1.804-1.588-3.849-1.587-5.946.003-6.556 5.338-11.891 11.893-11.891 3.181.001 6.167 1.24 8.413 3.488 2.245 2.248 3.481 5.236 3.48 8.414-.003 6.557-5.338 11.892-11.893 11.892-1.99-.001-3.951-.5-5.688-1.448l-6.305 1.654zm6.597-3.807c1.676.995 3.276 1.591 5.392 1.592 5.448 0 9.886-4.434 9.889-9.885.002-5.462-4.415-9.89-9.881-9.892-5.452 0-9.887 4.434-9.889 9.884-.001 2.225.651 3.891 1.746 5.634l-.999 3.648 3.742-.981z" />
+            </svg>
+            <span>Reconnect WhatsApp</span>
+            <svg
+              xmlns="http://www.w3.org/2000/svg"
+              viewBox="0 0 20 20"
+              fill="currentColor"
+              className="w-5 h-5 transition-transform group-hover:translate-x-1"
+            >
+              <path
+                fillRule="evenodd"
+                d="M3 10a.75.75 0 01.75-.75h10.638L10.23 5.29a.75.75 0 111.04-1.08l5.5 5.25a.75.75 0 010 1.08l-5.5 5.25a.75.75 0 11-1.04-1.08l4.158-3.96H3.75A.75.75 0 013 10z"
+                clipRule="evenodd"
+              />
+            </svg>
+          </>
         ) : (
           <>
             <svg

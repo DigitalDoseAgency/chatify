@@ -20,7 +20,10 @@ export default async function CatalogPage() {
   const credential = await getBusinessCredentialsByUserId(tenantUserId);
 
   const isConnected = Boolean(
-    credential && credential.wabaId && credential.accessToken
+    credential &&
+      credential.wabaId &&
+      credential.accessToken &&
+      credential.status !== "disconnected"
   );
 
   let initialCatalogs: MetaCatalog[] = [];
@@ -126,7 +129,7 @@ export default async function CatalogPage() {
               href="/dashboard?connect=true"
               className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-[#008069] text-white font-semibold text-sm hover:bg-[#006e5a] transition-colors shadow-2xs"
             >
-              Connect WhatsApp Account
+              {credential?.wabaId ? "Reconnect WhatsApp Account" : "Connect WhatsApp Account"}
             </a>
           </div>
         </div>

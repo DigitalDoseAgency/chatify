@@ -8,6 +8,7 @@ import { isSecureConnection } from "@/lib/session";
 import { generateFacebookAuthUrl } from "./oauth";
 import {
   getBusinessCredentialsByUserId,
+  disconnectBusinessCredentials,
   deleteBusinessCredentials,
 } from "@/lib/db/queries/business-credentials";
 
@@ -46,18 +47,23 @@ export async function connectWhatsAppWithFacebookAction() {
 }
 
 /**
- * Server Action to disconnect and remove WhatsApp Business credentials
+ * Server Action to disconnect WhatsApp Business credentials temporarily without deleting records.
  */
-export async function disconnectWhatsAppAction() {
+export async function disconnectWhatsAppAction(permanent: boolean = false) {
   const user = await requireAuth();
   const credential = await getBusinessCredentialsByUserId(user.id);
   if (credential) {
-    await deleteBusinessCredentials(credential.id);
+    if (permanent) {
+      await deleteBusinessCredentials(credential.id);
+    } else {
+      await disconnectBusinessCredentials(user.id);
+    }
   }
   revalidatePath("/");
   revalidatePath("/profile");
   revalidatePath("/whatsapp/profile");
   revalidatePath("/ads");
+  revalidatePath("/dashboard");
   return { success: true };
 }
 

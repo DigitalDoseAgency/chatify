@@ -12,29 +12,13 @@ export default function LandingHero({
   dashboardHref = "/dashboard",
 }: LandingHeroProps) {
   return (
-    <section className="relative pt-32 pb-20 sm:pt-40 sm:pb-28 overflow-hidden bg-radial-[at_50%_0%] from-emerald-50/60 via-slate-50/40 to-white">
-      {/* Background Ambient Glow Accents */}
-      <div className="absolute top-1/4 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[700px] h-[350px] bg-gradient-to-tr from-emerald-300/20 via-teal-200/20 to-[#25d366]/10 blur-3xl pointer-events-none -z-10 rounded-full" />
-      <div className="absolute top-12 left-10 w-72 h-72 bg-emerald-400/10 blur-2xl pointer-events-none -z-10 rounded-full" />
-      <div className="absolute top-20 right-10 w-80 h-80 bg-teal-400/10 blur-2xl pointer-events-none -z-10 rounded-full" />
-
+    <section className="relative pt-32 pb-20 sm:pt-40 sm:pb-28 overflow-hidden bg-slate-50/50 border-b border-slate-200/80">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="text-center max-w-4xl mx-auto">
-          {/* Eyebrow Trust Badge */}
-          <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-emerald-100/70 border border-emerald-200/80 text-emerald-900 text-xs sm:text-sm font-semibold mb-6 shadow-xs animate-in fade-in slide-in-from-bottom-2 duration-300">
-            <span className="flex h-2 w-2 relative">
-              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
-              <span className="relative inline-flex rounded-full h-2 w-2 bg-[#25d366]"></span>
-            </span>
-            <span>Official Meta Tech Provider</span>
-            <span className="text-emerald-400">•</span>
-            <span className="text-emerald-800">WhatsApp Business Platform</span>
-          </div>
-
           {/* Main Headline */}
           <h1 className="text-4xl sm:text-5xl lg:text-6xl font-extrabold text-slate-900 tracking-tight leading-[1.12] mb-6">
             Scale Customer Conversations on{" "}
-            <span className="text-transparent bg-clip-text bg-gradient-to-r from-[#075e54] via-[#128c7e] to-[#25d366]">
+            <span className="text-[#075e54]">
               Official WhatsApp
             </span>{" "}
             with Zero Markup
@@ -51,7 +35,7 @@ export default function LandingHero({
               <>
                 <Link
                   href={dashboardHref}
-                  className="w-full sm:w-auto inline-flex items-center justify-center gap-2.5 px-7 py-3.5 rounded-2xl text-base font-bold bg-[#075e54] text-white hover:bg-[#064e46] shadow-lg shadow-[#075e54]/25 transition-all duration-200 hover:-translate-y-0.5 active:scale-[0.98] cursor-pointer"
+                  className="w-full sm:w-auto inline-flex items-center justify-center gap-2.5 px-7 py-3.5 rounded-2xl text-base font-bold bg-[#075e54] text-white hover:bg-[#064e46] shadow-sm transition-all duration-200 hover:-translate-y-0.5 active:scale-[0.98] cursor-pointer"
                 >
                   <svg
                     xmlns="http://www.w3.org/2000/svg"
@@ -93,15 +77,15 @@ export default function LandingHero({
             ) : (
               <>
                 <Link
-                  href="/register"
-                  className="w-full sm:w-auto inline-flex items-center justify-center gap-2.5 px-8 py-3.5 rounded-2xl text-base font-bold bg-[#25d366] text-white hover:bg-[#20bd5a] shadow-lg shadow-[#25d366]/30 transition-all duration-200 hover:-translate-y-0.5 active:scale-[0.98] cursor-pointer"
+                  href="/login"
+                  className="w-full sm:w-auto inline-flex items-center justify-center gap-2.5 px-8 py-3.5 rounded-2xl text-base font-bold bg-[#075e54] text-white hover:bg-[#064e46] shadow-sm transition-all duration-200 hover:-translate-y-0.5 active:scale-[0.98] cursor-pointer"
                 >
-                  <span>Start 14-Day Free Trial</span>
+                  <span>Sign In to Portal</span>
                   <svg
                     xmlns="http://www.w3.org/2000/svg"
                     viewBox="0 0 20 20"
                     fill="currentColor"
-                    className="w-4 h-4 text-white"
+                    className="w-4 h-4 text-emerald-200"
                   >
                     <path
                       fillRule="evenodd"
@@ -112,22 +96,29 @@ export default function LandingHero({
                 </Link>
 
                 <Link
-                  href="/login"
+                  href="/onboarding"
                   className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-7 py-3.5 rounded-2xl text-sm font-bold text-slate-800 bg-white border border-slate-300 hover:bg-slate-50 hover:border-slate-400 shadow-xs transition-all duration-150 cursor-pointer"
                 >
                   <svg
                     xmlns="http://www.w3.org/2000/svg"
-                    viewBox="0 0 20 20"
-                    fill="currentColor"
-                    className="w-4 h-4 text-slate-500"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    className="w-4 h-4 text-emerald-700"
                   >
-                    <path
-                      fillRule="evenodd"
-                      d="M10 1a4.5 4.5 0 00-4.5 4.5V9H5a2 2 0 00-2 2v6a2 2 0 002 2h10a2 2 0 002-2v-6a2 2 0 00-2-2h-.5V5.5A4.5 4.5 0 0010 1zm3 8V5.5a3 3 0 10-6 0V9h6z"
-                      clipRule="evenodd"
-                    />
+                    <path d="M12 2v4" />
+                    <path d="m4.93 4.93 2.83 2.83" />
+                    <path d="M2 12h4" />
+                    <path d="m4.93 19.07 2.83-2.83" />
+                    <path d="M12 22v-4" />
+                    <path d="m19.07 19.07-2.83-2.83" />
+                    <path d="M22 12h-4" />
+                    <path d="m19.07 4.93-2.83 2.83" />
                   </svg>
-                  <span>Log In to Portal</span>
+                  <span>Explore 3-Step Onboarding</span>
                 </Link>
               </>
             )}
@@ -145,7 +136,7 @@ export default function LandingHero({
               <svg className="w-4 h-4 text-emerald-600 shrink-0" fill="currentColor" viewBox="0 0 20 20">
                 <path fillRule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clipRule="evenodd" />
               </svg>
-              <span>2-Minute Embedded Signup</span>
+              <span>Instant WhatsApp Connect</span>
             </div>
             <div className="flex items-center gap-1.5">
               <svg className="w-4 h-4 text-emerald-600 shrink-0" fill="currentColor" viewBox="0 0 20 20">
@@ -213,7 +204,7 @@ export default function LandingHero({
                   <div className="h-3 w-3 rounded-full bg-amber-400" />
                   <div className="h-3 w-3 rounded-full bg-emerald-400" />
                   <span className="ml-2 text-xs font-semibold text-slate-500 hidden sm:inline">
-                    https://app.chatify.io/dashboard/live-chats
+                    https://chatify.digitaldose.in/dashboard/live-chats
                   </span>
                 </div>
                 <div className="flex items-center gap-2">
@@ -274,8 +265,8 @@ export default function LandingHero({
 
                 {/* Right Interactive Chat Canvas */}
                 <div className="col-span-12 md:col-span-8 flex flex-col bg-[#efeae2] relative">
-                  {/* Subtle WhatsApp wallpaper doodle pattern */}
-                  <div className="absolute inset-0 opacity-[0.03] bg-[radial-gradient(#000_1px,transparent_1px)] [background-size:16px_16px] pointer-events-none" />
+                  {/* Subtle WhatsApp wallpaper tint */}
+                  <div className="absolute inset-0 opacity-[0.03] bg-slate-900 pointer-events-none" />
 
                   {/* WhatsApp Conversation Header */}
                   <div className="bg-[#075e54] text-white px-4 py-3 flex items-center justify-between shadow-xs z-10">
@@ -284,7 +275,7 @@ export default function LandingHero({
                         <img
                           src="/logo.png"
                           alt="Brand Avatar"
-                          className="h-9 w-9 rounded-full object-cover border border-white/20 bg-white"
+                          className="h-9 w-9 rounded-full object-contain bg-white p-0.5 border border-white/20 shadow-xs"
                         />
                         <span className="absolute bottom-0 right-0 h-2.5 w-2.5 rounded-full bg-[#25d366] border border-white" />
                       </div>
@@ -324,13 +315,13 @@ export default function LandingHero({
                     <div className="flex justify-start max-w-[85%] sm:max-w-[70%]">
                       <div className="bg-white rounded-2xl rounded-tl-xs p-3 shadow-xs border border-slate-200/60 space-y-2">
                         {/* Image Banner */}
-                        <div className="h-28 sm:h-32 w-full rounded-xl bg-gradient-to-r from-emerald-600 via-teal-600 to-[#075e54] p-3 text-white flex flex-col justify-between">
-                          <span className="text-[10px] font-bold uppercase tracking-wider bg-white/20 px-2 py-0.5 rounded-full w-max">
+                        <div className="h-28 sm:h-32 w-full rounded-xl bg-[#075e54] border border-[#064e46] p-3 text-white flex flex-col justify-between">
+                          <span className="text-[10px] font-bold uppercase tracking-wider bg-white/15 px-2 py-0.5 rounded-full w-max text-emerald-100">
                             Flash Sale Exclusive
                           </span>
                           <div>
                             <p className="font-extrabold text-base leading-tight">Flat 30% OFF Everything</p>
-                            <p className="text-[11px] text-emerald-100">Use Code: VIP30 at checkout</p>
+                            <p className="text-[11px] text-emerald-200">Use Code: VIP30 at checkout</p>
                           </div>
                         </div>
 

@@ -1,7 +1,8 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { type SessionUser } from "@/lib/auth";
 import { logoutUser } from "@/lib/auth-actions";
 import { cleanupSessionData } from "@/lib/store";
@@ -11,20 +12,247 @@ export interface LandingHeaderProps {
   dashboardHref?: string;
 }
 
+export interface SolutionSubOption {
+  name: string;
+  href: string;
+  description: string;
+  icon: React.ReactNode;
+  iconBg: string;
+}
+
+export const SOLUTIONS_BY_TEAM: SolutionSubOption[] = [
+  {
+    name: "Marketing",
+    href: "/solutions?tab=marketing",
+    description:
+      "Promotional campaigns, broadcast catalogs & customer retargeting",
+    iconBg: "bg-purple-50 text-purple-600 border-purple-200/80",
+    icon: (
+      <svg
+        className="w-4 h-4 fill-none stroke-current"
+        viewBox="0 0 24 24"
+        strokeWidth="2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      >
+        <path d="m3 11 18-5v12L3 14v-3z" />
+        <path d="M11.6 16.8a3 3 0 1 1-5.8-1.6" />
+      </svg>
+    ),
+  },
+  {
+    name: "Sales & CRM",
+    href: "/solutions?tab=sales",
+    description:
+      "Instant Click-to-WhatsApp ads, lead routing & qualification pipelines",
+    iconBg: "bg-emerald-50 text-emerald-700 border-emerald-200/80",
+    icon: (
+      <svg
+        className="w-4 h-4 fill-none stroke-current"
+        viewBox="0 0 24 24"
+        strokeWidth="2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      >
+        <circle cx="12" cy="12" r="10" />
+        <circle cx="12" cy="12" r="6" />
+        <circle cx="12" cy="12" r="2" />
+      </svg>
+    ),
+  },
+  {
+    name: "Customer Support",
+    href: "/solutions?tab=support",
+    description:
+      "24/7 automated FAQ bots, multi-agent shared inbox & ticket routing",
+    iconBg: "bg-blue-50 text-blue-700 border-blue-200/80",
+    icon: (
+      <svg
+        className="w-4 h-4 fill-none stroke-current"
+        viewBox="0 0 24 24"
+        strokeWidth="2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      >
+        <path d="M3 18v-6a9 9 0 0 1 18 0v6" />
+        <path d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3zM3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z" />
+      </svg>
+    ),
+  },
+];
+
+export const SOLUTIONS_BY_INDUSTRY: SolutionSubOption[] = [
+  {
+    name: "E-commerce",
+    href: "/solutions?tab=e-commerce",
+    description:
+      "Abandoned cart recovery, order dispatch alerts & automated COD verification",
+    iconBg: "bg-teal-50 text-teal-700 border-teal-200/80",
+    icon: (
+      <svg
+        className="w-4 h-4 fill-none stroke-current"
+        viewBox="0 0 24 24"
+        strokeWidth="2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      >
+        <path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z" />
+        <path d="M3 6h18" />
+        <path d="M16 10a4 4 0 0 1-8 0" />
+      </svg>
+    ),
+  },
+  {
+    name: "Healthcare",
+    href: "/solutions?tab=healthcare",
+    description:
+      "Automated doctor appointments, consultation bookings & lab report delivery",
+    iconBg: "bg-emerald-50 text-[#075e54] border-emerald-200/80",
+    icon: (
+      <svg
+        className="w-4 h-4 fill-none stroke-current"
+        viewBox="0 0 24 24"
+        strokeWidth="2.5"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      >
+        <path d="M12 5v14" />
+        <path d="M5 12h14" />
+      </svg>
+    ),
+  },
+  {
+    name: "E-learning",
+    href: "/solutions?tab=e-learning",
+    description:
+      "Course enrollment alerts, webinar links & automated student reminders",
+    iconBg: "bg-amber-50 text-amber-700 border-amber-200/80",
+    icon: (
+      <svg
+        className="w-4 h-4 fill-none stroke-current"
+        viewBox="0 0 24 24"
+        strokeWidth="2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      >
+        <path d="M22 10v6M2 10l10-5 10 5-10 5z" />
+        <path d="M6 12v5c3 3 9 3 12 0v-5" />
+      </svg>
+    ),
+  },
+  {
+    name: "Marketing Agency",
+    href: "/solutions?tab=marketing-agency",
+    description:
+      "Multi-client workspace management, client analytics & agency broadcasts",
+    iconBg: "bg-rose-50 text-rose-700 border-rose-200/80",
+    icon: (
+      <svg
+        className="w-4 h-4 fill-none stroke-current"
+        viewBox="0 0 24 24"
+        strokeWidth="2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      >
+        <rect width="20" height="14" x="2" y="7" rx="2" />
+        <path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16" />
+      </svg>
+    ),
+  },
+];
+
 export default function LandingHeader({
   user,
   dashboardHref = "/dashboard",
 }: LandingHeaderProps) {
+  const pathname = usePathname() || "";
   const [isScrolled, setIsScrolled] = useState(false);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+  const [isSolutionsOpen, setIsSolutionsOpen] = useState(false);
+  const [isMobileSolutionsOpen, setIsMobileSolutionsOpen] = useState(false);
   const [isLoggingOut, setIsLoggingOut] = useState(false);
+  const solutionsTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+
+  const navItems = [
+    {
+      name: "Home",
+      href: "/",
+      isActive: pathname === "/",
+    },
+    {
+      name: "Features",
+      href: "/features",
+      isActive: pathname === "/features" || pathname.startsWith("/features/"),
+    },
+    {
+      name: "Solutions",
+      href: "/solutions",
+      isActive: pathname === "/solutions" || pathname.startsWith("/solutions/"),
+    },
+    {
+      name: "Pricing",
+      href: "/pricing",
+      isActive: pathname === "/pricing" || pathname.startsWith("/pricing/"),
+    },
+    {
+      name: "Onboarding",
+      href: "/onboarding",
+      isActive:
+        pathname === "/onboarding" || pathname.startsWith("/onboarding/"),
+    },
+  ];
+
+  const handleSolutionsEnter = () => {
+    if (solutionsTimeoutRef.current) clearTimeout(solutionsTimeoutRef.current);
+    setIsSolutionsOpen(true);
+  };
+
+  const handleSolutionsLeave = () => {
+    solutionsTimeoutRef.current = setTimeout(() => {
+      setIsSolutionsOpen(false);
+    }, 150);
+  };
+
+  useEffect(() => {
+    return () => {
+      if (solutionsTimeoutRef.current)
+        clearTimeout(solutionsTimeoutRef.current);
+    };
+  }, []);
 
   useEffect(() => {
     const handleScroll = () => {
-      setIsScrolled(window.scrollY > 20);
+      setIsScrolled(window.scrollY > 15);
     };
     window.addEventListener("scroll", handleScroll);
     return () => window.removeEventListener("scroll", handleScroll);
+  }, []);
+
+  useEffect(() => {
+    setIsMobileMenuOpen(false);
+    setIsSolutionsOpen(false);
+    setIsMobileSolutionsOpen(false);
+  }, [pathname]);
+
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setIsSolutionsOpen(false);
+        setIsMobileMenuOpen(false);
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, []);
+
+  useEffect(() => {
+    const handleResize = () => {
+      if (window.innerWidth >= 1024) {
+        setIsMobileMenuOpen(false);
+      }
+    };
+    window.addEventListener("resize", handleResize);
+    return () => window.removeEventListener("resize", handleResize);
   }, []);
 
   const handleLogout = async () => {
@@ -37,105 +265,226 @@ export default function LandingHeader({
     }
   };
 
-  const navLinks = [
-    { label: "Features", href: "/#features" },
-    { label: "Solutions", href: "/#solutions" },
-    { label: "How It Works", href: "/#how-it-works" },
-    { label: "Pricing", href: "/#pricing" },
-    { label: "FAQ", href: "/#faq" },
-  ];
-
   return (
-    <header
-      className={`fixed top-0 left-0 right-0 z-50 transition-all duration-300 ${
-        isScrolled
-          ? "bg-white/95 backdrop-blur-md border-b border-slate-200/80 shadow-xs py-3"
-          : "bg-white/80 backdrop-blur-sm border-b border-slate-100 py-4"
-      }`}
-    >
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="flex items-center justify-between">
-          {/* Logo & Platform Tag */}
-          <Link href="/" className="flex items-center gap-3 group">
-            <div className="relative">
+    <header className="fixed top-3 sm:top-5 inset-x-0 z-50 flex justify-center px-3 sm:px-6 lg:px-8 pointer-events-none">
+      <div
+        className={`w-full max-w-7xl bg-white border pointer-events-auto transition-all duration-200 ${
+          isMobileMenuOpen ? "rounded-3xl" : "rounded-full"
+        } ${
+          isScrolled
+            ? "border-slate-200 shadow-md shadow-slate-900/5 py-2 sm:py-2.5"
+            : "border-slate-200/80 shadow-sm shadow-slate-900/5 py-2.5 sm:py-3"
+        } px-4 sm:px-6 lg:px-8`}
+      >
+        <div className="flex items-center justify-between gap-4">
+          {/* Left: Logo */}
+          <div className="flex-1 flex items-center justify-start">
+            <Link href="/" className="flex items-center gap-2.5 group shrink-0">
               <img
                 src="/logo.png"
                 alt="Chatify Logo"
-                className="h-9 w-9 sm:h-10 sm:w-10 rounded-xl object-cover shadow-xs shadow-emerald-500/20 group-hover:scale-105 transition-transform"
+                className="h-9 w-9 object-contain group-hover:scale-105 transition-transform shrink-0"
               />
-              <span className="absolute -bottom-0.5 -right-0.5 flex h-3 w-3">
-                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
-                <span className="relative inline-flex rounded-full h-3 w-3 bg-[#25d366] border-2 border-white"></span>
-              </span>
-            </div>
-            <div className="flex flex-col">
-              <span className="font-extrabold text-xl sm:text-2xl text-slate-900 tracking-tight leading-none group-hover:text-[#075e54] transition-colors">
+              <span className="font-extrabold text-2xl text-slate-900 tracking-tight leading-none group-hover:text-[#075e54] transition-colors">
                 Chatify
               </span>
-              <span className="hidden md:block text-[11px] text-slate-500 font-medium mt-1">
-                Official WhatsApp Business Platform
-              </span>
-            </div>
-          </Link>
+            </Link>
+          </div>
 
-          {/* Desktop Navigation Links */}
-          <nav className="hidden lg:flex items-center gap-1 xl:gap-2">
-            {navLinks.map((link) => (
-              <a
-                key={link.label}
-                href={link.href}
-                className="px-3 py-2 rounded-lg text-sm font-medium text-slate-600 hover:text-slate-900 hover:bg-slate-100/80 transition-all duration-150"
-              >
-                {link.label}
-              </a>
-            ))}
+          {/* Center: Desktop Navigation Links */}
+          <nav className="hidden lg:flex items-center justify-center gap-1 xl:gap-2 shrink-0">
+            {navItems.map((item) =>
+              item.name === "Solutions" ? (
+                <div
+                  key={item.name}
+                  className="relative"
+                  onMouseEnter={handleSolutionsEnter}
+                  onMouseLeave={handleSolutionsLeave}
+                >
+                  <button
+                    type="button"
+                    onClick={() => setIsSolutionsOpen((prev) => !prev)}
+                    className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-sm transition-all duration-150 cursor-pointer ${
+                      item.isActive || isSolutionsOpen
+                        ? "font-semibold text-[#075e54] bg-emerald-50"
+                        : "font-medium text-slate-600 hover:text-slate-900 hover:bg-slate-100/70"
+                    }`}
+                    aria-expanded={isSolutionsOpen}
+                    aria-haspopup="true"
+                  >
+                    <span>{item.name}</span>
+                    <svg
+                      className={`w-3.5 h-3.5 transition-transform duration-200 ${
+                        isSolutionsOpen
+                          ? "rotate-180 text-[#075e54]"
+                          : "text-slate-400"
+                      }`}
+                      fill="none"
+                      viewBox="0 0 24 24"
+                      stroke="currentColor"
+                      strokeWidth="2.5"
+                    >
+                      <path
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        d="M19 9l-7 7-7-7"
+                      />
+                    </svg>
+                  </button>
+
+                  {/* Solutions Mega Dropdown Popover */}
+                  {isSolutionsOpen && (
+                    <div className="absolute top-full left-1/2 -translate-x-1/2 pt-2.5 z-50">
+                      <div className="w-[680px] rounded-2xl bg-white border border-slate-200/90 shadow-2xl p-5 text-left">
+                        <div className="grid grid-cols-2 gap-6">
+                          {/* Left Column: By Team */}
+                          <div className="space-y-3">
+                            <div className="flex items-center justify-between pb-1.5 border-b border-slate-100">
+                              <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                                By Team
+                              </span>
+                              <span className="text-[10px] font-semibold text-emerald-800 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200/60">
+                                3 Roles
+                              </span>
+                            </div>
+                            <div className="space-y-1">
+                              {SOLUTIONS_BY_TEAM.map((sub) => (
+                                <Link
+                                  key={sub.name}
+                                  href={sub.href}
+                                  onClick={() => setIsSolutionsOpen(false)}
+                                  className="flex items-start gap-3 p-2.5 rounded-xl hover:bg-slate-50 transition-colors group cursor-pointer"
+                                >
+                                  <div
+                                    className={`w-9 h-9 rounded-xl ${sub.iconBg} border flex items-center justify-center shrink-0 text-base shadow-2xs group-hover:scale-105 transition-transform`}
+                                  >
+                                    {sub.icon}
+                                  </div>
+                                  <div>
+                                    <div className="text-xs font-bold text-slate-900 group-hover:text-[#075e54] transition-colors leading-tight">
+                                      {sub.name}
+                                    </div>
+                                    <p className="text-[11px] text-slate-500 leading-snug mt-0.5 line-clamp-2">
+                                      {sub.description}
+                                    </p>
+                                  </div>
+                                </Link>
+                              ))}
+                            </div>
+
+                            {/* Left Column Bottom Balance Card */}
+                            <div className="pt-1.5">
+                              <Link
+                                href="/solutions#department-section"
+                                onClick={() => setIsSolutionsOpen(false)}
+                                className="flex items-center justify-between px-3 py-2 rounded-xl bg-slate-50 hover:bg-emerald-50/70 border border-slate-200/60 transition-colors group"
+                              >
+                                <span className="text-[11px] font-semibold text-slate-600 group-hover:text-[#075e54]">
+                                  Need custom department logic?
+                                </span>
+                                <span className="text-[11px] font-bold text-[#075e54]">
+                                  View Suite ➔
+                                </span>
+                              </Link>
+                            </div>
+                          </div>
+
+                          {/* Right Column: By Industry */}
+                          <div className="space-y-3 border-l border-slate-100 pl-6">
+                            <div className="flex items-center justify-between pb-1.5 border-b border-slate-100">
+                              <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                                By Industry
+                              </span>
+                              <span className="text-[10px] font-semibold text-emerald-800 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200/60">
+                                4 Verticals
+                              </span>
+                            </div>
+                            <div className="space-y-1">
+                              {SOLUTIONS_BY_INDUSTRY.map((sub) => (
+                                <Link
+                                  key={sub.name}
+                                  href={sub.href}
+                                  onClick={() => setIsSolutionsOpen(false)}
+                                  className="flex items-start gap-3 p-2.5 rounded-xl hover:bg-slate-50 transition-colors group cursor-pointer"
+                                >
+                                  <div
+                                    className={`w-9 h-9 rounded-xl ${sub.iconBg} border flex items-center justify-center shrink-0 text-base shadow-2xs group-hover:scale-105 transition-transform`}
+                                  >
+                                    {sub.icon}
+                                  </div>
+                                  <div>
+                                    <div className="text-xs font-bold text-slate-900 group-hover:text-[#075e54] transition-colors leading-tight">
+                                      {sub.name}
+                                    </div>
+                                    <p className="text-[11px] text-slate-500 leading-snug mt-0.5 line-clamp-2">
+                                      {sub.description}
+                                    </p>
+                                  </div>
+                                </Link>
+                              ))}
+                            </div>
+                          </div>
+                        </div>
+
+                        {/* Dropdown Bottom Banner */}
+                        <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between text-xs">
+                          <div className="flex items-center gap-1.5 text-slate-500 font-medium">
+                            <span className="w-1.5 h-1.5 rounded-full bg-[#25d366]" />
+                            <span>Official Meta Cloud API • Zero Per-Message Markup</span>
+                          </div>
+                          <Link
+                            href="/solutions"
+                            onClick={() => setIsSolutionsOpen(false)}
+                            className="font-bold text-[#075e54] hover:text-[#064e46] hover:underline inline-flex items-center gap-1"
+                          >
+                            <span>Explore All Solutions</span>
+                            <span>➔</span>
+                          </Link>
+                        </div>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              ) : (
+                <Link
+                  key={item.name}
+                  href={item.href}
+                  className={`px-3.5 py-1.5 rounded-full text-sm transition-all duration-150 ${
+                    item.isActive
+                      ? "font-semibold text-[#075e54] bg-emerald-50"
+                      : "font-medium text-slate-600 hover:text-slate-900 hover:bg-slate-100/70"
+                  }`}
+                >
+                  <span>{item.name}</span>
+                </Link>
+              ),
+            )}
           </nav>
 
-          {/* Right Header Actions */}
-          <div className="hidden sm:flex items-center gap-3">
+          {/* Right: Desktop Actions */}
+          <div className="flex-1 hidden lg:flex items-center justify-end gap-3">
             {user ? (
-              /* Logged In State: Display user info and Dashboard button */
+              /* Logged In State */
               <div className="flex items-center gap-3">
-                <div className="flex items-center gap-2.5 px-3 py-1.5 rounded-xl bg-slate-100/80 border border-slate-200/80">
-                  <div className="h-7 w-7 rounded-lg bg-[#075e54] text-white flex items-center justify-center font-bold text-xs uppercase shadow-xs">
+                <div className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-slate-100/80 border border-slate-200">
+                  <div className="h-6 w-6 rounded-full bg-[#075e54] text-white flex items-center justify-center font-bold text-xs uppercase shadow-xs">
                     {user.username.slice(0, 2)}
                   </div>
-                  <div className="flex flex-col text-left leading-none pr-1">
-                    <span className="text-xs font-bold text-slate-900 truncate max-w-[120px]">
-                      {user.username}
-                    </span>
-                    <span className="text-[10px] font-semibold text-emerald-700 mt-0.5">
-                      Active Workspace
-                    </span>
-                  </div>
+                  <span className="text-xs font-semibold text-slate-800 max-w-[110px] truncate">
+                    {user.username}
+                  </span>
                 </div>
 
-                {/* Dashboard Button */}
                 <Link
                   href={dashboardHref}
-                  className="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-bold bg-[#075e54] text-white hover:bg-[#064e46] shadow-sm shadow-[#075e54]/20 transition-all duration-150 active:scale-[0.98] cursor-pointer"
+                  className="inline-flex items-center gap-2 px-4.5 py-2 rounded-full text-sm font-semibold bg-[#075e54] text-white hover:bg-[#064e46] shadow-xs transition-all duration-150 active:scale-[0.98]"
                 >
-                  <svg
-                    xmlns="http://www.w3.org/2000/svg"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="2"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    className="w-4 h-4"
-                  >
-                    <rect width="7" height="9" x="3" y="3" rx="1" />
-                    <rect width="7" height="5" x="14" y="3" rx="1" />
-                    <rect width="7" height="9" x="14" y="12" rx="1" />
-                    <rect width="7" height="5" x="3" y="16" rx="1" />
-                  </svg>
                   <span>Dashboard</span>
                   <svg
                     xmlns="http://www.w3.org/2000/svg"
                     viewBox="0 0 20 20"
                     fill="currentColor"
-                    className="w-4 h-4 ml-0.5 text-emerald-300"
+                    className="w-4 h-4 text-emerald-300"
                   >
                     <path
                       fillRule="evenodd"
@@ -150,7 +499,7 @@ export default function LandingHeader({
                   onClick={handleLogout}
                   disabled={isLoggingOut}
                   title="Sign out of portal"
-                  className="p-2 rounded-xl text-slate-400 hover:text-red-600 hover:bg-red-50 border border-transparent hover:border-red-100 transition-colors cursor-pointer"
+                  className="p-2 rounded-full text-slate-400 hover:text-red-600 hover:bg-red-50 transition-colors cursor-pointer"
                 >
                   <svg
                     xmlns="http://www.w3.org/2000/svg"
@@ -169,25 +518,25 @@ export default function LandingHeader({
                 </button>
               </div>
             ) : (
-              /* Logged Out State: Display Login button and Get Started CTA */
-              <div className="flex items-center gap-2.5">
+              /* Logged Out State: Login text link + Get Started Free pill button */
+              <div className="flex items-center gap-3">
                 <Link
                   href="/login"
-                  className="px-4 py-2 rounded-xl text-sm font-semibold text-slate-700 hover:text-slate-900 hover:bg-slate-100 transition-all duration-150 cursor-pointer"
+                  className="px-4 py-2 rounded-full text-sm font-semibold text-slate-700 hover:text-[#075e54] hover:bg-slate-100/70 transition-colors"
                 >
-                  Log In
+                  Login
                 </Link>
 
                 <Link
                   href="/register"
-                  className="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-bold bg-[#25d366] text-white hover:bg-[#20bd5a] shadow-sm shadow-[#25d366]/25 transition-all duration-150 active:scale-[0.98] cursor-pointer"
+                  className="inline-flex items-center gap-1.5 px-5 py-2 rounded-full text-sm font-semibold bg-[#075e54] text-white hover:bg-[#064e46] shadow-xs transition-all duration-150 active:scale-[0.98]"
                 >
                   <span>Get Started Free</span>
                   <svg
                     xmlns="http://www.w3.org/2000/svg"
                     viewBox="0 0 20 20"
                     fill="currentColor"
-                    className="w-4 h-4 text-white"
+                    className="w-4 h-4 text-emerald-200"
                   >
                     <path
                       fillRule="evenodd"
@@ -200,28 +549,21 @@ export default function LandingHeader({
             )}
           </div>
 
-          {/* Mobile Menu Button */}
-          <div className="flex sm:hidden items-center gap-2">
-            {user ? (
+          {/* Mobile Right: Menu Button & Quick CTA */}
+          <div className="flex lg:hidden items-center justify-end gap-2 shrink-0">
+            {!user && (
               <Link
-                href={dashboardHref}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-[#075e54] text-white shadow-xs"
+                href="/register"
+                className="px-3.5 py-1.5 rounded-full text-xs font-semibold bg-[#075e54] text-white shadow-xs hover:bg-[#064e46]"
               >
-                <span>Dashboard</span>
-              </Link>
-            ) : (
-              <Link
-                href="/login"
-                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-100 text-slate-800"
-              >
-                <span>Log In</span>
+                Get Started
               </Link>
             )}
 
             <button
               type="button"
               onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
-              className="p-2 rounded-lg text-slate-600 hover:text-slate-900 hover:bg-slate-100 transition-colors cursor-pointer"
+              className="p-2 rounded-full text-slate-600 hover:text-slate-900 hover:bg-slate-100 transition-colors cursor-pointer"
               aria-label="Toggle Navigation Menu"
             >
               {isMobileMenuOpen ? (
@@ -260,36 +602,147 @@ export default function LandingHeader({
 
         {/* Mobile Dropdown Menu */}
         {isMobileMenuOpen && (
-          <div className="lg:hidden mt-3 pt-3 border-t border-slate-200/80 pb-3 animate-in fade-in slide-in-from-top-2 duration-200">
-            <div className="flex flex-col space-y-2">
-              {navLinks.map((link) => (
-                <a
-                  key={link.label}
-                  href={link.href}
-                  onClick={() => setIsMobileMenuOpen(false)}
-                  className="px-3 py-2 rounded-lg text-sm font-medium text-slate-700 hover:text-slate-900 hover:bg-slate-100 transition-colors"
-                >
-                  {link.label}
-                </a>
-              ))}
+          <div className="lg:hidden mt-3 pt-3 border-t border-slate-100 pb-2 animate-in fade-in slide-in-from-top-2 duration-150">
+            <div className="flex flex-col space-y-1">
+              {navItems.map((item) =>
+                item.name === "Solutions" ? (
+                  <div key={item.name} className="flex flex-col">
+                    <div className="flex items-center justify-between">
+                      <Link
+                        href={item.href}
+                        onClick={() => setIsMobileMenuOpen(false)}
+                        className={`flex-1 px-3.5 py-2 rounded-xl text-sm transition-colors ${
+                          item.isActive
+                            ? "font-semibold text-[#075e54] bg-emerald-50"
+                            : "font-medium text-slate-700 hover:bg-slate-50"
+                        }`}
+                      >
+                        {item.name}
+                      </Link>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setIsMobileSolutionsOpen((prev) => !prev)
+                        }
+                        className="p-2 text-slate-500 hover:text-slate-900 cursor-pointer"
+                        aria-label="Toggle Solutions Sub-options"
+                      >
+                        <svg
+                          className={`w-4 h-4 transition-transform ${
+                            isMobileSolutionsOpen
+                              ? "rotate-180 text-[#075e54]"
+                              : ""
+                          }`}
+                          fill="none"
+                          viewBox="0 0 24 24"
+                          stroke="currentColor"
+                          strokeWidth="2.5"
+                        >
+                          <path
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                            d="M19 9l-7 7-7-7"
+                          />
+                        </svg>
+                      </button>
+                    </div>
 
-              <div className="pt-3 border-t border-slate-100 flex flex-col gap-2">
+                    {isMobileSolutionsOpen && (
+                      <div className="pl-3 pr-2 py-2 space-y-3 bg-slate-50 rounded-xl my-1 border border-slate-100 text-left">
+                        {/* By Team */}
+                        <div>
+                          <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400 px-2 mb-1">
+                            By Team
+                          </div>
+                          <div className="space-y-0.5">
+                            {SOLUTIONS_BY_TEAM.map((sub) => (
+                              <Link
+                                key={sub.name}
+                                href={sub.href}
+                                onClick={() => {
+                                  setIsMobileMenuOpen(false);
+                                  setIsMobileSolutionsOpen(false);
+                                }}
+                                className="flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold text-slate-700 hover:text-[#075e54] hover:bg-white transition-colors"
+                              >
+                                <div
+                                  className={`w-7 h-7 rounded-lg ${sub.iconBg} border flex items-center justify-center shrink-0 shadow-2xs`}
+                                >
+                                  {sub.icon}
+                                </div>
+                                <div className="text-left">
+                                  <div>{sub.name}</div>
+                                  <div className="text-[10px] text-slate-400 font-normal line-clamp-1">
+                                    {sub.description}
+                                  </div>
+                                </div>
+                              </Link>
+                            ))}
+                          </div>
+                        </div>
+
+                        {/* By Industry */}
+                        <div className="pt-2 border-t border-slate-200/60">
+                          <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400 px-2 mb-1">
+                            By Industry
+                          </div>
+                          <div className="space-y-0.5">
+                            {SOLUTIONS_BY_INDUSTRY.map((sub) => (
+                              <Link
+                                key={sub.name}
+                                href={sub.href}
+                                onClick={() => {
+                                  setIsMobileMenuOpen(false);
+                                  setIsMobileSolutionsOpen(false);
+                                }}
+                                className="flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold text-slate-700 hover:text-[#075e54] hover:bg-white transition-colors"
+                              >
+                                <div
+                                  className={`w-7 h-7 rounded-lg ${sub.iconBg} border flex items-center justify-center shrink-0 shadow-2xs`}
+                                >
+                                  {sub.icon}
+                                </div>
+                                <div className="text-left">
+                                  <div>{sub.name}</div>
+                                  <div className="text-[10px] text-slate-400 font-normal line-clamp-1">
+                                    {sub.description}
+                                  </div>
+                                </div>
+                              </Link>
+                            ))}
+                          </div>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                ) : (
+                  <Link
+                    key={item.name}
+                    href={item.href}
+                    onClick={() => setIsMobileMenuOpen(false)}
+                    className={`px-3.5 py-2 rounded-xl text-sm transition-colors ${
+                      item.isActive
+                        ? "font-semibold text-[#075e54] bg-emerald-50"
+                        : "font-medium text-slate-700 hover:bg-slate-50"
+                    }`}
+                  >
+                    {item.name}
+                  </Link>
+                ),
+              )}
+
+              <div className="pt-3 mt-1 border-t border-slate-100 flex flex-col gap-2">
                 {user ? (
                   <>
-                    <div className="px-3 py-2 rounded-xl bg-slate-50 border border-slate-200/60 flex items-center justify-between">
-                      <div className="flex items-center gap-2">
-                        <div className="h-6 w-6 rounded-md bg-[#075e54] text-white flex items-center justify-center font-bold text-xs uppercase">
-                          {user.username.slice(0, 2)}
-                        </div>
-                        <span className="text-xs font-semibold text-slate-900">
-                          {user.username}
-                        </span>
-                      </div>
+                    <div className="px-3.5 py-2 rounded-xl bg-slate-50 flex items-center justify-between">
+                      <span className="text-xs font-semibold text-slate-900 truncate">
+                        {user.username}
+                      </span>
                       <button
                         type="button"
                         onClick={handleLogout}
                         disabled={isLoggingOut}
-                        className="text-xs text-red-600 font-semibold hover:underline"
+                        className="text-xs text-red-600 font-semibold hover:underline cursor-pointer"
                       >
                         Sign Out
                       </button>
@@ -298,43 +751,28 @@ export default function LandingHeader({
                     <Link
                       href={dashboardHref}
                       onClick={() => setIsMobileMenuOpen(false)}
-                      className="w-full flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-sm font-bold bg-[#075e54] text-white shadow-xs text-center"
+                      className="w-full flex items-center justify-center gap-2 px-4 py-2.5 rounded-full text-sm font-bold bg-[#075e54] text-white text-center shadow-xs hover:bg-[#064e46]"
                     >
-                      <svg
-                        xmlns="http://www.w3.org/2000/svg"
-                        viewBox="0 0 24 24"
-                        fill="none"
-                        stroke="currentColor"
-                        strokeWidth="2"
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        className="w-4 h-4"
-                      >
-                        <rect width="7" height="9" x="3" y="3" rx="1" />
-                        <rect width="7" height="5" x="14" y="3" rx="1" />
-                        <rect width="7" height="9" x="14" y="12" rx="1" />
-                        <rect width="7" height="5" x="3" y="16" rx="1" />
-                      </svg>
                       <span>Go to Dashboard</span>
                     </Link>
                   </>
                 ) : (
-                  <>
+                  <div className="flex flex-col gap-2">
                     <Link
                       href="/login"
                       onClick={() => setIsMobileMenuOpen(false)}
-                      className="w-full py-2.5 rounded-xl text-sm font-semibold text-slate-800 bg-slate-100 hover:bg-slate-200 text-center transition-colors"
+                      className="w-full py-2.5 rounded-full text-sm font-semibold text-slate-700 hover:bg-slate-50 text-center border border-slate-200"
                     >
-                      Log In
+                      Login
                     </Link>
                     <Link
                       href="/register"
                       onClick={() => setIsMobileMenuOpen(false)}
-                      className="w-full py-2.5 rounded-xl text-sm font-bold bg-[#25d366] text-white hover:bg-[#20bd5a] text-center shadow-xs transition-colors"
+                      className="w-full py-2.5 rounded-full text-sm font-semibold bg-[#075e54] text-white hover:bg-[#064e46] text-center shadow-xs"
                     >
                       Get Started Free
                     </Link>
-                  </>
+                  </div>
                 )}
               </div>
             </div>

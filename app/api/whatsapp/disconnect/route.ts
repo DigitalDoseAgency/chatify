@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/auth";
 import {
   getBusinessCredentialsByUserId,
+  disconnectBusinessCredentials,
   deleteBusinessCredentials,
 } from "@/lib/db/queries/business-credentials";
 import { revalidatePath } from "next/cache";
@@ -10,9 +11,11 @@ export const dynamic = "force-dynamic";
 
 /**
  * POST /api/whatsapp/disconnect
- * Disconnects the user's WhatsApp Business Account and clears all stored Meta credentials.
+ * Temporarily disconnects the user's WhatsApp Business Account while preserving
+ * saved WABA ID, Phone Number ID, display phone number, and Meta Ads configurations.
+ * To permanently delete, provide ?permanent=true in the query.
  */
-export async function POST() {
+export async function POST(req: Request) {
   try {
     const user = await getCurrentUser();
     if (!user) {
@@ -28,10 +31,18 @@ export async function POST() {
         { status: 403 }
       );
     }
+
+    const url = new URL(req.url);
+    const isPermanent = url.searchParams.get("permanent") === "true";
+
     const credential = await getBusinessCredentialsByUserId(user.id);
 
     if (credential) {
-      await deleteBusinessCredentials(credential.id);
+      if (isPermanent) {
+        await deleteBusinessCredentials(credential.id);
+      } else {
+        await disconnectBusinessCredentials(user.id);
+      }
     }
 
     try {
@@ -39,13 +50,16 @@ export async function POST() {
       revalidatePath("/profile");
       revalidatePath("/whatsapp/profile");
       revalidatePath("/ads");
+      revalidatePath("/dashboard");
     } catch {
       // Best-effort cache invalidation
     }
 
     return NextResponse.json({
       success: true,
-      message: "WhatsApp & Meta account disconnected successfully.",
+      message: isPermanent
+        ? "WhatsApp credentials permanently removed."
+        : "WhatsApp disconnected successfully. Account identifiers preserved for seamless reconnection.",
     });
   } catch (error: unknown) {
     const message =

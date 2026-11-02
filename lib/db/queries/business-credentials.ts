@@ -143,7 +143,17 @@ export async function saveBusinessCredentialsForUser(
       .set({
         wabaId: data.wabaId,
         phoneNumberId: data.phoneNumberId,
+        displayPhoneNumber:
+          data.displayPhoneNumber !== undefined
+            ? data.displayPhoneNumber
+            : existing.displayPhoneNumber,
+        verifiedName:
+          data.verifiedName !== undefined
+            ? data.verifiedName
+            : existing.verifiedName,
         accessToken: data.accessToken,
+        status: data.status || "connected",
+        disconnectedAt: (data.status === "disconnected") ? (data.disconnectedAt || new Date()) : null,
         isCartEnabled: data.isCartEnabled ?? existing.isCartEnabled,
         isCatalogVisible: data.isCatalogVisible ?? existing.isCatalogVisible,
         selectedCatalogId:
@@ -163,7 +173,10 @@ export async function saveBusinessCredentialsForUser(
   } else {
     const [inserted] = await db
       .insert(businessCredentials)
-      .values(data)
+      .values({
+        ...data,
+        status: data.status || "connected",
+      })
       .returning();
     result = inserted;
   }
@@ -258,7 +271,89 @@ export async function upsertBusinessCredentials(
 }
 
 /**
- * Delete business credentials by ID
+ * Disconnect business credentials temporarily for a user without deleting assets.
+ * Preserves historical records, WABA ID, Phone Number ID, display number, and Meta Ads credentials.
+ */
+export async function disconnectBusinessCredentials(
+  userId: string
+): Promise<BusinessCredential | undefined> {
+  if (!userId) return undefined;
+  const existing = await getBusinessCredentialsByUserId(userId);
+  if (!existing) return undefined;
+
+  const [updated] = await db
+    .update(businessCredentials)
+    .set({
+      status: "disconnected",
+      disconnectedAt: new Date(),
+      updatedAt: new Date(),
+    })
+    .where(eq(businessCredentials.id, existing.id))
+    .returning();
+
+  return updated;
+}
+
+/**
+ * Reconnect and reactivate business credentials for a user.
+ * Restores status to 'connected' and clears disconnectedAt timestamp.
+ */
+export async function reconnectBusinessCredentials(
+  userId: string,
+  extraUpdates?: {
+    accessToken?: string;
+    displayPhoneNumber?: string;
+    verifiedName?: string;
+    messageLimitByMeta?: string;
+  }
+): Promise<BusinessCredential | undefined> {
+  if (!userId) return undefined;
+  const existing = await getBusinessCredentialsByUserId(userId);
+  if (!existing) return undefined;
+
+  const [updated] = await db
+    .update(businessCredentials)
+    .set({
+      status: "connected",
+      disconnectedAt: null,
+      ...(extraUpdates?.accessToken ? { accessToken: extraUpdates.accessToken } : {}),
+      ...(extraUpdates?.displayPhoneNumber ? { displayPhoneNumber: extraUpdates.displayPhoneNumber } : {}),
+      ...(extraUpdates?.verifiedName ? { verifiedName: extraUpdates.verifiedName } : {}),
+      ...(extraUpdates?.messageLimitByMeta ? { messageLimitByMeta: extraUpdates.messageLimitByMeta } : {}),
+      updatedAt: new Date(),
+    })
+    .where(eq(businessCredentials.id, existing.id))
+    .returning();
+
+  // Re-subscribe WABA to app webhooks upon reconnection
+  if (updated?.wabaId && updated?.accessToken) {
+    triggerWabaSubscriptionInBackground(updated.wabaId, updated.accessToken);
+  }
+
+  return updated;
+}
+
+/**
+ * Check whether a WhatsApp Phone Number ID is actively claimed by another tenant
+ * Prevents cross-tenant asset collisions during connection or re-registration.
+ */
+export async function isPhoneNumberClaimedByOtherUser(
+  phoneNumberId: string,
+  currentUserId: string
+): Promise<boolean> {
+  if (!phoneNumberId || !currentUserId) return false;
+  const [existing] = await db
+    .select({ userId: businessCredentials.userId, status: businessCredentials.status })
+    .from(businessCredentials)
+    .where(eq(businessCredentials.phoneNumberId, phoneNumberId))
+    .limit(1);
+
+  if (!existing) return false;
+  return existing.userId !== currentUserId && existing.status === "connected";
+}
+
+/**
+ * Delete business credentials by ID (Permanent deletion)
  */
 export async function deleteBusinessCredentials(id: number | string): Promise<boolean> {
   const numId = typeof id === "string" ? parseInt(id, 10) : id;
@@ -273,12 +368,14 @@ export async function deleteBusinessCredentials(id: number | string): Promise<bo
 
 export interface UserWhatsAppConnectionStatus {
   isConnected: boolean;
+  previouslyConnected: boolean;
+  status: "connected" | "disconnected" | "not_connected";
   credential?: BusinessCredential;
 }
 
 /**
  * Check whether a logged-in user is connected with WhatsApp Business API
- * Validates existence of record for user_id and non-empty credentials.
+ * Validates existence of record for user_id, non-empty credentials, and active status.
  */
 export async function checkUserWhatsAppConnected(
   userId: string
@@ -289,7 +386,8 @@ export async function checkUserWhatsAppConnected(
     credential &&
       credential.wabaId &&
       credential.phoneNumberId &&
-      credential.accessToken
+      credential.accessToken &&
+      (credential.status === "connected" || !credential.status)
   );
 }
 
@@ -300,19 +398,26 @@ export async function getUserWhatsAppConnectionStatus(
   userId: string
 ): Promise<UserWhatsAppConnectionStatus> {
   if (!userId) {
-    return { isConnected: false };
+    return { isConnected: false, previouslyConnected: false, status: "not_connected" };
   }
   const credential = await getBusinessCredentialsByUserId(userId);
-  const isConnected = Boolean(
-    credential &&
-      credential.wabaId &&
-      credential.phoneNumberId &&
-      credential.accessToken
-  );
+  if (!credential || !credential.wabaId || !credential.phoneNumberId) {
+    return {
+      isConnected: false,
+      previouslyConnected: false,
+      status: "not_connected",
+    };
+  }
+
+  const isDisconnected = credential.status === "disconnected";
+  const hasToken = Boolean(credential.accessToken?.trim());
+  const isConnected = !isDisconnected && hasToken;
 
   return {
     isConnected,
-    credential: isConnected ? credential : undefined,
+    previouslyConnected: true,
+    status: isConnected ? "connected" : "disconnected",
+    credential,
   };
 }
 

@@ -21,6 +21,7 @@ export function CustomCheckoutModal({
 }: CustomCheckoutModalProps) {
   const [isInitializing, setIsInitializing] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [errorTitle, setErrorTitle] = useState<string>("Subscription Setup Failed");
   const [isSuccess, setIsSuccess] = useState(false);
 
   if (!isOpen || !plan) return null;
@@ -49,6 +50,7 @@ export function CustomCheckoutModal({
   const handleProceed = async () => {
     setIsInitializing(true);
     setErrorMessage(null);
+    setErrorTitle("Subscription Setup Failed");
 
     try {
       // 1. Request checkout session from backend
@@ -60,6 +62,7 @@ export function CustomCheckoutModal({
 
       const session = await res.json();
       if (!res.ok || !session.success) {
+        setErrorTitle("Gateway Configuration Error");
         throw new Error(session.error || "Failed to initialize subscription checkout.");
       }
 
@@ -76,6 +79,7 @@ export function CustomCheckoutModal({
       // 2. Load Razorpay Checkout SDK
       const scriptReady = await loadRazorpayScript();
       if (!scriptReady) {
+        setErrorTitle("Connection Failed");
         throw new Error("Unable to connect to payment gateway. Please check your network connection.");
       }
 
@@ -105,6 +109,7 @@ export function CustomCheckoutModal({
 
             const verifyJson = await verifyRes.json();
             if (!verifyRes.ok || !verifyJson.success) {
+              setErrorTitle("Mandate Verification Failed");
               throw new Error(verifyJson.error || "Mandate verification failed.");
             }
 
@@ -114,6 +119,7 @@ export function CustomCheckoutModal({
               onClose();
             }, 1200);
           } catch (vErr: any) {
+            setErrorTitle("Mandate Verification Failed");
             setErrorMessage(vErr.message || "Failed to complete mandate verification.");
             setIsInitializing(false);
           }
@@ -123,6 +129,7 @@ export function CustomCheckoutModal({
       const rzp = new (window as any).Razorpay(options);
 
       rzp.on("payment.failed", (resp: any) => {
+        setErrorTitle("Payment Authorization Declined");
         setErrorMessage(resp.error?.description || "Payment mandate authorization was declined by your bank.");
         setIsInitializing(false);
       });
@@ -261,7 +268,7 @@ export function CustomCheckoutModal({
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
               </svg>
               <div>
-                <p className="font-semibold text-rose-900">Payment Authorization Declined</p>
+                <p className="font-semibold text-rose-900">{errorTitle}</p>
                 <p className="mt-0.5 text-rose-700">{errorMessage}</p>
               </div>
             </div>

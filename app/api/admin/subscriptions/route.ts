@@ -233,6 +233,159 @@ export async function POST(request: Request) {
         });
       }
 
+      case "send_alert_email": {
+        const { subscriptionId, alertType, customSubject, customNote } = body;
+        if (!subscriptionId) {
+          return NextResponse.json(
+            { success: false, error: "Subscription ID is required." },
+            { status: 400 }
+          );
+        }
+
+        // 1. Look up subscription
+        const [sub] = await db
+          .select()
+          .from(subscriptions)
+          .where(eq(subscriptions.id, subscriptionId))
+          .limit(1);
+
+        if (!sub) {
+          return NextResponse.json(
+            { success: false, error: "Subscription not found." },
+            { status: 404 }
+          );
+        }
+
+        // 2. Look up recipient user
+        const { users } = await import("@/lib/db/schema/users");
+        const [targetUser] = await db
+          .select({
+            id: users.id,
+            username: users.username,
+            email: users.email,
+          })
+          .from(users)
+          .where(eq(users.id, sub.userId))
+          .limit(1);
+
+        if (!targetUser || !targetUser.email) {
+          return NextResponse.json(
+            { success: false, error: "Tenant user email address not found." },
+            { status: 400 }
+          );
+        }
+
+        // 3. Look up plan
+        const { plans } = await import("@/lib/db/schema/plans");
+        const [targetPlan] = await db
+          .select()
+          .from(plans)
+          .where(eq(plans.id, sub.planId))
+          .limit(1);
+
+        const planName = targetPlan?.name || "Subscription Plan";
+        const isTrial = sub.status === "trialing" || !!sub.trialEndsAt;
+        const effectiveExpiry = isTrial && sub.trialEndsAt ? sub.trialEndsAt : sub.currentPeriodEnd;
+        const billingUrl = (process.env.NEXT_PUBLIC_APP_URL || "https://chatify.digitaldose.in") + "/dashboard";
+
+        // 4. Render selected email template
+        const {
+          render3DayExpiryEmail,
+          render1DayUrgentExpiryEmail,
+          renderPlanExpiredEmail,
+          renderCustomAdminNoticeEmail,
+        } = await import("@/lib/email/templates");
+        const { sendEmail } = await import("@/lib/email/mailer");
+
+        let rendered: { subject: string; html: string; text: string };
+
+        if (alertType === "1_day_urgent") {
+          rendered = render1DayUrgentExpiryEmail({
+            userName: targetUser.username || "Valued Customer",
+            planName,
+            expiryDate: effectiveExpiry,
+            billingUrl,
+            customNote,
+          });
+        } else if (alertType === "plan_expired") {
+          rendered = renderPlanExpiredEmail({
+            userName: targetUser.username || "Valued Customer",
+            planName,
+            expiryDate: effectiveExpiry,
+            billingUrl,
+            customNote,
+          });
+        } else if (alertType === "custom") {
+          rendered = renderCustomAdminNoticeEmail({
+            userName: targetUser.username || "Valued Customer",
+            subject: customSubject || `Important Notice Regarding Your ${planName}`,
+            message: customNote || "Please review your subscription details in the portal.",
+            actionUrl: billingUrl,
+            actionText: "Open Dashboard",
+          });
+        } else {
+          // Default 3-day reminder
+          rendered = render3DayExpiryEmail({
+            userName: targetUser.username || "Valued Customer",
+            planName,
+            expiryDate: effectiveExpiry,
+            billingUrl,
+            customNote,
+          });
+        }
+
+        const finalSubject = customSubject?.trim() || rendered.subject;
+
+        // 5. Dispatch email via System Mailer
+        const result = await sendEmail({
+          to: targetUser.email,
+          subject: finalSubject,
+          html: rendered.html,
+          text: rendered.text,
+          category: "subscription_alert",
+          milestone: alertType,
+          recipientUserId: targetUser.id,
+          senderAdminId: user.id,
+          metadata: {
+            subscriptionId: sub.id,
+            planName,
+            alertType,
+            customNote: customNote || null,
+          },
+        });
+
+        if (!result.success) {
+          return NextResponse.json(
+            {
+              success: false,
+              error: result.error || "Failed to dispatch email via SMTP.",
+            },
+            { status: 502 }
+          );
+        }
+
+        return NextResponse.json({
+          success: true,
+          message: `Alert email dispatched to ${targetUser.email}.`,
+          data: {
+            recipient: targetUser.email,
+            subject: finalSubject,
+            logId: result.log?.id,
+          },
+        });
+      }
+
+      case "trigger_expiry_scan": {
+        const { checkAndDispatchPlanExpiryAlerts } = await import("@/lib/cron/plan-expiry-monitor");
+        const dryRun = body.dryRun === true;
+        const result = await checkAndDispatchPlanExpiryAlerts({ dryRun });
+        return NextResponse.json({
+          success: true,
+          message: `Plan expiry scan completed. Alerted: ${result.totalAlerted}, Skipped Duplicates: ${result.totalSkippedDuplicates}`,
+          data: result,
+        });
+      }
+
       default:
         return NextResponse.json({ success: false, error: `Unknown action '${action}'.` }, { status: 400 });
     }

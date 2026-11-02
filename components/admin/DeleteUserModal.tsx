@@ -81,7 +81,7 @@ export function DeleteUserModal({
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/30 backdrop-blur-xs animate-in fade-in duration-200">
       <div
-        className="w-full max-w-lg bg-white rounded-2xl shadow-2xl border border-red-100 overflow-hidden transform transition-all animate-in zoom-in-95 duration-150"
+        className="w-full max-w-lg bg-white rounded-xl shadow-2xl border border-red-100 overflow-hidden transform transition-all animate-in zoom-in-95 duration-150"
         role="dialog"
         aria-modal="true"
         aria-labelledby="modal-title"

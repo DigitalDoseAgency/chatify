@@ -159,7 +159,7 @@ export async function POST(request: Request) {
           ]
         : undefined;
 
-    const rzpSub = await createRazorpaySubscription({
+    let rzpSub = await createRazorpaySubscription({
       planId: razorpayPlanId,
       totalCount: plan.billingCycle === "yearly" ? 10 : 120,
       quantity: 1,
@@ -173,9 +173,64 @@ export async function POST(request: Request) {
       },
     });
 
+    // Self-healing: If Razorpay rejected because plan_id does not exist on this environment
+    // (e.g. test plan ID from dev database being used with live keys, or plan was deleted on Razorpay),
+    // automatically generate a fresh plan on active Razorpay credentials and retry subscription creation.
+    if (
+      !rzpSub?.id &&
+      rzpSub?.error &&
+      (rzpSub.error.description?.toLowerCase().includes("plan") ||
+        rzpSub.error.field === "plan_id" ||
+        rzpSub.error.code === "BAD_REQUEST_ERROR")
+    ) {
+      const errDesc = rzpSub.error.description?.toLowerCase() || "";
+      if (errDesc.includes("not exist") || errDesc.includes("invalid") || rzpSub.error.field === "plan_id") {
+        console.warn(
+          `[POST /api/billing/checkout] Plan ID "${razorpayPlanId}" does not exist on active Razorpay account. Re-syncing plan entity...`
+        );
+        const newRzpPlan = await createRazorpayPlan({
+          name: plan.name,
+          description: plan.description,
+          price: parseFloat(plan.price),
+          currency: plan.currency,
+          billingCycle: plan.billingCycle,
+        });
+
+        if (newRzpPlan?.id) {
+          razorpayPlanId = newRzpPlan.id;
+          const { updatePlan } = await import("@/lib/db/queries/plans");
+          await updatePlan(plan.id, { razorpayPlanId: newRzpPlan.id });
+
+          // Retry subscription creation with the new active plan ID
+          rzpSub = await createRazorpaySubscription({
+            planId: razorpayPlanId,
+            totalCount: plan.billingCycle === "yearly" ? 10 : 120,
+            quantity: 1,
+            customerNotify: 1,
+            startAt,
+            addons,
+            notes: {
+              userId: user.id,
+              planId: plan.id,
+              trialDays: String(trialDays),
+            },
+          });
+        }
+      }
+    }
+
     if (!rzpSub?.id) {
+      const rawError = rzpSub?.error?.description || "";
+      const errorMsg = rawError
+        ? `Razorpay: ${rawError}`
+        : "Failed to create subscription session with Razorpay. Please verify gateway configuration.";
+
       return NextResponse.json(
-        { success: false, error: "Failed to create subscription session with Razorpay." },
+        {
+          success: false,
+          error: errorMsg,
+          razorpayCode: rzpSub?.error?.code,
+        },
         { status: 500 }
       );
     }

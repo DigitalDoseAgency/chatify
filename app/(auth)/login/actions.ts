@@ -187,6 +187,10 @@ export async function loginUser(formData: FormData): Promise<LoginResult> {
 
     // 10. For business users: start free trial on initial login if not already started
     let redirectTo = user.role === "admin" ? "/admin" : "/dashboard";
+    if (user.role === "admin" && user.mustChangePassword) {
+      redirectTo = "/admin/change-password";
+    }
+
     if (user.role === "business" || user.role === "user") {
       try {
         const { getUserSubscriptionStatus, startUserFreeTrial } = await import(
@@ -214,6 +218,13 @@ export async function loginUser(formData: FormData): Promise<LoginResult> {
       username: user.username,
       email: user.email,
       role: user.role,
+      adminRole: user.role === "admin" ? (user.adminRole || "super_admin") : undefined,
+      adminPermissions:
+        user.role === "admin" && Array.isArray(user.adminPermissions)
+          ? (user.adminPermissions as string[])
+          : undefined,
+      mustChangePassword:
+        user.role === "admin" ? Boolean(user.mustChangePassword) : undefined,
     };
 
     try {

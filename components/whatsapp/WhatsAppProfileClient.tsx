@@ -659,7 +659,11 @@ export default function WhatsAppProfileClient({
               </p>
             </div>
           </div>
-          <ConnectWhatsAppButton variant="secondary" className="text-xs py-2 px-4 shrink-0">
+          <ConnectWhatsAppButton
+            variant="secondary"
+            className="text-xs py-2 px-4 shrink-0"
+            isReconnecting={true}
+          >
             Reconnect WhatsApp
           </ConnectWhatsAppButton>
         </div>
@@ -1025,7 +1029,10 @@ export default function WhatsAppProfileClient({
           {!isConnected && (
             <div className="shrink-0">
               {hasActivePlan ? (
-                <ConnectWhatsAppButton hasActivePlan={true} />
+                <ConnectWhatsAppButton
+                  hasActivePlan={true}
+                  previouslyConnected={Boolean(account?.wabaId || account?.phoneNumberId)}
+                />
               ) : (
                 <Link
                   href="/plans"

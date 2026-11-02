@@ -23,10 +23,13 @@ export default function WhatsAppAccountCard({
 }: WhatsAppAccountCardProps) {
   const [isDisconnecting, startDisconnectTransition] = useTransition();
 
+  const isPreviouslyConnected = Boolean(
+    credential?.wabaId && credential?.phoneNumberId
+  );
   const isConnected = Boolean(
-    credential?.wabaId &&
-      credential?.phoneNumberId &&
+    isPreviouslyConnected &&
       credential?.accessToken &&
+      credential?.status !== "disconnected" &&
       !isTokenExpired
   );
 
@@ -77,9 +80,14 @@ export default function WhatsAppAccountCard({
               <span className="w-2 h-2 rounded-full bg-rose-500 shrink-0" />
               <span>Not Connected &bull; Subscription Plan Required</span>
             </span>
-          ) : (
-            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-amber-50 text-amber-700 border border-amber-200 self-start sm:self-auto">
+          ) : isPreviouslyConnected ? (
+            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-amber-50 text-amber-800 border border-amber-200 self-start sm:self-auto">
               <span className="w-2 h-2 rounded-full bg-amber-500 shrink-0" />
+              <span>Disconnected &bull; Reconnection Available</span>
+            </span>
+          ) : (
+            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-slate-50 text-slate-700 border border-slate-200 self-start sm:self-auto">
+              <span className="w-2 h-2 rounded-full bg-slate-400 shrink-0" />
               <span>Not Connected</span>
             </span>
           )}
@@ -138,6 +146,30 @@ export default function WhatsAppAccountCard({
                 </svg>
                 <span>Connect WhatsApp</span>
               </button>
+            </div>
+          </div>
+        ) : isPreviouslyConnected ? (
+          <div className="rounded-xl border border-emerald-200/90 bg-emerald-50/40 p-4 sm:p-5 flex flex-col md:flex-row md:items-center justify-between gap-4">
+            <div className="space-y-1 max-w-xl">
+              <div className="flex items-center gap-2">
+                <span className="h-2 w-2 rounded-full bg-emerald-500" />
+                <h4 className="text-xs font-bold text-emerald-950 uppercase tracking-wider">
+                  Previously Connected Account Found
+                </h4>
+              </div>
+              <p className="text-xs text-emerald-800 leading-relaxed">
+                Your WhatsApp Business Account (WABA: <span className="font-mono font-semibold">{credential?.wabaId}</span>
+                {credential?.displayPhoneNumber ? ` &bull; Phone: ${credential.displayPhoneNumber}` : ""}) is saved.
+                Click Reconnect WhatsApp to restore your live messages and webhooks.
+              </p>
+            </div>
+
+            <div className="shrink-0">
+              <ConnectWhatsAppButton
+                variant="primary"
+                hasActivePlan={true}
+                previouslyConnected={true}
+              />
             </div>
           </div>
         ) : (

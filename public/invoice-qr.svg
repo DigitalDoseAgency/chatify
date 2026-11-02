@@ -1,0 +1,74 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 140 140" width="140" height="140">
+  <rect width="140" height="140" fill="#ffffff" rx="8" />
+  <!-- Corner Position Detection Patterns -->
+  <!-- Top Left -->
+  <rect x="12" y="12" width="36" height="36" fill="#008069" rx="3" />
+  <rect x="18" y="18" width="24" height="24" fill="#ffffff" rx="2" />
+  <rect x="24" y="24" width="12" height="12" fill="#008069" rx="1.5" />
+  
+  <!-- Top Right -->
+  <rect x="92" y="12" width="36" height="36" fill="#008069" rx="3" />
+  <rect x="98" y="18" width="24" height="24" fill="#ffffff" rx="2" />
+  <rect x="104" y="24" width="12" height="12" fill="#008069" rx="1.5" />
+
+  <!-- Bottom Left -->
+  <rect x="12" y="92" width="36" height="36" fill="#008069" rx="3" />
+  <rect x="18" y="98" width="24" height="24" fill="#ffffff" rx="2" />
+  <rect x="24" y="104" width="12" height="12" fill="#008069" rx="1.5" />
+
+  <!-- Inner Data Matrix Cells -->
+  <g fill="#1e293b">
+    <rect x="54" y="14" width="6" height="6" />
+    <rect x="66" y="14" width="6" height="6" />
+    <rect x="78" y="14" width="6" height="6" />
+    
+    <rect x="54" y="26" width="6" height="6" />
+    <rect x="72" y="26" width="6" height="6" />
+    <rect x="60" y="38" width="6" height="6" />
+    <rect x="78" y="38" width="6" height="6" />
+
+    <rect x="14" y="54" width="6" height="6" />
+    <rect x="26" y="54" width="6" height="6" />
+    <rect x="38" y="54" width="6" height="6" />
+    <rect x="54" y="54" width="6" height="6" />
+    <rect x="66" y="54" width="6" height="6" />
+    <rect x="92" y="54" width="6" height="6" />
+    <rect x="104" y="54" width="6" height="6" />
+    <rect x="120" y="54" width="6" height="6" />
+
+    <rect x="20" y="66" width="6" height="6" />
+    <rect x="32" y="66" width="6" height="6" />
+    <rect x="54" y="66" width="6" height="6" />
+    <rect x="78" y="66" width="6" height="6" />
+    <rect x="98" y="66" width="6" height="6" />
+    <rect x="114" y="66" width="6" height="6" />
+
+    <rect x="14" y="78" width="6" height="6" />
+    <rect x="38" y="78" width="6" height="6" />
+    <rect x="60" y="78" width="6" height="6" />
+    <rect x="72" y="78" width="6" height="6" />
+    <rect x="84" y="78" width="6" height="6" />
+    <rect x="104" y="78" width="6" height="6" />
+    <rect x="120" y="78" width="6" height="6" />
+
+    <rect x="54" y="92" width="6" height="6" />
+    <rect x="72" y="92" width="6" height="6" />
+    <rect x="84" y="92" width="6" height="6" />
+    <rect x="114" y="92" width="6" height="6" />
+
+    <rect x="60" y="104" width="6" height="6" />
+    <rect x="78" y="104" width="6" height="6" />
+    <rect x="98" y="104" width="6" height="6" />
+    <rect x="120" y="104" width="6" height="6" />
+
+    <rect x="54" y="116" width="6" height="6" />
+    <rect x="66" y="116" width="6" height="6" />
+    <rect x="84" y="116" width="6" height="6" />
+    <rect x="104" y="116" width="6" height="6" />
+  </g>
+
+  <!-- Center Chatify Badge -->
+  <rect x="56" y="56" width="28" height="28" fill="#ffffff" rx="6" stroke="#e2e8f0" stroke-width="1.5" />
+  <circle cx="70" cy="70" r="10" fill="#008069" />
+  <path d="M 66 70 L 69 73 L 75 67" fill="none" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" />
+</svg>

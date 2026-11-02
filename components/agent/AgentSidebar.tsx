@@ -265,7 +265,7 @@ export default function AgentSidebar({
             <img
               src="/logo.png"
               alt="Chatify Logo"
-              className="h-9 w-9 rounded-xl object-cover shadow-md shadow-emerald-500/20 group-hover:scale-105 transition-transform shrink-0"
+              className="h-9 w-9 object-contain shadow-xs group-hover:scale-105 transition-transform shrink-0"
             />
             {!isCollapsed && (
               <div className="flex flex-col whitespace-nowrap min-w-0">

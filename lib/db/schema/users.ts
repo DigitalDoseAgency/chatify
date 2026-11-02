@@ -4,6 +4,7 @@ import {
   varchar,
   text,
   jsonb,
+  boolean,
   timestamp,
   uniqueIndex,
   index,
@@ -55,6 +56,12 @@ export const users = pgTable(
     // Outbound professional opt-out confirmation message
     optOutMessage: text("opt_out_message").default(DEFAULT_OPT_OUT_MESSAGE),
 
+    // Multi-admin fields (when role === 'admin')
+    adminRole: varchar("admin_role", { length: 50 }).$type<"super_admin" | "admin">(),
+    adminPermissions: jsonb("admin_permissions").$type<string[]>().default([]),
+    mustChangePassword: boolean("must_change_password").default(false).notNull(),
+    createdByAdminId: uuid("created_by_admin_id"),
+
     // Timestamps
     createdAt: timestamp("created_at", { withTimezone: true })
       .defaultNow()
@@ -69,6 +76,7 @@ export const users = pgTable(
     index("users_role_idx").on(table.role),
     index("users_status_idx").on(table.status),
     index("users_plan_id_idx").on(table.planId),
+    index("users_admin_role_idx").on(table.adminRole),
   ],
 );
 

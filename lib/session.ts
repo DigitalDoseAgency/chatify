@@ -90,6 +90,9 @@ export interface SessionPayload {
   email: string;
   role: string;
   tenantUserId?: string;
+  adminRole?: "super_admin" | "admin";
+  adminPermissions?: string[];
+  mustChangePassword?: boolean;
   iat: number; // Unix timestamp in seconds
   exp: number; // Unix timestamp in seconds
 }
@@ -149,6 +152,9 @@ export function createSessionToken(
     email: user.email,
     role: user.role,
     tenantUserId: user.tenantUserId,
+    adminRole: user.adminRole,
+    adminPermissions: user.adminPermissions,
+    mustChangePassword: user.mustChangePassword,
     iat: now,
     exp: now + duration,
   };
@@ -204,6 +210,9 @@ export function inspectSessionToken(token: string): TokenVerificationResult {
       email: payload.email,
       role: payload.role,
       tenantUserId: payload.tenantUserId,
+      adminRole: payload.adminRole,
+      adminPermissions: payload.adminPermissions,
+      mustChangePassword: payload.mustChangePassword,
     };
 
     // Check expiration (30 minutes of inactivity)

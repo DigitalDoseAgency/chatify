@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect, useTransition } from "react";
+import React, { useState, useEffect, useTransition, useRef } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { logoutUser } from "@/lib/auth-actions";
@@ -242,17 +242,36 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
   const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false);
   const [isLoggingOut, startLogoutTransition] = useTransition();
+  const [isUserMenuOpen, setIsUserMenuOpen] = useState(false);
+  const userMenuRef = useRef<HTMLDivElement>(null);
 
-  // Close mobile sidebar on Escape
+  // Close mobile sidebar and user menu on Escape
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
         if (isMobileSidebarOpen) setIsMobileSidebarOpen(false);
+        if (isUserMenuOpen) setIsUserMenuOpen(false);
       }
     };
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [isMobileSidebarOpen]);
+  }, [isMobileSidebarOpen, isUserMenuOpen]);
+
+  // Close user dropdown on outside click
+  useEffect(() => {
+    const handleClickOutside = (e: MouseEvent) => {
+      if (userMenuRef.current && !userMenuRef.current.contains(e.target as Node)) {
+        setIsUserMenuOpen(false);
+      }
+    };
+    if (isUserMenuOpen) {
+      document.addEventListener("mousedown", handleClickOutside);
+    }
+    return () => {
+      document.removeEventListener("mousedown", handleClickOutside);
+    };
+  }, [isUserMenuOpen]);
+
 
   const handleLogout = () => {
     cleanupSessionData();
@@ -260,6 +279,13 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
       clearUser();
       await logoutUser();
     });
+  };
+
+  const canAccess = (permission?: string) => {
+    if (!initialUser) return true;
+    if (initialUser.adminRole === "super_admin") return true;
+    if (!permission) return true;
+    return initialUser.adminPermissions?.includes(permission);
   };
 
   const navItems = [
@@ -276,80 +302,144 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
         </svg>
       ),
     },
-    {
-      href: "/admin/users",
-      label: "User Management",
-      isActive: pathname.startsWith("/admin/users"),
-      badge: usersList.length,
-      icon: <IconUsers className="w-4 h-4 shrink-0" />,
-    },
-    {
-      href: "/admin/subscriptions",
-      label: "Subscriptions",
-      isActive: pathname.startsWith("/admin/subscriptions"),
-      icon: (
-        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="w-4 h-4 shrink-0">
-          <rect width="20" height="14" x="2" y="5" rx="2" />
-          <line x1="2" x2="22" y1="10" y2="10" />
-        </svg>
-      ),
-    },
-    {
-      href: "/admin/plans",
-      label: "Plan Catalog",
-      isActive: pathname.startsWith("/admin/plans"),
-      icon: <IconCreditCard className="w-4 h-4 shrink-0" />,
-    },
-    {
-      href: "/admin/connections",
-      label: "WABA & Meta Ads",
-      isActive: pathname.startsWith("/admin/connections") || pathname.startsWith("/admin/waba"),
-      badge: metrics.connected,
-      icon: <IconMessageSquare className="w-4 h-4 shrink-0" />,
-    },
-    {
-      href: "/admin/telemetry",
-      label: "Platform Telemetry",
-      isActive: pathname.startsWith("/admin/telemetry"),
-      icon: <IconActivity className="w-4 h-4 shrink-0" />,
-    },
-    {
-      href: "/admin/tickets",
-      label: "Support Tickets",
-      isActive: pathname.startsWith("/admin/tickets"),
-      icon: (
-        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="w-4 h-4 shrink-0">
-          <path d="M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z" />
-          <path d="M13 5v2" />
-          <path d="M13 17v2" />
-          <path d="M13 11v2" />
-        </svg>
-      ),
-    },
-    {
-      href: "/admin/status",
-      label: "System Status",
-      isActive: pathname.startsWith("/admin/status"),
-      icon: <IconServer className="w-4 h-4 shrink-0" />,
-    },
-    {
-      href: "/admin/settings",
-      label: "Platform Settings",
-      isActive: pathname.startsWith("/admin/settings"),
-      icon: <IconSettings className="w-4 h-4 shrink-0" />,
-    },
+    ...(canAccess("manage_users")
+      ? [
+          {
+            href: "/admin/users",
+            label: "User Management",
+            isActive: pathname.startsWith("/admin/users"),
+            badge: usersList.length,
+            icon: <IconUsers className="w-4 h-4 shrink-0" />,
+          },
+        ]
+      : []),
+    ...(canAccess("manage_subscriptions")
+      ? [
+          {
+            href: "/admin/subscriptions",
+            label: "Subscriptions",
+            isActive: pathname.startsWith("/admin/subscriptions"),
+            icon: (
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="w-4 h-4 shrink-0">
+                <rect width="20" height="14" x="2" y="5" rx="2" />
+                <line x1="2" x2="22" y1="10" y2="10" />
+              </svg>
+            ),
+          },
+        ]
+      : []),
+    ...(canAccess("manage_subscriptions") || canAccess("view_audit_logs")
+      ? [
+          {
+            href: "/admin/email-logs",
+            label: "Email Logs",
+            isActive: pathname.startsWith("/admin/email-logs"),
+            icon: (
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="w-4 h-4 shrink-0">
+                <rect width="20" height="16" x="2" y="4" rx="2" />
+                <path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7" />
+              </svg>
+            ),
+          },
+        ]
+      : []),
+    ...(canAccess("manage_plans")
+      ? [
+          {
+            href: "/admin/plans",
+            label: "Plan Catalog",
+            isActive: pathname.startsWith("/admin/plans"),
+            icon: <IconCreditCard className="w-4 h-4 shrink-0" />,
+          },
+        ]
+      : []),
+    ...(canAccess("manage_waba")
+      ? [
+          {
+            href: "/admin/connections",
+            label: "WABA & Meta Ads",
+            isActive: pathname.startsWith("/admin/connections") || pathname.startsWith("/admin/waba"),
+            badge: metrics.connected,
+            icon: <IconMessageSquare className="w-4 h-4 shrink-0" />,
+          },
+        ]
+      : []),
+    ...(canAccess("view_telemetry")
+      ? [
+          {
+            href: "/admin/telemetry",
+            label: "Platform Telemetry",
+            isActive: pathname.startsWith("/admin/telemetry"),
+            icon: <IconActivity className="w-4 h-4 shrink-0" />,
+          },
+        ]
+      : []),
+    ...(canAccess("manage_tickets")
+      ? [
+          {
+            href: "/admin/tickets",
+            label: "Support Tickets",
+            isActive: pathname.startsWith("/admin/tickets"),
+            icon: (
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="w-4 h-4 shrink-0">
+                <path d="M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z" />
+                <path d="M13 5v2" />
+                <path d="M13 17v2" />
+                <path d="M13 11v2" />
+              </svg>
+            ),
+          },
+        ]
+      : []),
+    ...(canAccess("view_telemetry")
+      ? [
+          {
+            href: "/admin/status",
+            label: "System Status",
+            isActive: pathname.startsWith("/admin/status"),
+            icon: <IconServer className="w-4 h-4 shrink-0" />,
+          },
+        ]
+      : []),
+    ...(canAccess("manage_settings")
+      ? [
+          {
+            href: "/admin/settings",
+            label: "Platform Settings",
+            isActive: pathname.startsWith("/admin/settings"),
+            icon: <IconSettings className="w-4 h-4 shrink-0" />,
+          },
+        ]
+      : []),
     {
       href: "/admin/profile",
       label: "Admin Profile",
       isActive: pathname.startsWith("/admin/profile"),
       icon: <IconUser className="w-4 h-4 shrink-0" />,
     },
+    ...(initialUser?.adminRole === "super_admin"
+      ? [
+          {
+            href: "/admin/administrators",
+            label: "Administrators",
+            isActive: pathname.startsWith("/admin/administrators"),
+            icon: (
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="w-4 h-4 shrink-0">
+                <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+                <path d="m9 12 2 2 4-4" />
+              </svg>
+            ),
+          },
+        ]
+      : []),
   ];
 
   // Dynamic Header Title
   const getPageTitle = () => {
+    if (pathname.startsWith("/admin/administrators")) return "Administrator Management";
     if (pathname.startsWith("/admin/users")) return "User Management";
     if (pathname.startsWith("/admin/subscriptions")) return "Subscriptions & Revenue";
+    if (pathname.startsWith("/admin/email-logs")) return "Email Logs Explorer";
     if (pathname.startsWith("/admin/plans")) return "Plan Management";
     if (pathname.startsWith("/admin/connections") || pathname.startsWith("/admin/waba")) return "WABA & Meta Ads";
     if (pathname.startsWith("/admin/telemetry")) return "Platform Telemetry";
@@ -400,18 +490,28 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
             : "-translate-x-full lg:translate-x-0"
         }`}
       >
-        {/* Top Branding */}
-        <div>
-          <div className="h-16 px-4 flex items-center justify-between border-b border-slate-100">
-            <div className="flex items-center gap-3 overflow-hidden">
-              <div className="h-8 w-8 shrink-0 rounded-lg bg-[#008069] text-white flex items-center justify-center font-bold shadow-xs">
-                <IconShield className="w-4 h-4 text-white" />
-              </div>
+        {/* Top Branding & Nav */}
+        <div className="flex-1 flex flex-col min-h-0">
+          <div
+            className={`h-16 flex items-center border-b border-slate-100 transition-all ${
+              isSidebarCollapsed ? "justify-center px-2" : "justify-between px-4"
+            }`}
+          >
+            <Link
+              href="/admin"
+              className="flex items-center gap-2.5 overflow-hidden group min-w-0"
+              title="Chatify Admin"
+            >
+              <img
+                src="/logo.png"
+                alt="Chatify Logo"
+                className="h-8 w-8 object-contain shrink-0 group-hover:scale-105 transition-transform"
+              />
               {!isSidebarCollapsed && (
                 <div className="truncate">
                   <div className="flex items-center gap-1.5">
-                    <span className="font-semibold text-sm text-slate-900 tracking-tight truncate">
-                      DigitalDose
+                    <span className="font-bold text-sm text-slate-900 tracking-tight truncate">
+                      Chatify
                     </span>
                     <span className="text-[10px] font-semibold uppercase tracking-wider px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200/70">
                       Admin
@@ -422,32 +522,34 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
                   </p>
                 </div>
               )}
-            </div>
+            </Link>
 
-            {/* Desktop Collapse Toggle */}
-            <button
-              type="button"
-              onClick={() => setIsSidebarCollapsed(!isSidebarCollapsed)}
-              className="hidden lg:flex h-7 w-7 items-center justify-center rounded-md text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition cursor-pointer"
-              title={isSidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}
-            >
-              <svg
-                xmlns="http://www.w3.org/2000/svg"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                className={`w-4 h-4 transition-transform ${isSidebarCollapsed ? "rotate-180" : ""}`}
+            {/* Desktop Collapse Toggle (Top - shown when expanded) */}
+            {!isSidebarCollapsed && (
+              <button
+                type="button"
+                onClick={() => setIsSidebarCollapsed(true)}
+                className="hidden lg:flex h-7 w-7 items-center justify-center rounded-md text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition cursor-pointer"
+                title="Collapse sidebar"
               >
-                <path d="m15 18-6-6 6-6" />
-              </svg>
-            </button>
+                <svg
+                  xmlns="http://www.w3.org/2000/svg"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  className="w-4 h-4"
+                >
+                  <path d="m15 18-6-6 6-6" />
+                </svg>
+              </button>
+            )}
           </div>
 
           {/* Nav Items List with direct Next.js Links */}
-          <nav className="p-3 space-y-1">
+          <nav className="p-3 space-y-1 flex-1 overflow-y-auto">
             {navItems.map((item) => {
               return (
                 <Link
@@ -485,54 +587,29 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
           </nav>
         </div>
 
-        {/* Bottom Section: Admin Profile & Logout */}
-        <div className="p-3 border-t border-slate-100">
-          {/* Admin User Info & Logout */}
-          <div className="flex items-center justify-between gap-2">
-            <Link
-              href="/admin/profile"
-              className="flex items-center gap-2.5 overflow-hidden flex-1 group hover:bg-slate-50 p-1 rounded-lg transition"
-              title="Admin Profile Settings"
+        {/* Bottom Section: Sidebar Collapse Toggle (Icon-only) */}
+        <div className="p-2 border-t border-slate-100 hidden lg:block">
+          <button
+            type="button"
+            onClick={() => setIsSidebarCollapsed(!isSidebarCollapsed)}
+            className="w-full flex items-center justify-center h-8 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-50 transition cursor-pointer"
+            title={isSidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}
+          >
+            <svg
+              xmlns="http://www.w3.org/2000/svg"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              className={`w-4 h-4 shrink-0 transition-transform ${isSidebarCollapsed ? "rotate-180" : ""}`}
             >
-              <div className="h-7 w-7 shrink-0 rounded-full bg-slate-100 text-slate-700 border border-slate-200 flex items-center justify-center text-[11px] font-semibold group-hover:border-emerald-300 group-hover:bg-emerald-50 group-hover:text-emerald-700 transition">
-                {getInitials(initialUser.username, initialUser.email)}
-              </div>
-              {!isSidebarCollapsed && (
-                <div className="truncate text-left">
-                  <p className="text-xs font-semibold text-slate-900 truncate group-hover:text-emerald-700 transition">
-                    {initialUser.username || "Admin"}
-                  </p>
-                  <p className="text-[11px] text-slate-400 truncate">
-                    {initialUser.email}
-                  </p>
-                </div>
-              )}
-            </Link>
-
-            {/* Logout Icon Button */}
-            <button
-              type="button"
-              onClick={handleLogout}
-              disabled={isLoggingOut}
-              className="h-7 w-7 shrink-0 rounded-md text-slate-400 hover:text-red-600 hover:bg-red-50 flex items-center justify-center transition cursor-pointer disabled:opacity-50"
-              title="Sign Out"
-            >
-              <svg
-                xmlns="http://www.w3.org/2000/svg"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                className="w-4 h-4"
-              >
-                <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
-                <polyline points="16 17 21 12 16 7" />
-                <line x1="21" x2="9" y1="12" y2="12" />
-              </svg>
-            </button>
-          </div>
+              <rect width="18" height="18" x="3" y="3" rx="2" />
+              <path d="M9 3v18" />
+              <path d="m14 9-3 3 3 3" />
+            </svg>
+          </button>
         </div>
       </aside>
 
@@ -578,9 +655,9 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
             </div>
           </div>
 
-          {/* Header Action Buttons */}
+          {/* Header Action Buttons & Admin Profile */}
           <div className="flex items-center gap-2 sm:gap-3">
-            <div className="hidden sm:flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200/70 text-[11px] font-medium">
+            <div className="hidden xl:flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200/70 text-[11px] font-medium">
               <span className="relative flex h-2 w-2">
                 <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
                 <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500" />
@@ -593,12 +670,185 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
               onClick={handleRefresh}
               disabled={isRefreshing}
               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200/80 bg-white hover:bg-slate-50 text-xs font-medium text-slate-700 transition shadow-2xs cursor-pointer disabled:opacity-50"
+              title="Refresh platform data"
             >
               <IconRefresh className={`w-3.5 h-3.5 text-slate-500 ${isRefreshing ? "animate-spin text-emerald-600" : ""}`} />
-              <span>{isRefreshing ? "Syncing..." : "Sync Data"}</span>
+              <span className="hidden sm:inline">{isRefreshing ? "Syncing..." : "Sync Data"}</span>
+            </button>
+
+            {/* Subtle Divider */}
+            <div className="h-6 w-px bg-slate-200 hidden sm:block" />
+
+            {/* Admin User Details Dropdown */}
+            <div className="relative" ref={userMenuRef}>
+              <button
+                type="button"
+                onClick={() => setIsUserMenuOpen(!isUserMenuOpen)}
+                className={`flex items-center gap-2 sm:gap-2.5 p-1 sm:pl-1.5 sm:pr-2.5 sm:py-1 rounded-lg border transition cursor-pointer shadow-2xs ${
+                  isUserMenuOpen
+                    ? "border-emerald-300 bg-emerald-50/50 ring-2 ring-emerald-500/10"
+                    : "border-slate-200/80 bg-white hover:bg-slate-50"
+                }`}
+                aria-expanded={isUserMenuOpen}
+                aria-haspopup="true"
+                title="Admin Account Details"
+              >
+                <div className="relative h-7 w-7 sm:h-8 sm:w-8 shrink-0 rounded-full bg-slate-100 text-slate-700 border border-slate-200 flex items-center justify-center text-xs font-semibold">
+                  {getInitials(initialUser.username, initialUser.email)}
+                  <span className="absolute -bottom-0.5 -right-0.5 h-2 w-2 sm:h-2.5 sm:w-2.5 rounded-full bg-emerald-500 ring-2 ring-white" />
+                </div>
+                <div className="hidden sm:flex flex-col text-left leading-tight">
+                  <span className="text-xs font-semibold text-slate-900 truncate max-w-[120px]">
+                    {initialUser.username || "Admin"}
+                  </span>
+                  <span className="text-[10px] text-slate-400 capitalize">
+                    {initialUser.role || "Administrator"}
+                  </span>
+                </div>
+                <svg
+                  xmlns="http://www.w3.org/2000/svg"
+                  viewBox="0 0 20 20"
+                  fill="currentColor"
+                  className={`w-3.5 h-3.5 text-slate-400 transition-transform duration-150 ${
+                    isUserMenuOpen ? "rotate-180 text-slate-700" : ""
+                  }`}
+                >
+                  <path
+                    fillRule="evenodd"
+                    d="M5.22 8.22a.75.75 0 0 1 1.06 0L10 11.94l3.72-3.72a.75.75 0 1 1 1.06 1.06l-4.25 4.25a.75.75 0 0 1-1.06 0L5.22 9.28a.75.75 0 0 1 0-1.06Z"
+                    clipRule="evenodd"
+                  />
+                </svg>
+              </button>
+
+              {/* Dropdown Menu */}
+              {isUserMenuOpen && (
+                <div className="absolute right-0 top-full mt-2 w-72 rounded-xl bg-white border border-slate-200/90 shadow-xl z-50 animate-in fade-in zoom-in-95 duration-150 overflow-hidden divide-y divide-slate-100">
+                  {/* Admin Details Card Header */}
+                  <div className="p-4 bg-slate-50/70">
+                    <div className="flex items-center gap-3">
+                      <div className="h-10 w-10 shrink-0 rounded-full bg-slate-100 text-slate-800 border border-slate-200 flex items-center justify-center font-bold text-sm">
+                        {getInitials(initialUser.username, initialUser.email)}
+                      </div>
+                      <div className="flex-1 min-w-0">
+                        <div className="flex items-center gap-1.5">
+                          <p className="text-xs font-bold text-slate-900 truncate">
+                            {initialUser.username || "Admin"}
+                          </p>
+                          <span className="px-1.5 py-0.5 rounded text-[9px] font-semibold uppercase tracking-wider bg-emerald-50 text-emerald-700 border border-emerald-200/70">
+                            {initialUser.role || "Admin"}
+                          </span>
+                        </div>
+                        <p className="text-[11px] text-slate-500 truncate mt-0.5 font-mono">
+                          {initialUser.email}
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Nav Links */}
+                  <div className="p-1.5">
+                    <Link
+                      href="/admin/profile"
+                      onClick={() => setIsUserMenuOpen(false)}
+                      className="flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-medium text-slate-700 hover:text-slate-900 hover:bg-slate-50 transition group"
+                    >
+                      <IconUser className="w-4 h-4 text-slate-400 group-hover:text-emerald-600 transition-colors" />
+                      <div className="flex-1 text-left">
+                        <p className="font-semibold text-slate-800 group-hover:text-emerald-700 transition-colors">Admin Profile</p>
+                        <p className="text-[10px] text-slate-400">Account settings & credentials</p>
+                      </div>
+                    </Link>
+
+                    <Link
+                      href="/admin/settings"
+                      onClick={() => setIsUserMenuOpen(false)}
+                      className="flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-medium text-slate-700 hover:text-slate-900 hover:bg-slate-50 transition group"
+                    >
+                      <IconSettings className="w-4 h-4 text-slate-400 group-hover:text-emerald-600 transition-colors" />
+                      <div className="flex-1 text-left">
+                        <p className="font-semibold text-slate-800 group-hover:text-emerald-700 transition-colors">Platform Settings</p>
+                        <p className="text-[10px] text-slate-400">Environment & webhooks</p>
+                      </div>
+                    </Link>
+
+                    <Link
+                      href="/admin/telemetry"
+                      onClick={() => setIsUserMenuOpen(false)}
+                      className="flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-medium text-slate-700 hover:text-slate-900 hover:bg-slate-50 transition group"
+                    >
+                      <IconActivity className="w-4 h-4 text-slate-400 group-hover:text-emerald-600 transition-colors" />
+                      <div className="flex-1 text-left">
+                        <p className="font-semibold text-slate-800 group-hover:text-emerald-700 transition-colors">Platform Telemetry</p>
+                        <p className="text-[10px] text-slate-400">System health & latencies</p>
+                      </div>
+                    </Link>
+                  </div>
+
+                  {/* Sign Out Action */}
+                  <div className="p-1.5">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setIsUserMenuOpen(false);
+                        handleLogout();
+                      }}
+                      disabled={isLoggingOut}
+                      className="w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-medium text-slate-700 hover:text-rose-600 hover:bg-rose-50 transition cursor-pointer disabled:opacity-50 group"
+                    >
+                      <svg
+                        xmlns="http://www.w3.org/2000/svg"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="2"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        className="w-4 h-4 text-slate-400 group-hover:text-rose-600 transition-colors"
+                      >
+                        <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+                        <polyline points="16 17 21 12 16 7" />
+                        <line x1="21" x2="9" y1="12" y2="12" />
+                      </svg>
+                      <span className="font-semibold">
+                        {isLoggingOut ? "Signing out..." : "Sign Out"}
+                      </span>
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {/* Direct Quick Sign Out Button */}
+            <button
+              type="button"
+              onClick={handleLogout}
+              disabled={isLoggingOut}
+              className="h-8 w-8 sm:h-9 sm:w-9 shrink-0 rounded-lg border border-slate-200/80 bg-white hover:bg-rose-50 hover:text-rose-600 hover:border-rose-200 text-slate-400 flex items-center justify-center transition shadow-2xs cursor-pointer disabled:opacity-50"
+              title="Sign Out"
+            >
+              {isLoggingOut ? (
+                <IconRefresh className="w-4 h-4 animate-spin text-rose-600" />
+              ) : (
+                <svg
+                  xmlns="http://www.w3.org/2000/svg"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  className="w-4 h-4"
+                >
+                  <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+                  <polyline points="16 17 21 12 16 7" />
+                  <line x1="21" x2="9" y1="12" y2="12" />
+                </svg>
+              )}
             </button>
           </div>
         </header>
+
 
         {/* Dynamic Page Body */}
         <main className="flex-1 p-4 sm:p-8 max-w-7xl w-full mx-auto space-y-6">

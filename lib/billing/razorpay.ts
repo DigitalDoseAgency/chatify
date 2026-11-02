@@ -114,11 +114,28 @@ export async function createRazorpayPlan(
  */
 export async function createRazorpaySubscription(
   params: RazorpaySubscriptionParams
-): Promise<{ id: string; short_url?: string; [key: string]: unknown } | null> {
+): Promise<{
+  id?: string;
+  short_url?: string;
+  error?: {
+    code?: string;
+    description?: string;
+    field?: string;
+    source?: string;
+    step?: string;
+    reason?: string;
+  };
+  [key: string]: unknown;
+} | null> {
   const auth = getAuthHeader();
   if (!auth) {
     console.warn("[createRazorpaySubscription] Missing credentials.");
-    return null;
+    return {
+      error: {
+        code: "AUTH_MISSING",
+        description: "Missing RAZORPAY_KEY_ID or RAZORPAY_KEY_SECRET in environment.",
+      },
+    };
   }
 
   const payload: Record<string, unknown> = {
@@ -153,13 +170,23 @@ export async function createRazorpaySubscription(
     const data = await res.json();
     if (!res.ok || data.error) {
       console.error("[createRazorpaySubscription] Razorpay API Error:", data.error || data);
-      return null;
+      return {
+        error: data.error || {
+          code: "API_ERROR",
+          description: `Razorpay API error (HTTP ${res.status})`,
+        },
+      };
     }
 
     return data;
-  } catch (err) {
+  } catch (err: any) {
     console.error("[createRazorpaySubscription] Network error:", err);
-    return null;
+    return {
+      error: {
+        code: "NETWORK_ERROR",
+        description: err?.message || "Network error connecting to Razorpay",
+      },
+    };
   }
 }
 

@@ -61,6 +61,9 @@ export const tickets = pgTable(
     // Media attachment URLs (screenshots, error logs, documents)
     attachments: jsonb("attachments").$type<string[]>().default([]).notNull(),
 
+    // Optional tag identifier (e.g. 'book demo', 'lead', 'billing')
+    tag: varchar("tag", { length: 100 }),
+
     // Contextual metadata (browser info, error payload, campaign_id, etc.)
     metadata: jsonb("metadata").$type<Record<string, unknown>>(),
 
@@ -91,6 +94,7 @@ export const tickets = pgTable(
     index("tickets_category_idx").on(table.category),
     index("tickets_assigned_to_idx").on(table.assignedTo),
     index("tickets_created_at_idx").on(table.createdAt),
+    index("tickets_tag_idx").on(table.tag),
     index("tickets_user_id_status_idx").on(table.userId, table.status),
   ]
 );

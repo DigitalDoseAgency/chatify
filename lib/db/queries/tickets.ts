@@ -538,6 +538,7 @@ export async function getAdminTickets(
         ilike(tickets.ticketNumber, q),
         ilike(tickets.subject, q),
         ilike(tickets.description, q),
+        ilike(tickets.tag, q),
         ilike(requesterUser.username, q),
         ilike(requesterUser.email, q),
         ilike(requesterUser.phoneNumber, q)
@@ -568,6 +569,7 @@ export async function getAdminTickets(
       category: tickets.category,
       priority: tickets.priority,
       status: tickets.status,
+      tag: tickets.tag,
       assignedTo: tickets.assignedTo,
       attachments: tickets.attachments,
       metadata: tickets.metadata,
@@ -650,6 +652,7 @@ export async function getAdminTicketDetail(ticketId: string): Promise<{
       category: tickets.category,
       priority: tickets.priority,
       status: tickets.status,
+      tag: tickets.tag,
       assignedTo: tickets.assignedTo,
       attachments: tickets.attachments,
       metadata: tickets.metadata,

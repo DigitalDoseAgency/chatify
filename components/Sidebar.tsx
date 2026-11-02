@@ -407,7 +407,7 @@ export default function Sidebar({
             <img
               src="/logo.png"
               alt="Chatify Logo"
-              className="h-8 w-8 rounded-lg object-cover shadow-xs shadow-emerald-500/20 group-hover:scale-105 transition-transform shrink-0"
+              className="h-8 w-8 object-contain shadow-xs shadow-emerald-500/20 group-hover:scale-105 transition-transform shrink-0"
             />
             {!isCollapsed && (
               <div className="flex flex-col whitespace-nowrap min-w-0">

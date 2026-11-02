@@ -259,6 +259,27 @@ export async function DELETE(
   }
 
   try {
+    // Check if any subscriptions are referencing this plan (foreign key protection)
+    const { subscriptions } = await import("@/lib/db/schema/subscriptions");
+    const { count: countFn, eq } = await import("drizzle-orm");
+    const { db } = await import("@/lib/db");
+
+    const [subCountRow] = await db
+      .select({ count: countFn() })
+      .from(subscriptions)
+      .where(eq(subscriptions.planId, id));
+
+    const subCount = Number(subCountRow?.count) || 0;
+    if (subCount > 0) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: `Cannot delete plan "${existing.name}" because it is currently attached to ${subCount} subscription record(s). To retire this plan, please click "Disable" to deactivate it instead of deleting it.`,
+        },
+        { status: 400 }
+      );
+    }
+
     const success = await deletePlan(id);
     if (!success) {
       return NextResponse.json(

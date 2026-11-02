@@ -272,7 +272,7 @@ export default function MetaAdsConfigCard({
             />
           </div>
           <p className="text-[11px] text-slate-500">
-            WhatsApp Embedded Signup tokens do not include <code className="bg-slate-100 px-1 py-0.5 rounded text-slate-700 font-semibold">ads_management</code>. Provide a Meta System User Token or Marketing Token generated in Business Manager with <code className="bg-slate-100 px-1 py-0.5 rounded text-slate-700 font-semibold">ads_management</code> to publish ads and upload images.
+            Standard WhatsApp Login tokens do not include <code className="bg-slate-100 px-1 py-0.5 rounded text-slate-700 font-semibold">ads_management</code>. Provide a Meta System User Token or Marketing Token generated in Business Manager with <code className="bg-slate-100 px-1 py-0.5 rounded text-slate-700 font-semibold">ads_management</code> to publish ads and upload images.
           </p>
         </div>
       </div>
@@ -490,7 +490,7 @@ export default function MetaAdsConfigCard({
                 <div className="space-y-0.5">
                   <p className="font-bold">Missing ads_management permission</p>
                   <p className="text-[11px] text-amber-700 leading-relaxed">
-                    WhatsApp Embedded Signup tokens cannot upload images or publish ads to Meta Ad Accounts. Paste a Meta System User Token with <code className="font-semibold bg-amber-100 px-1 py-0.5 rounded text-amber-900">ads_management</code> in the field above to publish ads.
+                    Standard WhatsApp Login tokens cannot upload images or publish ads to Meta Ad Accounts. Paste a Meta System User Token with <code className="font-semibold bg-amber-100 px-1 py-0.5 rounded text-amber-900">ads_management</code> in the field above to publish ads.
                   </p>
                 </div>
               </div>

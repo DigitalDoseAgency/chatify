@@ -58,18 +58,27 @@ export default function Navbar({
       >
         <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
           {/* Brand */}
-          <div className="flex items-center gap-3">
-            <div className="relative block shrink-0">
-              <img
-                src="/logo.png"
-                alt="Chatify Logo"
-                className="h-9 w-9 rounded-lg object-cover border border-slate-200"
-              />
-            </div>
-            <span className="font-semibold text-base text-slate-900 tracking-tight">
+          <Link
+            href={
+              user
+                ? user.role === "agent"
+                  ? "/agent"
+                  : user.role === "admin"
+                  ? "/admin"
+                  : "/dashboard"
+                : "/"
+            }
+            className="flex items-center gap-2.5 group"
+          >
+            <img
+              src="/logo.png"
+              alt="Chatify Logo"
+              className="h-9 w-9 object-contain group-hover:scale-105 transition-transform shrink-0"
+            />
+            <span className="font-bold text-base text-slate-900 tracking-tight">
               {title || "Chatify"}
             </span>
-          </div>
+          </Link>
 
           {/* User profile & Actions */}
           <div className="flex items-center gap-3">
