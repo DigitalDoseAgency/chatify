@@ -149,7 +149,8 @@ export function formatMetaErrorMessage(err: {
 export async function sendWhatsAppTextMessage(
   params: SendTextMessageParams,
 ): Promise<MetaSendResult> {
-  const { phoneNumberId, accessToken, to, text, replyToMessageId, previewUrl } = params;
+  const { phoneNumberId, accessToken, to, text, replyToMessageId, previewUrl } =
+    params;
 
   if (!phoneNumberId || !accessToken) {
     return {
@@ -175,7 +176,8 @@ export async function sendWhatsAppTextMessage(
   }
 
   const containsUrl = /(https?:\/\/[^\s]+)/i.test(text);
-  const shouldPreviewUrl = typeof previewUrl === "boolean" ? previewUrl : containsUrl;
+  const shouldPreviewUrl =
+    typeof previewUrl === "boolean" ? previewUrl : containsUrl;
 
   const url = `https://graph.facebook.com/${META_API_VERSION}/${phoneNumberId}/messages`;
   const payload: Record<string, unknown> = {
@@ -278,7 +280,7 @@ export async function sendWhatsAppTemplateMessage(
     phoneNumberId,
     category,
     true,
-    META_API_VERSION
+    META_API_VERSION,
   );
 
   // Normalize any relative media links (e.g., /api/medias/...) in components to absolute public URLs
@@ -331,7 +333,8 @@ export async function sendWhatsAppTemplateMessage(
   });
 
   const isMarketing =
-    typeof category === "string" && category.trim().toUpperCase() === "MARKETING";
+    typeof category === "string" &&
+    category.trim().toUpperCase() === "MARKETING";
 
   const payload: Record<string, unknown> = {
     messaging_product: "whatsapp",
@@ -347,7 +350,11 @@ export async function sendWhatsAppTemplateMessage(
     },
   };
 
-  if (isMarketing && optimizationSpec && typeof optimizationSpec.bidAmount === "number") {
+  if (
+    isMarketing &&
+    optimizationSpec &&
+    typeof optimizationSpec.bidAmount === "number"
+  ) {
     payload.optimization_spec = {
       bid_strategy: optimizationSpec.bidStrategy || "LOWEST_COST_WITH_BID_CAP",
       bid_amount: optimizationSpec.bidAmount,
@@ -447,10 +454,12 @@ const EXTENSION_MAP: Record<string, string> = {
 export function normalizeMetaMimeType(
   rawMimeType?: string,
   filename?: string,
-  mediaType?: "image" | "video" | "audio" | "document" | "sticker" | string
+  mediaType?: "image" | "video" | "audio" | "document" | "sticker" | string,
 ): string {
   const cleanMime = (rawMimeType || "").split(";")[0].trim().toLowerCase();
-  const ext = filename ? filename.split("?")[0].split(".").pop()?.toLowerCase() || "" : "";
+  const ext = filename
+    ? filename.split("?")[0].split(".").pop()?.toLowerCase() || ""
+    : "";
 
   // 1. Audio normalizations (Meta accepts: audio/aac, audio/mp4, audio/mpeg, audio/amr, audio/ogg)
   if (
@@ -458,19 +467,39 @@ export function normalizeMetaMimeType(
     cleanMime.startsWith("audio/") ||
     ["mp3", "m4a", "aac", "amr", "ogg", "opus", "wav"].includes(ext)
   ) {
-    if (ext === "mp3" || cleanMime === "audio/mp3" || cleanMime === "audio/mpeg3" || cleanMime === "audio/x-mpeg-3" || cleanMime === "audio/mpeg") {
+    if (
+      ext === "mp3" ||
+      cleanMime === "audio/mp3" ||
+      cleanMime === "audio/mpeg3" ||
+      cleanMime === "audio/x-mpeg-3" ||
+      cleanMime === "audio/mpeg"
+    ) {
       return "audio/mpeg";
     }
-    if (ext === "m4a" || cleanMime === "audio/m4a" || cleanMime === "audio/x-m4a" || (ext === "mp4" && mediaType === "audio")) {
+    if (
+      ext === "m4a" ||
+      cleanMime === "audio/m4a" ||
+      cleanMime === "audio/x-m4a" ||
+      (ext === "mp4" && mediaType === "audio")
+    ) {
       return "audio/mp4";
     }
-    if (ext === "aac" || cleanMime === "audio/aac" || cleanMime === "audio/x-aac") {
+    if (
+      ext === "aac" ||
+      cleanMime === "audio/aac" ||
+      cleanMime === "audio/x-aac"
+    ) {
       return "audio/aac";
     }
     if (ext === "amr" || cleanMime === "audio/amr") {
       return "audio/amr";
     }
-    if (ext === "ogg" || ext === "opus" || cleanMime === "audio/ogg" || cleanMime === "audio/opus") {
+    if (
+      ext === "ogg" ||
+      ext === "opus" ||
+      cleanMime === "audio/ogg" ||
+      cleanMime === "audio/opus"
+    ) {
       return "audio/ogg";
     }
     if (cleanMime === "audio/mp4") {
@@ -493,7 +522,12 @@ export function normalizeMetaMimeType(
     cleanMime.startsWith("video/") ||
     ["mp4", "3gp", "3gpp"].includes(ext)
   ) {
-    if (ext === "3gp" || ext === "3gpp" || cleanMime === "video/3gpp" || cleanMime === "video/3gp") {
+    if (
+      ext === "3gp" ||
+      ext === "3gpp" ||
+      cleanMime === "video/3gpp" ||
+      cleanMime === "video/3gp"
+    ) {
       return "video/3gpp";
     }
     if (ext === "mp4" || cleanMime === "video/mp4" || mediaType === "video") {
@@ -508,7 +542,13 @@ export function normalizeMetaMimeType(
     ["jpg", "jpeg", "png"].includes(ext)
   ) {
     if (ext === "png" || cleanMime === "image/png") return "image/png";
-    if (ext === "jpg" || ext === "jpeg" || cleanMime === "image/jpeg" || cleanMime === "image/jpg") return "image/jpeg";
+    if (
+      ext === "jpg" ||
+      ext === "jpeg" ||
+      cleanMime === "image/jpeg" ||
+      cleanMime === "image/jpg"
+    )
+      return "image/jpeg";
   }
 
   // 4. Sticker normalizations (Meta accepts: image/webp)
@@ -517,26 +557,33 @@ export function normalizeMetaMimeType(
   }
 
   // 5. Document normalizations
-  if (ext === "pdf" || cleanMime === "application/pdf") return "application/pdf";
+  if (ext === "pdf" || cleanMime === "application/pdf")
+    return "application/pdf";
   if (ext === "txt" || cleanMime === "text/plain") return "text/plain";
-  if (ext === "doc" || cleanMime === "application/msword") return "application/msword";
+  if (ext === "doc" || cleanMime === "application/msword")
+    return "application/msword";
   if (
     ext === "docx" ||
-    cleanMime === "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+    cleanMime ===
+      "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
   ) {
     return "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
   }
-  if (ext === "xls" || cleanMime === "application/vnd.ms-excel") return "application/vnd.ms-excel";
+  if (ext === "xls" || cleanMime === "application/vnd.ms-excel")
+    return "application/vnd.ms-excel";
   if (
     ext === "xlsx" ||
-    cleanMime === "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+    cleanMime ===
+      "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
   ) {
     return "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
   }
-  if (ext === "ppt" || cleanMime === "application/vnd.ms-powerpoint") return "application/vnd.ms-powerpoint";
+  if (ext === "ppt" || cleanMime === "application/vnd.ms-powerpoint")
+    return "application/vnd.ms-powerpoint";
   if (
     ext === "pptx" ||
-    cleanMime === "application/vnd.openxmlformats-officedocument.presentationml.presentation"
+    cleanMime ===
+      "application/vnd.openxmlformats-officedocument.presentationml.presentation"
   ) {
     return "application/vnd.openxmlformats-officedocument.presentationml.presentation";
   }
@@ -649,7 +696,6 @@ export interface SendTypingIndicatorParams {
   messageId: string;
 }
 
-
 export interface UploadMediaParams {
   phoneNumberId: string;
   accessToken: string;
@@ -663,11 +709,11 @@ export interface UploadMediaParams {
  * Meta Cloud API v26.0 File Size Limits
  */
 export const META_MEDIA_LIMITS = {
-  IMAGE_MAX_BYTES: 5 * 1024 * 1024,      // 5 MB
-  AUDIO_MAX_BYTES: 16 * 1024 * 1024,     // 16 MB
-  VIDEO_MAX_BYTES: 16 * 1024 * 1024,     // 16 MB
+  IMAGE_MAX_BYTES: 5 * 1024 * 1024, // 5 MB
+  AUDIO_MAX_BYTES: 16 * 1024 * 1024, // 16 MB
+  VIDEO_MAX_BYTES: 16 * 1024 * 1024, // 16 MB
   DOCUMENT_MAX_BYTES: 100 * 1024 * 1024, // 100 MB
-  STICKER_MAX_BYTES: 500 * 1024,         // 500 KB (max for animated, static is 100 KB)
+  STICKER_MAX_BYTES: 500 * 1024, // 500 KB (max for animated, static is 100 KB)
 };
 
 /**
@@ -676,16 +722,20 @@ export const META_MEDIA_LIMITS = {
 export function validateMediaConstraints(
   fileBuffer: Buffer | Uint8Array,
   mimeType: string,
-  mediaType?: string
+  mediaType?: string,
 ): { valid: boolean; error?: string } {
   const size = fileBuffer.byteLength || (fileBuffer as Buffer).length;
   const cleanMime = normalizeMetaMimeType(mimeType, undefined, mediaType);
 
-  const isImage = mediaType === "image" || (cleanMime.startsWith("image/") && cleanMime !== "image/webp");
+  const isImage =
+    mediaType === "image" ||
+    (cleanMime.startsWith("image/") && cleanMime !== "image/webp");
   const isAudio = mediaType === "audio" || cleanMime.startsWith("audio/");
   const isVideo = mediaType === "video" || cleanMime.startsWith("video/");
   const isSticker = mediaType === "sticker" || cleanMime === "image/webp";
-  const isDoc = mediaType === "document" || (!isImage && !isAudio && !isVideo && !isSticker);
+  const isDoc =
+    mediaType === "document" ||
+    (!isImage && !isAudio && !isVideo && !isSticker);
 
   if (isImage && size > META_MEDIA_LIMITS.IMAGE_MAX_BYTES) {
     return {
@@ -730,18 +780,38 @@ export function validateMediaConstraints(
  */
 export async function uploadMediaToMeta(
   params: UploadMediaParams,
-): Promise<{ success: boolean; mediaId?: string; error?: string; errorCode?: number }> {
-  const { phoneNumberId, accessToken, fileBuffer, mimeType, filename, mediaType } = params;
+): Promise<{
+  success: boolean;
+  mediaId?: string;
+  error?: string;
+  errorCode?: number;
+}> {
+  const {
+    phoneNumberId,
+    accessToken,
+    fileBuffer,
+    mimeType,
+    filename,
+    mediaType,
+  } = params;
 
   if (!phoneNumberId || !accessToken) {
     return { success: false, error: "Missing phoneNumberId or accessToken" };
   }
 
   // Normalize mime type for Meta media upload
-  const normalizedMimeType = normalizeMetaMimeType(mimeType, filename, mediaType);
+  const normalizedMimeType = normalizeMetaMimeType(
+    mimeType,
+    filename,
+    mediaType,
+  );
 
   // Pre-flight validation against Meta constraints
-  const validation = validateMediaConstraints(fileBuffer, normalizedMimeType, mediaType);
+  const validation = validateMediaConstraints(
+    fileBuffer,
+    normalizedMimeType,
+    mediaType,
+  );
   if (!validation.valid) {
     return { success: false, error: validation.error };
   }
@@ -772,10 +842,7 @@ export async function uploadMediaToMeta(
       const code = err.code || res.status;
       const msg = formatMetaErrorMessage(err);
 
-      console.error(
-        `[Meta Media Upload Error ${code}]:`,
-        msg,
-      );
+      console.error(`[Meta Media Upload Error ${code}]:`, msg);
       return { success: false, error: msg, errorCode: code };
     }
 
@@ -1128,8 +1195,6 @@ export async function triggerAITypingIndicator(
 ): Promise<boolean> {
   return sendWhatsAppTypingIndicator(params);
 }
-
-
 
 export {
   buildSingleProductMessage,
