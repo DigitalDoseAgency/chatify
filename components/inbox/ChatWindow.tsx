@@ -206,7 +206,9 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
 
       {/* Message History List */}
       <MessageList
+        conversationId={conversation.id}
         messages={messages}
+        loadingMessages={loadingMessages}
         loadingOlder={loadingOlder}
         hasMoreOlder={hasMoreOlder}
         onLoadOlder={onLoadOlder}

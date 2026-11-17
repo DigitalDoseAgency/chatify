@@ -85,6 +85,7 @@ export interface MediaAttachment {
   filename?: string;
   duration?: number;
   mediaId?: string;
+  isVoiceNote?: boolean;
 }
 
 /**

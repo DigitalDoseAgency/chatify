@@ -530,7 +530,7 @@ export const MessageBubble: React.FC<MessageBubbleProps> = ({
                   </div>
                 )}
               </div>
-            ) : message.messageType === "audio" || message.mediaMimeType?.startsWith("audio/") ? (
+            ) : message.messageType === "audio" || message.mediaMimeType?.startsWith("audio/") || /\.(mp3|m4a|aac|amr|ogg|opus|wav)$/i.test(message.mediaUrl || "") ? (
               <div className="p-2">
                 <VoiceMessagePlayer
                   src={message.mediaUrl}
@@ -538,7 +538,7 @@ export const MessageBubble: React.FC<MessageBubbleProps> = ({
                   isOutbound={isOutbound}
                 />
               </div>
-            ) : message.mediaMimeType?.startsWith("video/") ? (
+            ) : message.messageType === "video" || message.mediaMimeType?.startsWith("video/") || /\.(mp4|3gp|webm)$/i.test(message.mediaUrl || "") ? (
               <video
                 controls
                 src={message.mediaUrl}

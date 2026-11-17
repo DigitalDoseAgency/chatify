@@ -11,6 +11,7 @@ interface ConnectWhatsAppButtonProps {
   hasActivePlan?: boolean;
   previouslyConnected?: boolean;
   isReconnecting?: boolean;
+  forceOAuth?: boolean;
   onSuccess?: () => void;
   onError?: (error: string) => void;
 }
@@ -22,6 +23,7 @@ export default function ConnectWhatsAppButton({
   hasActivePlan = true,
   previouslyConnected,
   isReconnecting,
+  forceOAuth = false,
   onSuccess,
   onError,
 }: ConnectWhatsAppButtonProps) {
@@ -70,9 +72,10 @@ export default function ConnectWhatsAppButton({
     }
 
     // Step A: Fast-Path Reconnection Check
-    // If account was previously connected, attempt server-side verification first.
+    // If account was previously connected and user didn't explicitly request fresh OAuth,
+    // attempt server-side verification first.
     // If the existing token & WABA/phone assets remain valid, restore without redirecting.
-    if (isPrevConnected || isReconnecting) {
+    if (!forceOAuth && (isPrevConnected || isReconnecting)) {
       setIsCheckingReconnect(true);
       setStatusMessage("Checking existing connection...");
 
@@ -94,21 +97,10 @@ export default function ConnectWhatsAppButton({
           return;
         }
 
-        // If existing assets are inaccessible, inform user actionably
-        if (reconnectData.accountInaccessible) {
-          const inaccMsg =
-            reconnectData.error ||
-            "Previously connected WhatsApp account is no longer accessible on Meta. Please re-authorize.";
-          setErrorMessage(inaccMsg);
-          onError?.(inaccMsg);
-          setIsCheckingReconnect(false);
-          setStatusMessage(null);
-          return;
-        }
-
-        if (reconnectData.requireReauth || reconnectData.previousAccount) {
-          setStatusMessage("Redirecting to Facebook for authorization...");
-        }
+        // If existing assets are inaccessible or require reauth, fall through to Facebook OAuth
+        // instead of stranding the user on an error screen.
+        console.warn("[Reconnect Check]: Account requires re-authorization, falling through to Facebook OAuth...");
+        setStatusMessage("Redirecting to Facebook for authorization...");
       } catch (err) {
         console.warn("[Reconnect Check]: Failed server check, falling back to Facebook redirect:", err);
       } finally {
@@ -122,6 +114,10 @@ export default function ConnectWhatsAppButton({
       try {
         await connectWhatsAppWithFacebookAction();
       } catch (err: unknown) {
+        if ((err as any)?.message === "NEXT_REDIRECT" || (err as any)?.digest?.startsWith("NEXT_REDIRECT")) {
+          // Next.js redirect in server action throws NEXT_REDIRECT - this is expected behavior
+          return;
+        }
         const errText =
           err instanceof Error ? err.message : "Redirect to Facebook failed.";
         setErrorMessage(errText);

@@ -451,22 +451,29 @@ export async function updateWhatsAppCommerceSettings(
   settings: Partial<MetaCommerceSettings>,
   accessToken: string
 ): Promise<{ success: boolean }> {
-  const params = new URLSearchParams();
+  const formBody = new URLSearchParams();
   if (settings.is_cart_enabled !== undefined) {
-    params.set("is_cart_enabled", String(settings.is_cart_enabled));
+    formBody.set("is_cart_enabled", String(settings.is_cart_enabled));
   }
   if (settings.is_catalog_visible !== undefined) {
-    params.set("is_catalog_visible", String(settings.is_catalog_visible));
+    formBody.set("is_catalog_visible", String(settings.is_catalog_visible));
   }
 
-  const url = `https://graph.facebook.com/${META_API_VERSION}/${phoneNumberId}/whatsapp_commerce_settings?${params.toString()}`;
+  // Meta Graph API POST /{phone-number-id}/whatsapp_commerce_settings accepts parameters
+  // via URL query string and/or form-urlencoded body. We include both along with access_token
+  // to ensure full compatibility across Graph API versions and reverse proxy configurations.
+  const queryParams = new URLSearchParams(formBody);
+  queryParams.set("access_token", accessToken);
+
+  const url = `https://graph.facebook.com/${META_API_VERSION}/${phoneNumberId}/whatsapp_commerce_settings?${queryParams.toString()}`;
   const res = await fetch(url, {
     method: "POST",
     headers: {
-      "Content-Type": "application/json",
+      "Content-Type": "application/x-www-form-urlencoded",
       Authorization: `Bearer ${accessToken}`,
       Accept: "application/json",
     },
+    body: formBody.toString(),
   });
 
   const json = await res.json();

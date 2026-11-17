@@ -349,7 +349,8 @@ export default function Sidebar({
     credential &&
     credential.wabaId &&
     credential.phoneNumberId &&
-    credential.accessToken,
+    credential.accessToken &&
+    credential.status !== "disconnected",
   );
 
   const phoneSnippet = credential?.phoneNumberId

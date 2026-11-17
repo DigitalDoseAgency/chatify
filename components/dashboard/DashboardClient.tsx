@@ -36,6 +36,7 @@ export default function DashboardClient({
       credential.wabaId &&
       credential.phoneNumberId &&
       credential.accessToken &&
+      credential.status !== "disconnected" &&
       !isTokenExpired
   );
 

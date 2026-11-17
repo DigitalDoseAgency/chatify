@@ -18,6 +18,7 @@ import {
   sendWhatsAppReactionMessage,
   uploadMediaToMeta,
   isCustomerServiceWindowActive,
+  normalizeMetaMimeType,
 } from "@/lib/meta/whatsapp-messaging";
 import { readMediaFile, saveMediaFile } from "@/lib/media-storage";
 import { convertToWhatsAppVoiceNote, WHATSAPP_VOICE_SPEC } from "@/lib/audio/voice-converter";
@@ -52,6 +53,8 @@ export async function POST(req: NextRequest) {
       contactsData,
       reactionData,
       previewUrl,
+      isVoiceNote,
+      voice,
     } = body;
 
     const convId = parseInt(conversationId, 10);
@@ -251,10 +254,27 @@ export async function POST(req: NextRequest) {
         replyToMessageId,
       });
     } else if (mediaUrl || mediaId) {
-      const resolvedMediaType = (mediaType || "image") as "image" | "video" | "audio" | "document" | "sticker";
+      const originalExt = (filename || mediaUrl || "").split("?")[0].split(".").pop()?.toLowerCase() || "";
+      let resolvedMediaType = (mediaType || "image") as "image" | "video" | "audio" | "document" | "sticker";
+
+      // If mediaType was default or missing, infer accurately from file extension
+      if (!mediaType || mediaType === "image") {
+        if (["mp3", "m4a", "aac", "amr", "ogg", "opus", "wav"].includes(originalExt)) {
+          resolvedMediaType = "audio";
+        } else if (["mp4", "3gp"].includes(originalExt)) {
+          resolvedMediaType = mediaType === "audio" ? "audio" : "video";
+        }
+      }
+
+      // Distinguish voice notes (PTT) from standard audio files:
+      // WhatsApp voice notes (PTT) show waveform/mic and MUST be audio/ogg; codecs=opus.
+      // Standard audio files (.mp3, .m4a, etc.) are played with an audio player bar and MUST have voice: false.
+      const explicitVoiceNote = typeof isVoiceNote === "boolean" ? isVoiceNote : (typeof voice === "boolean" ? voice : undefined);
+      const isRecordedVoice = (filename || "").toLowerCase().startsWith("voice-note-");
+      const isVoice = resolvedMediaType === "audio" && (explicitVoiceNote !== undefined ? explicitVoiceNote : isRecordedVoice);
+
       messageType = resolvedMediaType;
-      const isVoiceNote = resolvedMediaType === "audio";
-      messageContent = message?.trim() || (isVoiceNote ? "Voice Note" : `[${resolvedMediaType.toUpperCase()}]`);
+      messageContent = message?.trim() || (isVoice ? "Voice Note" : `[${resolvedMediaType.toUpperCase()}]`);
 
       if (mediaId) {
         metaMediaId = mediaId;
@@ -263,11 +283,11 @@ export async function POST(req: NextRequest) {
         const fileData = await readMediaFile(localFilename);
         if (fileData) {
           let uploadBuffer = fileData.data;
-          let uploadMimeType = mediaMimeType || (isVoiceNote ? WHATSAPP_VOICE_SPEC.MIME_TYPE : "application/octet-stream");
           let uploadFilename = filename || localFilename;
+          let uploadMimeType = normalizeMetaMimeType(mediaMimeType, uploadFilename, resolvedMediaType);
 
-          // If it's a voice message, transcode into WhatsApp-compliant Ogg Opus mono audio
-          if (isVoiceNote) {
+          // Only transcode to Ogg Opus mono if it is explicitly a voice note recording (PTT)
+          if (isVoice) {
             try {
               const converted = await convertToWhatsAppVoiceNote(fileData.data, uploadFilename);
               await saveMediaFile(converted.buffer, converted.filename);
@@ -310,7 +330,7 @@ export async function POST(req: NextRequest) {
         type: resolvedMediaType,
         mediaUrl: metaMediaId ? undefined : mediaUrl,
         mediaId: metaMediaId,
-        voice: isVoiceNote,
+        voice: isVoice,
         caption: captionText,
         filename,
         replyToMessageId,

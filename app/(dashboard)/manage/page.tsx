@@ -37,7 +37,8 @@ export default async function ManagePage() {
     credential &&
       credential.wabaId &&
       credential.phoneNumberId &&
-      credential.accessToken
+      credential.accessToken &&
+      credential.status !== "disconnected"
   );
 
   let initialProfile = null;

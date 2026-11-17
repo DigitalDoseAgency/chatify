@@ -15,7 +15,7 @@ export interface LandingHeaderProps {
 export interface SolutionSubOption {
   name: string;
   href: string;
-  description: string;
+  description?: string;
   icon: React.ReactNode;
   iconBg: string;
 }
@@ -24,8 +24,6 @@ export const SOLUTIONS_BY_TEAM: SolutionSubOption[] = [
   {
     name: "Marketing",
     href: "/solutions?tab=marketing",
-    description:
-      "Promotional campaigns, broadcast catalogs & customer retargeting",
     iconBg: "bg-purple-50 text-purple-600 border-purple-200/80",
     icon: (
       <svg
@@ -43,8 +41,6 @@ export const SOLUTIONS_BY_TEAM: SolutionSubOption[] = [
   {
     name: "Sales & CRM",
     href: "/solutions?tab=sales",
-    description:
-      "Instant Click-to-WhatsApp ads, lead routing & qualification pipelines",
     iconBg: "bg-emerald-50 text-emerald-700 border-emerald-200/80",
     icon: (
       <svg
@@ -63,8 +59,6 @@ export const SOLUTIONS_BY_TEAM: SolutionSubOption[] = [
   {
     name: "Customer Support",
     href: "/solutions?tab=support",
-    description:
-      "24/7 automated FAQ bots, multi-agent shared inbox & ticket routing",
     iconBg: "bg-blue-50 text-blue-700 border-blue-200/80",
     icon: (
       <svg
@@ -85,8 +79,6 @@ export const SOLUTIONS_BY_INDUSTRY: SolutionSubOption[] = [
   {
     name: "E-commerce",
     href: "/solutions?tab=e-commerce",
-    description:
-      "Abandoned cart recovery, order dispatch alerts & automated COD verification",
     iconBg: "bg-teal-50 text-teal-700 border-teal-200/80",
     icon: (
       <svg
@@ -105,8 +97,6 @@ export const SOLUTIONS_BY_INDUSTRY: SolutionSubOption[] = [
   {
     name: "Healthcare",
     href: "/solutions?tab=healthcare",
-    description:
-      "Automated doctor appointments, consultation bookings & lab report delivery",
     iconBg: "bg-emerald-50 text-[#075e54] border-emerald-200/80",
     icon: (
       <svg
@@ -124,8 +114,6 @@ export const SOLUTIONS_BY_INDUSTRY: SolutionSubOption[] = [
   {
     name: "E-learning",
     href: "/solutions?tab=e-learning",
-    description:
-      "Course enrollment alerts, webinar links & automated student reminders",
     iconBg: "bg-amber-50 text-amber-700 border-amber-200/80",
     icon: (
       <svg
@@ -143,8 +131,6 @@ export const SOLUTIONS_BY_INDUSTRY: SolutionSubOption[] = [
   {
     name: "Marketing Agency",
     href: "/solutions?tab=marketing-agency",
-    description:
-      "Multi-client workspace management, client analytics & agency broadcasts",
     iconBg: "bg-rose-50 text-rose-700 border-rose-200/80",
     icon: (
       <svg
@@ -335,16 +321,13 @@ export default function LandingHeader({
                   {/* Solutions Mega Dropdown Popover */}
                   {isSolutionsOpen && (
                     <div className="absolute top-full left-1/2 -translate-x-1/2 pt-2.5 z-50">
-                      <div className="w-[680px] rounded-2xl bg-white border border-slate-200/90 shadow-2xl p-5 text-left">
-                        <div className="grid grid-cols-2 gap-6">
+                      <div className="w-[520px] rounded-2xl bg-white border border-slate-200/90 shadow-2xl p-4 sm:p-5 text-left">
+                        <div className="grid grid-cols-2 gap-5">
                           {/* Left Column: By Team */}
-                          <div className="space-y-3">
+                          <div className="space-y-2.5">
                             <div className="flex items-center justify-between pb-1.5 border-b border-slate-100">
                               <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
                                 By Team
-                              </span>
-                              <span className="text-[10px] font-semibold text-emerald-800 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200/60">
-                                3 Roles
                               </span>
                             </div>
                             <div className="space-y-1">
@@ -353,50 +336,26 @@ export default function LandingHeader({
                                   key={sub.name}
                                   href={sub.href}
                                   onClick={() => setIsSolutionsOpen(false)}
-                                  className="flex items-start gap-3 p-2.5 rounded-xl hover:bg-slate-50 transition-colors group cursor-pointer"
+                                  className="flex items-center gap-3 p-2 rounded-xl hover:bg-slate-50 transition-colors group cursor-pointer"
                                 >
                                   <div
-                                    className={`w-9 h-9 rounded-xl ${sub.iconBg} border flex items-center justify-center shrink-0 text-base shadow-2xs group-hover:scale-105 transition-transform`}
+                                    className={`w-8 h-8 rounded-lg ${sub.iconBg} border flex items-center justify-center shrink-0 shadow-2xs group-hover:scale-105 transition-transform`}
                                   >
                                     {sub.icon}
                                   </div>
-                                  <div>
-                                    <div className="text-xs font-bold text-slate-900 group-hover:text-[#075e54] transition-colors leading-tight">
-                                      {sub.name}
-                                    </div>
-                                    <p className="text-[11px] text-slate-500 leading-snug mt-0.5 line-clamp-2">
-                                      {sub.description}
-                                    </p>
-                                  </div>
+                                  <span className="text-xs font-semibold text-slate-800 group-hover:text-[#075e54] transition-colors leading-tight">
+                                    {sub.name}
+                                  </span>
                                 </Link>
                               ))}
-                            </div>
-
-                            {/* Left Column Bottom Balance Card */}
-                            <div className="pt-1.5">
-                              <Link
-                                href="/solutions#department-section"
-                                onClick={() => setIsSolutionsOpen(false)}
-                                className="flex items-center justify-between px-3 py-2 rounded-xl bg-slate-50 hover:bg-emerald-50/70 border border-slate-200/60 transition-colors group"
-                              >
-                                <span className="text-[11px] font-semibold text-slate-600 group-hover:text-[#075e54]">
-                                  Need custom department logic?
-                                </span>
-                                <span className="text-[11px] font-bold text-[#075e54]">
-                                  View Suite ➔
-                                </span>
-                              </Link>
                             </div>
                           </div>
 
                           {/* Right Column: By Industry */}
-                          <div className="space-y-3 border-l border-slate-100 pl-6">
+                          <div className="space-y-2.5 border-l border-slate-100 pl-5">
                             <div className="flex items-center justify-between pb-1.5 border-b border-slate-100">
                               <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
                                 By Industry
-                              </span>
-                              <span className="text-[10px] font-semibold text-emerald-800 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200/60">
-                                4 Verticals
                               </span>
                             </div>
                             <div className="space-y-1">
@@ -405,41 +364,20 @@ export default function LandingHeader({
                                   key={sub.name}
                                   href={sub.href}
                                   onClick={() => setIsSolutionsOpen(false)}
-                                  className="flex items-start gap-3 p-2.5 rounded-xl hover:bg-slate-50 transition-colors group cursor-pointer"
+                                  className="flex items-center gap-3 p-2 rounded-xl hover:bg-slate-50 transition-colors group cursor-pointer"
                                 >
                                   <div
-                                    className={`w-9 h-9 rounded-xl ${sub.iconBg} border flex items-center justify-center shrink-0 text-base shadow-2xs group-hover:scale-105 transition-transform`}
+                                    className={`w-8 h-8 rounded-lg ${sub.iconBg} border flex items-center justify-center shrink-0 shadow-2xs group-hover:scale-105 transition-transform`}
                                   >
                                     {sub.icon}
                                   </div>
-                                  <div>
-                                    <div className="text-xs font-bold text-slate-900 group-hover:text-[#075e54] transition-colors leading-tight">
-                                      {sub.name}
-                                    </div>
-                                    <p className="text-[11px] text-slate-500 leading-snug mt-0.5 line-clamp-2">
-                                      {sub.description}
-                                    </p>
-                                  </div>
+                                  <span className="text-xs font-semibold text-slate-800 group-hover:text-[#075e54] transition-colors leading-tight">
+                                    {sub.name}
+                                  </span>
                                 </Link>
                               ))}
                             </div>
                           </div>
-                        </div>
-
-                        {/* Dropdown Bottom Banner */}
-                        <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between text-xs">
-                          <div className="flex items-center gap-1.5 text-slate-500 font-medium">
-                            <span className="w-1.5 h-1.5 rounded-full bg-[#25d366]" />
-                            <span>Official Meta Cloud API • Zero Per-Message Markup</span>
-                          </div>
-                          <Link
-                            href="/solutions"
-                            onClick={() => setIsSolutionsOpen(false)}
-                            className="font-bold text-[#075e54] hover:text-[#064e46] hover:underline inline-flex items-center gap-1"
-                          >
-                            <span>Explore All Solutions</span>
-                            <span>➔</span>
-                          </Link>
                         </div>
                       </div>
                     </div>
@@ -670,12 +608,7 @@ export default function LandingHeader({
                                 >
                                   {sub.icon}
                                 </div>
-                                <div className="text-left">
-                                  <div>{sub.name}</div>
-                                  <div className="text-[10px] text-slate-400 font-normal line-clamp-1">
-                                    {sub.description}
-                                  </div>
-                                </div>
+                                <span>{sub.name}</span>
                               </Link>
                             ))}
                           </div>
@@ -702,12 +635,7 @@ export default function LandingHeader({
                                 >
                                   {sub.icon}
                                 </div>
-                                <div className="text-left">
-                                  <div>{sub.name}</div>
-                                  <div className="text-[10px] text-slate-400 font-normal line-clamp-1">
-                                    {sub.description}
-                                  </div>
-                                </div>
+                                <span>{sub.name}</span>
                               </Link>
                             ))}
                           </div>

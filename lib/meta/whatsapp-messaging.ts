@@ -413,17 +413,136 @@ const EXTENSION_MAP: Record<string, string> = {
   "audio/ogg": "ogg",
   "audio/ogg; codecs=opus": "ogg",
   "audio/mpeg": "mp3",
+  "audio/mp3": "mp3",
+  "audio/mpeg3": "mp3",
+  "audio/x-mpeg-3": "mp3",
   "audio/mp4": "m4a",
+  "audio/x-m4a": "m4a",
   "audio/aac": "aac",
+  "audio/x-aac": "aac",
   "audio/amr": "amr",
+  "audio/wav": "wav",
+  "audio/x-wav": "wav",
+  "audio/webm": "webm",
   "video/mp4": "mp4",
   "video/3gpp": "3gp",
+  "video/3gp": "3gp",
+  "video/quicktime": "mov",
+  "video/webm": "webm",
   "application/pdf": "pdf",
   "text/plain": "txt",
   "application/msword": "doc",
   "application/vnd.openxmlformats-officedocument.wordprocessingml.document":
     "docx",
+  "application/vnd.ms-excel": "xls",
+  "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": "xlsx",
+  "application/vnd.ms-powerpoint": "ppt",
+  "application/vnd.openxmlformats-officedocument.presentationml.presentation":
+    "pptx",
 };
+
+/**
+ * Normalizes browser or uploaded MIME types to official Meta WhatsApp Cloud API supported MIME types
+ */
+export function normalizeMetaMimeType(
+  rawMimeType?: string,
+  filename?: string,
+  mediaType?: "image" | "video" | "audio" | "document" | "sticker" | string
+): string {
+  const cleanMime = (rawMimeType || "").split(";")[0].trim().toLowerCase();
+  const ext = filename ? filename.split("?")[0].split(".").pop()?.toLowerCase() || "" : "";
+
+  // 1. Audio normalizations (Meta accepts: audio/aac, audio/mp4, audio/mpeg, audio/amr, audio/ogg)
+  if (
+    mediaType === "audio" ||
+    cleanMime.startsWith("audio/") ||
+    ["mp3", "m4a", "aac", "amr", "ogg", "opus", "wav"].includes(ext)
+  ) {
+    if (ext === "mp3" || cleanMime === "audio/mp3" || cleanMime === "audio/mpeg3" || cleanMime === "audio/x-mpeg-3" || cleanMime === "audio/mpeg") {
+      return "audio/mpeg";
+    }
+    if (ext === "m4a" || cleanMime === "audio/m4a" || cleanMime === "audio/x-m4a" || (ext === "mp4" && mediaType === "audio")) {
+      return "audio/mp4";
+    }
+    if (ext === "aac" || cleanMime === "audio/aac" || cleanMime === "audio/x-aac") {
+      return "audio/aac";
+    }
+    if (ext === "amr" || cleanMime === "audio/amr") {
+      return "audio/amr";
+    }
+    if (ext === "ogg" || ext === "opus" || cleanMime === "audio/ogg" || cleanMime === "audio/opus") {
+      return "audio/ogg";
+    }
+    if (cleanMime === "audio/mp4") {
+      return "audio/mp4";
+    }
+    // Generic fallback for audio
+    if (mediaType === "audio") {
+      if (ext === "mp3") return "audio/mpeg";
+      if (ext === "m4a") return "audio/mp4";
+      if (ext === "aac") return "audio/aac";
+      if (ext === "amr") return "audio/amr";
+      if (ext === "ogg" || ext === "opus") return "audio/ogg";
+      return cleanMime.startsWith("audio/") ? cleanMime : "audio/mpeg";
+    }
+  }
+
+  // 2. Video normalizations (Meta accepts: video/mp4, video/3gpp)
+  if (
+    mediaType === "video" ||
+    cleanMime.startsWith("video/") ||
+    ["mp4", "3gp", "3gpp"].includes(ext)
+  ) {
+    if (ext === "3gp" || ext === "3gpp" || cleanMime === "video/3gpp" || cleanMime === "video/3gp") {
+      return "video/3gpp";
+    }
+    if (ext === "mp4" || cleanMime === "video/mp4" || mediaType === "video") {
+      return "video/mp4";
+    }
+  }
+
+  // 3. Image normalizations (Meta accepts: image/jpeg, image/png)
+  if (
+    mediaType === "image" ||
+    cleanMime.startsWith("image/") ||
+    ["jpg", "jpeg", "png"].includes(ext)
+  ) {
+    if (ext === "png" || cleanMime === "image/png") return "image/png";
+    if (ext === "jpg" || ext === "jpeg" || cleanMime === "image/jpeg" || cleanMime === "image/jpg") return "image/jpeg";
+  }
+
+  // 4. Sticker normalizations (Meta accepts: image/webp)
+  if (mediaType === "sticker" || ext === "webp" || cleanMime === "image/webp") {
+    return "image/webp";
+  }
+
+  // 5. Document normalizations
+  if (ext === "pdf" || cleanMime === "application/pdf") return "application/pdf";
+  if (ext === "txt" || cleanMime === "text/plain") return "text/plain";
+  if (ext === "doc" || cleanMime === "application/msword") return "application/msword";
+  if (
+    ext === "docx" ||
+    cleanMime === "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+  ) {
+    return "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+  }
+  if (ext === "xls" || cleanMime === "application/vnd.ms-excel") return "application/vnd.ms-excel";
+  if (
+    ext === "xlsx" ||
+    cleanMime === "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+  ) {
+    return "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+  }
+  if (ext === "ppt" || cleanMime === "application/vnd.ms-powerpoint") return "application/vnd.ms-powerpoint";
+  if (
+    ext === "pptx" ||
+    cleanMime === "application/vnd.openxmlformats-officedocument.presentationml.presentation"
+  ) {
+    return "application/vnd.openxmlformats-officedocument.presentationml.presentation";
+  }
+
+  return cleanMime || "application/octet-stream";
+}
 
 export interface SendMediaMessageParams {
   phoneNumberId: string;
@@ -560,9 +679,9 @@ export function validateMediaConstraints(
   mediaType?: string
 ): { valid: boolean; error?: string } {
   const size = fileBuffer.byteLength || (fileBuffer as Buffer).length;
-  const cleanMime = mimeType.split(";")[0].trim().toLowerCase();
+  const cleanMime = normalizeMetaMimeType(mimeType, undefined, mediaType);
 
-  const isImage = mediaType === "image" || cleanMime.startsWith("image/") && cleanMime !== "image/webp";
+  const isImage = mediaType === "image" || (cleanMime.startsWith("image/") && cleanMime !== "image/webp");
   const isAudio = mediaType === "audio" || cleanMime.startsWith("audio/");
   const isVideo = mediaType === "video" || cleanMime.startsWith("video/");
   const isSticker = mediaType === "sticker" || cleanMime === "image/webp";
@@ -618,16 +737,16 @@ export async function uploadMediaToMeta(
     return { success: false, error: "Missing phoneNumberId or accessToken" };
   }
 
+  // Normalize mime type for Meta media upload
+  const normalizedMimeType = normalizeMetaMimeType(mimeType, filename, mediaType);
+
   // Pre-flight validation against Meta constraints
-  const validation = validateMediaConstraints(fileBuffer, mimeType, mediaType);
+  const validation = validateMediaConstraints(fileBuffer, normalizedMimeType, mediaType);
   if (!validation.valid) {
     return { success: false, error: validation.error };
   }
 
   const url = `https://graph.facebook.com/${META_API_VERSION}/${phoneNumberId}/media`;
-
-  // Normalize mime type for Meta media upload (strictly strip parameters like ; codecs=opus)
-  const normalizedMimeType = mimeType.split(";")[0].trim().toLowerCase();
 
   const formData = new FormData();
   formData.append(

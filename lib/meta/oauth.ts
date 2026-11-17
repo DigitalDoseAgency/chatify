@@ -117,6 +117,7 @@ export function generateFacebookAuthUrl(options: FacebookOAuthOptions): {
 
   if (configId) {
     url.searchParams.set("config_id", configId);
+    url.searchParams.set("scope", scopes.join(","));
   } else {
     url.searchParams.set("scope", scopes.join(","));
   }

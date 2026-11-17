@@ -165,6 +165,9 @@ export const InboxPage: React.FC<InboxPageProps> = ({
       });
       const json = await res.json();
       if (json.success && json.data) {
+        if (selectedIdRef.current !== null && selectedIdRef.current !== convId) {
+          return;
+        }
         const rawMsgs: MessageItemData[] = json.data.messages || [];
         // Deduplicate messages by id
         const seen = new Set<string>();
@@ -218,6 +221,7 @@ export const InboxPage: React.FC<InboxPageProps> = ({
           });
           if (matched) {
             setSelectedId(matched.id);
+            setMessages([]);
             setMobileShowChat(true);
             fetchMessages(matched.id);
             return;
@@ -307,7 +311,12 @@ export const InboxPage: React.FC<InboxPageProps> = ({
 
   // 4. Handle Conversation Selection
   const handleSelectConversation = (conv: ConversationItemData) => {
+    if (conv.id === selectedId) {
+      setMobileShowChat(true);
+      return;
+    }
     setSelectedId(conv.id);
+    setMessages([]);
     setMobileShowChat(true);
     fetchMessages(conv.id);
   };
@@ -775,6 +784,7 @@ export const InboxPage: React.FC<InboxPageProps> = ({
           mediaMimeType: mediaAttachment?.mediaMimeType,
           filename: mediaAttachment?.filename,
           duration: mediaAttachment?.duration,
+          isVoiceNote: mediaAttachment?.isVoiceNote,
           replyToMessageId,
           previewUrl,
           interactiveData,
@@ -1170,6 +1180,7 @@ export const InboxPage: React.FC<InboxPageProps> = ({
         >
           {activeConversation ? (
             <ChatWindow
+              key={activeConversation.id}
               conversation={activeConversation}
               messages={messages}
               serviceWindow={serviceWindow}

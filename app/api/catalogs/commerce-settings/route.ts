@@ -118,59 +118,67 @@ export async function POST(req: NextRequest) {
       }
     }
 
-    // If forceLocal is requested (e.g. bypassing Meta API due to permission constraints #10)
-    if (forceLocal) {
-      await updateCommerceSettings(tenantUserId, {
-        isCartEnabled,
-        isCatalogVisible,
-      });
+    // 1. Update on Meta phone number(s) unless forceLocal is requested
+    let metaSynced = false;
+    let metaWarning: string | null = null;
 
-      return NextResponse.json({
-        success: true,
-        meta_synced: false,
-        warning: "Commerce settings saved locally in portal. Meta WhatsApp sync was bypassed.",
-        settings: {
-          is_cart_enabled: isCartEnabled ?? credential.isCartEnabled,
-          is_catalog_visible: isCatalogVisible ?? credential.isCatalogVisible,
-        },
-      });
-    }
+    if (!forceLocal) {
+      try {
+        if (syncAllPhoneNumbers && credential.wabaId) {
+          const phoneNumbers = await getWabaPhoneNumbers(
+            credential.wabaId,
+            accessToken
+          );
+          const phoneIds =
+            phoneNumbers && phoneNumbers.length > 0
+              ? phoneNumbers.map((p: any) => p.id)
+              : [targetPhoneNumberId];
 
-    // 1. Update on Meta phone number(s)
-    if (syncAllPhoneNumbers && credential.wabaId) {
-      const phoneNumbers = await getWabaPhoneNumbers(
-        credential.wabaId,
-        accessToken
-      );
-      const phoneIds =
-        phoneNumbers && phoneNumbers.length > 0
-          ? phoneNumbers.map((p: any) => p.id)
-          : [targetPhoneNumberId];
-
-      await Promise.all(
-        phoneIds.map((phoneId: string) =>
-          updateWhatsAppCommerceSettings(
-            phoneId,
+          await Promise.all(
+            phoneIds.map((phoneId: string) =>
+              updateWhatsAppCommerceSettings(
+                phoneId,
+                {
+                  is_cart_enabled: isCartEnabled,
+                  is_catalog_visible: isCatalogVisible,
+                },
+                accessToken
+              )
+            )
+          );
+        } else {
+          await updateWhatsAppCommerceSettings(
+            targetPhoneNumberId,
             {
               is_cart_enabled: isCartEnabled,
               is_catalog_visible: isCatalogVisible,
             },
             accessToken
-          )
-        )
-      );
-    } else {
-      await updateWhatsAppCommerceSettings(
-        targetPhoneNumberId,
-        {
-          is_cart_enabled: isCartEnabled,
-          is_catalog_visible: isCatalogVisible,
-        },
-        accessToken
-      );
+          );
+        }
+        metaSynced = true;
+      } catch (metaErr: any) {
+        const isPermission =
+          metaErr.message?.includes("#10") ||
+          metaErr.message?.toLowerCase().includes("permission") ||
+          metaErr.message?.toLowerCase().includes("asset assignment");
+
+        console.warn(
+          `[POST /api/catalogs/commerce-settings] Meta WhatsApp Cloud API sync issue for tenant ${tenantUserId}:`,
+          metaErr.message
+        );
+
+        if (isPermission) {
+          metaWarning =
+            metaErr.message ||
+            "(#10) Application does not have permission for this action. Your Meta access token requires 'whatsapp_business_management' permission and Full Control (Manage WABA) asset assignment in Meta Business Suite.";
+        } else {
+          metaWarning = metaErr.message || "Meta WhatsApp sync could not be completed.";
+        }
+      }
     }
 
-    // 2. Update in database
+    // 2. Persist in database so portal state remains intact
     await updateCommerceSettings(tenantUserId, {
       isCartEnabled,
       isCatalogVisible,
@@ -178,6 +186,12 @@ export async function POST(req: NextRequest) {
 
     return NextResponse.json({
       success: true,
+      meta_synced: metaSynced,
+      warning:
+        metaWarning ||
+        (forceLocal
+          ? "Commerce settings saved locally in portal. Meta WhatsApp sync was bypassed."
+          : undefined),
       settings: {
         is_cart_enabled: isCartEnabled ?? credential.isCartEnabled,
         is_catalog_visible: isCatalogVisible ?? credential.isCatalogVisible,

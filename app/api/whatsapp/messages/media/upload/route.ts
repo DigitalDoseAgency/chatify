@@ -5,6 +5,7 @@ import { saveMediaFile } from "@/lib/media-storage";
 import {
   uploadMediaToMeta,
   validateMediaConstraints,
+  normalizeMetaMimeType,
 } from "@/lib/meta/whatsapp-messaging";
 
 export const dynamic = "force-dynamic";
@@ -48,15 +49,34 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const mimeType = file.type || "application/octet-stream";
+    const originalName = file.name || "upload.bin";
+    const ext = originalName.split("?")[0].split(".").pop()?.toLowerCase() || "bin";
+
+    // Determine accurate media category
+    let resolvedMediaType = mediaTypeOverride;
+    if (!resolvedMediaType) {
+      if (ext === "webp" || file.type === "image/webp") {
+        resolvedMediaType = "sticker";
+      } else if (file.type.startsWith("image/") || ["jpg", "jpeg", "png", "gif"].includes(ext)) {
+        resolvedMediaType = "image";
+      } else if (file.type.startsWith("video/") || ["mp4", "3gp", "mov", "mkv"].includes(ext)) {
+        resolvedMediaType = "video";
+      } else if (file.type.startsWith("audio/") || ["mp3", "m4a", "aac", "amr", "ogg", "opus", "wav"].includes(ext)) {
+        resolvedMediaType = "audio";
+      } else {
+        resolvedMediaType = "document";
+      }
+    }
+
+    const normalizedMime = normalizeMetaMimeType(file.type, originalName, resolvedMediaType);
     const arrayBuffer = await file.arrayBuffer();
     const buffer = Buffer.from(arrayBuffer);
 
     // Validate size and format against Meta Cloud API limits
     const validation = validateMediaConstraints(
       buffer,
-      mimeType,
-      mediaTypeOverride || undefined
+      normalizedMime,
+      resolvedMediaType
     );
     if (!validation.valid) {
       return NextResponse.json(
@@ -66,8 +86,6 @@ export async function POST(req: NextRequest) {
     }
 
     // 1. Stage in local persistent media storage
-    const originalName = file.name || "upload.bin";
-    const ext = originalName.split(".").pop()?.toLowerCase() || "bin";
     const cleanBase = originalName
       .replace(/\.[^/.]+$/, "")
       .replace(/[^a-zA-Z0-9_-]/g, "_")
@@ -82,9 +100,9 @@ export async function POST(req: NextRequest) {
       phoneNumberId: credential.phoneNumberId,
       accessToken: credential.accessToken,
       fileBuffer: buffer,
-      mimeType,
+      mimeType: normalizedMime,
       filename: uniqueFilename,
-      mediaType: mediaTypeOverride || undefined,
+      mediaType: resolvedMediaType,
     });
 
     if (!uploadRes.success) {
@@ -100,7 +118,8 @@ export async function POST(req: NextRequest) {
         localUrl,
         filename: uniqueFilename,
         originalName,
-        mimeType,
+        mimeType: normalizedMime,
+        mediaType: resolvedMediaType,
         size: file.size,
         metaUploaded: Boolean(uploadRes.mediaId),
       },

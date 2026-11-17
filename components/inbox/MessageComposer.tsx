@@ -182,13 +182,14 @@ export const MessageComposer: React.FC<MessageComposerProps> = ({
     if (override) return override;
     const mime = (file.type || "").toLowerCase();
     const name = (file.name || "").toLowerCase();
+    const ext = name.split(".").pop() || "";
 
     if (name.endsWith(".webp") || mime === "image/webp") {
       return "sticker";
     }
-    if (mime.startsWith("image/")) return "image";
-    if (mime.startsWith("video/")) return "video";
-    if (mime.startsWith("audio/")) return "audio";
+    if (mime.startsWith("image/") || ["jpg", "jpeg", "png", "gif"].includes(ext)) return "image";
+    if (mime.startsWith("video/") || ["mp4", "3gp", "mov", "mkv", "webm"].includes(ext)) return "video";
+    if (mime.startsWith("audio/") || ["mp3", "m4a", "aac", "amr", "ogg", "opus", "wav"].includes(ext)) return "audio";
     return "document";
   };
 
@@ -291,7 +292,8 @@ export const MessageComposer: React.FC<MessageComposerProps> = ({
               url: json.data.localUrl,
               mediaId: json.data.mediaId,
               filename: json.data.filename,
-              mimeType: json.data.mimeType,
+              mimeType: json.data.mimeType || prev.mimeType,
+              mediaType: json.data.mediaType || prev.mediaType,
             };
           });
         } else {
@@ -460,6 +462,7 @@ export const MessageComposer: React.FC<MessageComposerProps> = ({
           mediaMimeType: mimeType,
           filename: json.data.originalName || `voice-note.${ext}`,
           duration: Math.round(durationSeconds),
+          isVoiceNote: true,
         }, replyMetaId);
         if (onCancelReply) onCancelReply();
       } else {
@@ -520,6 +523,7 @@ export const MessageComposer: React.FC<MessageComposerProps> = ({
               mediaType: currentStaged.mediaType,
               mediaMimeType: currentStaged.mimeType,
               filename: currentStaged.originalName,
+              isVoiceNote: false,
             }
           : undefined,
         replyMetaId,
@@ -898,10 +902,13 @@ export const MessageComposer: React.FC<MessageComposerProps> = ({
           <input
             ref={photoVideoInputRef}
             type="file"
-            accept="image/jpeg,image/png,video/mp4,video/3gpp"
+            accept="image/jpeg,image/png,video/mp4,video/3gpp,.jpg,.jpeg,.png,.mp4,.3gp"
             onChange={(e) => {
               const file = e.target.files?.[0];
-              if (file) handleStageFile(file, file.type.startsWith("video/") ? "video" : "image");
+              if (file) {
+                const isVideo = file.type.startsWith("video/") || /\.(mp4|3gp)$/i.test(file.name);
+                handleStageFile(file, isVideo ? "video" : "image");
+              }
               e.target.value = "";
             }}
             className="hidden"
@@ -909,7 +916,7 @@ export const MessageComposer: React.FC<MessageComposerProps> = ({
           <input
             ref={documentInputRef}
             type="file"
-            accept="application/pdf,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.ms-powerpoint,application/vnd.openxmlformats-officedocument.presentationml.presentation,text/plain"
+            accept="application/pdf,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.ms-powerpoint,application/vnd.openxmlformats-officedocument.presentationml.presentation,text/plain,.pdf,.xls,.xlsx,.doc,.docx,.ppt,.pptx,.txt"
             onChange={(e) => {
               const file = e.target.files?.[0];
               if (file) handleStageFile(file, "document");
@@ -920,7 +927,7 @@ export const MessageComposer: React.FC<MessageComposerProps> = ({
           <input
             ref={audioInputRef}
             type="file"
-            accept="audio/aac,audio/mp4,audio/mpeg,audio/amr,audio/ogg"
+            accept="audio/aac,audio/mp4,audio/mpeg,audio/amr,audio/ogg,audio/mp3,audio/*,.mp3,.m4a,.aac,.amr,.ogg,.opus,.wav"
             onChange={(e) => {
               const file = e.target.files?.[0];
               if (file) handleStageFile(file, "audio");
@@ -931,7 +938,7 @@ export const MessageComposer: React.FC<MessageComposerProps> = ({
           <input
             ref={stickerInputRef}
             type="file"
-            accept="image/webp"
+            accept="image/webp,.webp"
             onChange={(e) => {
               const file = e.target.files?.[0];
               if (file) handleStageFile(file, "sticker");
