@@ -185,6 +185,18 @@ export function translateMetaApiError(errorObj?: MetaApiErrorResponse | null): s
   const userTitle = errorObj.error_user_title;
   const userMsg = errorObj.error_user_msg;
 
+  // 0. WhatsApp Mobile App phone collision (Embedded Signup codes 3441069, 3441070)
+  if (
+    code === 3441069 ||
+    code === 3441070 ||
+    subcode === 3441069 ||
+    subcode === 3441070 ||
+    rawMsg.includes("3441069") ||
+    rawMsg.includes("3441070")
+  ) {
+    return "This phone number is already registered to a WhatsApp mobile account. Please delete the account from your WhatsApp or WhatsApp Business mobile app (Settings -> Account -> Delete Account) before registering it with WhatsApp Cloud API.";
+  }
+
   // 1. WhatsApp Page Linkage requirements
   if (subcode === 1487246) {
     return "The selected WhatsApp phone number is not linked to your Facebook Page. In Meta Business Suite, navigate to Page Settings -> Linked Accounts -> WhatsApp to connect your phone number.";
@@ -254,6 +266,23 @@ export function translateMetaApiError(errorObj?: MetaApiErrorResponse | null): s
     userMsg?.toLowerCase().includes("performance goal")
   ) {
     return "Performance goal mismatch: The selected optimization goal is incompatible with your campaign objective in Meta Ads API. For Engagement, Leads, and Sales, use 'Maximize Conversations' (CONVERSATIONS); for Traffic, use 'Maximize Link Clicks' (LINK_CLICKS); for Awareness, use 'Maximize Reach' (REACH).";
+  }
+
+  // meta_moment_maker_spec deprecation guidance (v27.0)
+  if (
+    rawMsg.toLowerCase().includes("meta_moment_maker_spec") ||
+    userTitle?.toLowerCase().includes("meta_moment_maker_spec") ||
+    userMsg?.toLowerCase().includes("meta_moment_maker_spec")
+  ) {
+    return "The 'meta_moment_maker_spec' field is deprecated in Meta Graph API v27.0+. Third-party apps must use product_type on reach-frequency predictions instead.";
+  }
+
+  // Lookalike audience location deprecation guidance (v27.0)
+  if (
+    rawMsg.toLowerCase().includes("lookalike") &&
+    (rawMsg.toLowerCase().includes("location") || rawMsg.toLowerCase().includes("country"))
+  ) {
+    return "Lookalike audiences can no longer specify geographic locations in Meta Graph API v27.0+. Delivery locations are now automatically inherited from parent ad sets.";
   }
 
   // If Meta provided a specific user title or user message, prioritize it over generic 'Invalid parameter'
@@ -439,6 +468,9 @@ export interface AdTargetingConfig {
   messenger_positions?: MessengerPosition[];
   devicePlatforms?: DevicePlatform[];
   device_platforms?: DevicePlatform[];
+  custom_audiences?: Array<{ id: string; name?: string }>;
+  excluded_custom_audiences?: Array<{ id: string; name?: string }>;
+  lookalike_spec?: Record<string, unknown>;
 }
 
 export interface AdSetOptimizationSettings {
@@ -535,6 +567,29 @@ export function resolveAdSetOptimizationSettings(params: {
     optimizationGoal: resolvedGoal,
     billingEvent: resolvedBillingEvent,
   };
+}
+
+/**
+ * Strips deprecated v27.0 parameters from an Ad Set request body
+ */
+export function sanitizeAdSetPayload(payload: Record<string, unknown>): Record<string, unknown> {
+  const sanitized = { ...payload };
+  // Meta Graph API v27.0+: meta_moment_maker_spec is strictly deprecated for third-party apps
+  delete sanitized.meta_moment_maker_spec;
+  return sanitized;
+}
+
+/**
+ * Sanitizes Lookalike Audience specifications per Meta Graph API v27.0 rules:
+ * Lookalike audiences can no longer specify geographic locations, which are inherited from targeting ad sets.
+ */
+export function sanitizeLookalikeSpec(spec?: Record<string, unknown>): Record<string, unknown> | undefined {
+  if (!spec) return undefined;
+  const sanitized = { ...spec };
+  delete sanitized.location;
+  delete sanitized.country;
+  delete sanitized.locations;
+  return sanitized;
 }
 
 /**
@@ -716,7 +771,18 @@ export async function createMarketingAdSet(params: {
     targetingPayload.facebook_positions = fbPositions;
   }
 
-  const requestBody: Record<string, unknown> = {
+  // Custom & Lookalike Audiences (v27.0 sanitized)
+  if (targeting?.custom_audiences && targeting.custom_audiences.length > 0) {
+    targetingPayload.custom_audiences = targeting.custom_audiences;
+  }
+  if (targeting?.excluded_custom_audiences && targeting.excluded_custom_audiences.length > 0) {
+    targetingPayload.excluded_custom_audiences = targeting.excluded_custom_audiences;
+  }
+  if (targeting?.lookalike_spec) {
+    targetingPayload.lookalike_spec = sanitizeLookalikeSpec(targeting.lookalike_spec);
+  }
+
+  const rawRequestBody: Record<string, unknown> = {
     name,
     campaign_id: campaignId,
     daily_budget: dailyBudget,
@@ -729,14 +795,16 @@ export async function createMarketingAdSet(params: {
   };
 
   if (resolvedDestinationType) {
-    requestBody.destination_type = resolvedDestinationType;
+    rawRequestBody.destination_type = resolvedDestinationType;
   }
 
   if (resolvedDestinationType === "WHATSAPP" || objective === "OUTCOME_AWARENESS") {
-    requestBody.promoted_object = {
+    rawRequestBody.promoted_object = {
       page_id: pageId,
     };
   }
+
+  const requestBody = sanitizeAdSetPayload(rawRequestBody);
 
   const res = await metaAdsFetch<{ id?: string; error?: MetaApiErrorResponse }>({
     url: `${GRAPH_BASE_URL}/${actId}/adsets`,

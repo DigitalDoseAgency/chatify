@@ -112,6 +112,69 @@ export function verifyMetaWebhookSignature(
   }
 }
 
+export interface ParsedAccountSettingsUpdate {
+  phoneNumberId?: string;
+  callPermissionMode?: "OPT_IN" | "OPT_OUT" | "NOT_SET" | string;
+  event?: string;
+  timestamp?: number;
+  rawSettings?: Record<string, unknown>;
+}
+
+/**
+ * Safely parses and normalizes Meta Graph API v27.0 account_settings_update webhook payloads
+ * (e.g. business-initiated calling call_permission_mode updates).
+ */
+export function parseAccountSettingsUpdateEvent(
+  value: unknown
+): ParsedAccountSettingsUpdate {
+  if (!value || typeof value !== "object") {
+    return {};
+  }
+
+  const v = value as Record<string, unknown>;
+  const settingsObj =
+    v.settings && typeof v.settings === "object"
+      ? (v.settings as Record<string, unknown>)
+      : undefined;
+
+  const rawMode =
+    v.call_permission_mode ||
+    v.call_permission ||
+    settingsObj?.call_permission_mode ||
+    settingsObj?.call_permission;
+
+  const callPermissionMode =
+    typeof rawMode === "string" ? rawMode.trim().toUpperCase() : undefined;
+
+  const rawPhoneId =
+    v.phone_number_id ||
+    (v.metadata as any)?.phone_number_id ||
+    settingsObj?.phone_number_id;
+
+  const phoneNumberId =
+    rawPhoneId !== undefined && rawPhoneId !== null
+      ? String(rawPhoneId).trim()
+      : undefined;
+
+  const event = typeof v.event === "string" ? v.event : undefined;
+
+  const rawTimestamp = v.timestamp || (v.metadata as any)?.timestamp;
+  const timestamp =
+    typeof rawTimestamp === "number"
+      ? rawTimestamp
+      : typeof rawTimestamp === "string"
+      ? parseInt(rawTimestamp, 10) || undefined
+      : undefined;
+
+  return {
+    phoneNumberId,
+    callPermissionMode,
+    event,
+    timestamp,
+    rawSettings: settingsObj || v,
+  };
+}
+
 /**
  * Format Meta Cloud API error responses into actionable diagnostic messages
  */

@@ -7,7 +7,7 @@ A production-grade, multi-tenant WhatsApp Business Cloud API and Meta Marketing 
 ## 1. System Overview & Multi-Tenancy Architecture
 
 ### High-Level Mission
-The WhatsApp SaaS Portal serves as an all-in-one conversational CRM, marketing automation suite, and advertising hub built directly on Meta's official WhatsApp Business Cloud API (Graph API `v26.0`) and Meta Marketing API. It provides businesses with an end-to-end operational workspace to connect their WhatsApp Business Accounts (WABAs), manage live customer interactions across dedicated agent teams, execute high-volume broadcast campaigns with distributed background queues, create visual chatbot graphs, run targeted Click to WhatsApp advertising campaigns, and feed conversion data back into Meta Datasets via the Conversions API (CAPI).
+The WhatsApp SaaS Portal serves as an all-in-one conversational CRM, marketing automation suite, and advertising hub built directly on Meta's official WhatsApp Business Cloud API (Graph API `v27.0`) and Meta Marketing API. It provides businesses with an end-to-end operational workspace to connect their WhatsApp Business Accounts (WABAs), manage live customer interactions across dedicated agent teams, execute high-volume broadcast campaigns with distributed background queues, create visual chatbot graphs, run targeted Click to WhatsApp advertising campaigns, and feed conversion data back into Meta Datasets via the Conversions API (CAPI).
 
 ### Multi-Tenancy & Workspace Isolation
 The platform implements a strict row-level multi-tenancy model scoped by tenant identifier:
@@ -117,7 +117,7 @@ The platform implements a strict row-level multi-tenancy model scoped by tenant 
 - **Interactive Commerce Simulator**: [components/catalog/CommerceSettingsCard.tsx](file:///g:/Company%20DigitalDose/whatsapp-portal/components/catalog/CommerceSettingsCard.tsx) provides a real-time mobile preview simulator comparing WhatsApp chat headers vs business profile storefront views.
 
 ### Meta Marketing API & Click to WhatsApp (CTWA) Engine
-- **Meta Graph API Version**: `v26.0` (configurable via `META_API_VERSION`).
+- **Meta Graph API Version**: `v27.0` (configurable via `META_API_VERSION`).
 - **Marketing API Orchestration**: Multi-step ad creation and lifecycle pipeline in [lib/meta/ads-orchestrator.ts](file:///g:/Company%20DigitalDose/whatsapp-portal/lib/meta/ads-orchestrator.ts):
   1. *ODAX Campaign Creation*: Creates marketing campaigns with objectives (`OUTCOME_ENGAGEMENT`, `OUTCOME_LEADS`, `OUTCOME_SALES`) and `is_adset_budget_sharing_enabled: false`.
   2. *CTWA Ad Set Creation*: Creates ad sets with `destination_type: "WHATSAPP"` and `bid_strategy: "LOWEST_COST_WITHOUT_CAP"`.

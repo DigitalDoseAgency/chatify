@@ -18,6 +18,7 @@ import {
 import {
   verifyMetaWebhookSignature,
   downloadMetaMedia,
+  parseAccountSettingsUpdateEvent,
 } from "@/lib/meta/whatsapp-messaging";
 import { cleanPhoneNumber } from "@/lib/meta/constants";
 import {
@@ -442,6 +443,28 @@ export async function POST(req: NextRequest) {
             newCategory: newCategory,
             correctCategory: value.correct_category,
           }).catch(() => {});
+          continue;
+        }
+
+        if (field === "account_settings_update") {
+          const parsedSettings = parseAccountSettingsUpdateEvent(value);
+
+          WebhookLogger.logLifecycleEvent("account_settings_update", userId, {
+            phoneNumberId: effectivePhoneNumberId,
+            wabaId: effectiveWabaId,
+            callPermissionMode: parsedSettings.callPermissionMode,
+            event: parsedSettings.event || value.event,
+          });
+
+          publishRealtimeEvent("account:status", userId, {
+            type: "account_settings_update",
+            phoneNumberId: effectivePhoneNumberId,
+            wabaId: effectiveWabaId,
+            callPermissionMode: parsedSettings.callPermissionMode,
+            event: parsedSettings.event || value.event,
+            timestamp: parsedSettings.timestamp || Date.now(),
+          }).catch(() => {});
+
           continue;
         }
 

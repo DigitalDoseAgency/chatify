@@ -7,6 +7,7 @@ import {
   fetchActualWhatsAppAccountData,
   subscribeWabaToApp,
 } from "@/lib/meta/client";
+import { parseMetaError } from "@/lib/meta/profile";
 import { upsertBusinessCredentials } from "@/lib/db/queries/business-credentials";
 
 export const dynamic = "force-dynamic";
@@ -26,8 +27,13 @@ export async function GET(request: NextRequest) {
   // 1. Check for OAuth errors from Facebook
   if (error) {
     console.error("[Facebook OAuth Callback Error]:", error, errorDescription);
-    const dashboardUrl = new URL("/", baseUrl);
-    dashboardUrl.searchParams.set("error", errorDescription || error);
+    const dashboardUrl = new URL("/dashboard", baseUrl);
+    const rawError = errorDescription || error;
+    let userMsg = rawError;
+    if (rawError.includes("3441069") || rawError.includes("3441070") || (rawError.toLowerCase().includes("already registered") && rawError.toLowerCase().includes("whatsapp"))) {
+      userMsg = "This phone number is currently active on personal WhatsApp or the WhatsApp Business mobile app. Please delete the account from your WhatsApp mobile app (Settings -> Account -> Delete Account) before connecting.";
+    }
+    dashboardUrl.searchParams.set("error", userMsg);
     return NextResponse.redirect(dashboardUrl);
   }
 
@@ -114,10 +120,13 @@ export async function GET(request: NextRequest) {
     return response;
   } catch (err) {
     console.error("[Facebook OAuth Token Exchange Error]:", err);
-    const dashboardUrl = new URL("/", baseUrl);
+    const parsed = parseMetaError(err);
+    const dashboardUrl = new URL("/dashboard", baseUrl);
     dashboardUrl.searchParams.set(
       "error",
-      err instanceof Error
+      parsed.isPhoneCollision
+        ? parsed.userMessage
+        : err instanceof Error
         ? err.message
         : "Failed to link WhatsApp Business account."
     );

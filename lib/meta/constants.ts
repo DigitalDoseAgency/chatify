@@ -2,7 +2,7 @@
  * Centralized Meta WhatsApp Cloud API Constants and Utilities
  */
 
-export const META_API_VERSION = process.env.META_API_VERSION || "v26.0";
+export const META_API_VERSION = process.env.META_API_VERSION || "v27.0";
 
 /**
  * Meta Login Configuration ID for WhatsApp Embedded Signup

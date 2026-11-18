@@ -148,39 +148,78 @@ export default function DashboardLayout({
         <DunningBanner />
 
         {/* Error Alert Banner */}
-        {!dismissBanner && errorParam && (
-          <div className="p-4 sm:px-6">
-            <div className="flex items-center justify-between p-4 rounded-2xl bg-red-50 border border-red-200 text-red-900 shadow-sm animate-in fade-in slide-in-from-top-2">
-              <div className="flex items-center gap-3">
-                <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-red-500 text-white shrink-0">
-                  <svg
-                    xmlns="http://www.w3.org/2000/svg"
-                    viewBox="0 0 20 20"
-                    fill="currentColor"
-                    className="w-5 h-5"
-                  >
-                    <path
-                      fillRule="evenodd"
-                      d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-8-5a.75.75 0 01.75.75v4.5a.75.75 0 01-1.5 0v-4.5A.75.75 0 0110 5zm0 10a1 1 0 100-2 1 1 0 000 2z"
-                      clipRule="evenodd"
-                    />
-                  </svg>
-                </div>
-                <div>
-                  <p className="font-semibold text-sm">Connection Failed</p>
-                  <p className="text-xs text-red-700">{errorParam}</p>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => setDismissBanner(true)}
-                className="text-red-700 hover:text-red-900 text-xs font-semibold px-2 py-1 cursor-pointer"
+        {!dismissBanner && errorParam && (() => {
+          const isCollision =
+            errorParam.includes("active on personal WhatsApp") ||
+            errorParam.includes("3441069") ||
+            errorParam.includes("3441070") ||
+            errorParam.includes("Delete Account");
+
+          return (
+            <div className="p-4 sm:px-6">
+              <div
+                className={`flex items-start justify-between p-4 rounded-2xl border shadow-sm animate-in fade-in slide-in-from-top-2 ${
+                  isCollision
+                    ? "bg-amber-50/90 border-amber-300 text-amber-950"
+                    : "bg-red-50 border-red-200 text-red-900"
+                }`}
               >
-                ✕
-              </button>
+                <div className="flex items-start gap-3">
+                  <div
+                    className={`flex h-9 w-9 items-center justify-center rounded-xl text-white shrink-0 mt-0.5 ${
+                      isCollision ? "bg-amber-600" : "bg-red-500"
+                    }`}
+                  >
+                    <svg
+                      xmlns="http://www.w3.org/2000/svg"
+                      viewBox="0 0 20 20"
+                      fill="currentColor"
+                      className="w-5 h-5"
+                    >
+                      <path
+                        fillRule="evenodd"
+                        d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-8-5a.75.75 0 01.75.75v4.5a.75.75 0 01-1.5 0v-4.5A.75.75 0 0110 5zm0 10a1 1 0 100-2 1 1 0 000 2z"
+                        clipRule="evenodd"
+                      />
+                    </svg>
+                  </div>
+                  <div className="space-y-1.5">
+                    <p className="font-bold text-sm">
+                      {isCollision
+                        ? "Phone Number Active on WhatsApp App (Action Required)"
+                        : "WhatsApp Connection Failed"}
+                    </p>
+                    <p className="text-xs leading-relaxed opacity-90 max-w-2xl">
+                      {errorParam}
+                    </p>
+                    {isCollision && (
+                      <div className="mt-2 text-xs bg-amber-100/70 border border-amber-300/80 rounded-xl p-3 space-y-1 text-amber-900">
+                        <p className="font-semibold">How to resolve:</p>
+                        <ol className="list-decimal list-inside space-y-0.5 pl-1">
+                          <li>Open the WhatsApp or WhatsApp Business app on your mobile phone.</li>
+                          <li>Go to <strong>Settings &rarr; Account &rarr; Delete Account</strong>.</li>
+                          <li>Confirm deletion, wait 1–2 minutes, and then click <strong>Connect with WhatsApp</strong> again.</li>
+                        </ol>
+                      </div>
+                    )}
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setDismissBanner(true)}
+                  className={`text-xs font-semibold px-2 py-1 cursor-pointer transition-colors ${
+                    isCollision
+                      ? "text-amber-800 hover:text-amber-950"
+                      : "text-red-700 hover:text-red-900"
+                  }`}
+                  aria-label="Dismiss banner"
+                >
+                  ✕
+                </button>
+              </div>
             </div>
-          </div>
-        )}
+          );
+        })()}
 
         {/* Feedback Banner */}
         {!dismissBanner && statusParam === "connected" && (

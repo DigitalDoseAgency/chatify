@@ -35,6 +35,7 @@ export interface MetaParsedError {
   isTokenExpired: boolean;
   isRateLimited: boolean;
   isPermissionDenied: boolean;
+  isPhoneCollision?: boolean;
   userMessage: string;
   technicalMessage?: string;
   errorCode?: number;
@@ -93,6 +94,32 @@ export function parseMetaError(err: unknown): MetaParsedError {
       errorCode: code,
       errorSubcode: subcode,
       errorUserTitle,
+      errorUserMsg,
+    };
+  }
+
+  // Check for Embedded Signup phone number collision on mobile WhatsApp (Codes 3441069, 3441070)
+  const isPhoneCollision =
+    code === 3441069 ||
+    code === 3441070 ||
+    subcode === 3441069 ||
+    subcode === 3441070 ||
+    message.includes("3441069") ||
+    message.includes("3441070") ||
+    (message.toLowerCase().includes("already registered") && message.toLowerCase().includes("whatsapp"));
+
+  if (isPhoneCollision) {
+    return {
+      isTokenExpired: false,
+      isRateLimited: false,
+      isPermissionDenied: false,
+      isPhoneCollision: true,
+      userMessage:
+        "This phone number is currently active on personal WhatsApp or the WhatsApp Business mobile app. Before connecting it to the WhatsApp Business Cloud API, you must delete the account from your mobile app: Open WhatsApp on your phone -> Settings -> Account -> Delete Account. Once deleted, retry connecting.",
+      technicalMessage: message,
+      errorCode: code || (subcode === 3441069 || subcode === 3441070 ? subcode : (message.includes("3441069") ? 3441069 : 3441070)),
+      errorSubcode: subcode,
+      errorUserTitle: errorUserTitle || "Phone Number Active on WhatsApp Mobile App",
       errorUserMsg,
     };
   }
